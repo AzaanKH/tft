@@ -1,0 +1,165 @@
+.run { container-type: inline-size; scroll-margin: 16px; }
+.run:focus { outline: none; }
+.run :is(.run-tools, .run-actions, .run-call, .run-pressure, .run-controls, .run-branch, .run-foot, .run-compare-heading, .run-focus) { display: flex; align-items: center; gap: 10px; }
+.run :is(.run-tools, .run-call, .run-foot, .run-compare-heading, .run-pressure) { justify-content: space-between; flex-wrap: wrap; }
+.run-actions .button--plain { padding: 0 10px; color: var(--muted); }
+.run-actions label { position: relative; }
+.run-actions select { appearance: none; height: 38px; padding: 0 34px 0 16px; border-radius: 99px; }
+.run-actions label svg { position: absolute; right: 13px; top: 12px; pointer-events: none; }
+
+/* Gold is what you decide about, so it is the number you see first. */
+.run-scene { display: grid; grid-template-columns: 200px minmax(0, 1fr); column-gap: clamp(20px, 3cqi, 56px); padding-top: 18px; }
+.run-scene > * { grid-column: 2; min-width: 0; }
+.run-scene > .run-vitals { grid-column: 1; grid-row: 1 / span 6; align-self: end; display: grid; gap: 4px; color: var(--muted); font-size: 16px; }
+.run-vitals strong { margin-left: -.04em; color: var(--ink); font-size: 132px; font-weight: 750; font-stretch: 85%; line-height: .8; letter-spacing: -.065em; }
+.run-vitals b { margin: 14px 0 6px; color: var(--ink); font-size: 18px; font-weight: 600; }
+.run-vitals span { overflow-wrap: anywhere; }
+.run-scene h1 + p { max-width: 76ch; margin-top: 10px; color: var(--ink); font-size: 16px; }
+.run-scene p + p { margin-top: 4px; }
+.run-pressure { margin-top: 12px; color: var(--muted); font-size: 14px; }
+.run-pressure label { display: flex; align-items: center; gap: 8px; color: var(--ink); }
+.run-pressure select { padding: 5px 8px; }
+.run .run-lesson { margin-top: 14px; font-size: 17px; line-height: 1.4; }
+
+/* Your health over the run, edge to edge, with a hexagon for each decision. */
+.run-horizon { --drop: 26px; --floor: 38px; position: relative; height: 128px; margin: 6px calc(-1 * var(--gutter)) 0; padding: var(--drop) calc(var(--gutter) + 26px) var(--floor); overflow: hidden; }
+.run-horizon svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.run-horizon path { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.run-horizon .run-horizon__ground { fill: url(#run-ground); stroke: none; }
+.run-horizon .run-horizon__ahead { stroke: var(--edge); stroke-width: 1.5; stroke-dasharray: 2 7; }
+.run-horizon > :is(button, p) { position: absolute; inset-block: 0; width: 56px; translate: -50%; border-radius: 14px; color: var(--ink); text-align: center; }
+/* The buttons are placed against the padded line, not the strip. */
+.run .run-horizon > :is(button, p) { margin-left: calc((var(--gutter) + 26px) * (1 - 2 * var(--at))); }
+.run-horizon i { position: absolute; left: 50%; top: calc(var(--drop) + (100% - var(--drop) - var(--floor)) * var(--fall)); width: 14px; height: 16px; translate: -50% -50%; background: var(--accent); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.run-horizon em { position: absolute; left: 0; right: 0; top: calc((100% - var(--drop) - var(--floor)) * var(--fall)); color: var(--muted); font-size: 13px; font-style: normal; font-weight: 600; line-height: 18px; }
+.run-horizon span { position: absolute; left: 0; right: 0; bottom: 6px; font-size: 14px; font-weight: 600; line-height: 20px; }
+.run-horizon button:disabled:not([aria-current]) { color: var(--muted); }
+.run-horizon button:disabled:not([aria-current]) i { background: var(--edge); }
+.run-horizon [aria-current] i { width: 20px; height: 23px; background: var(--ink); }
+.run-horizon [aria-current] :is(em, span) { color: var(--ink); font-size: 16px; font-weight: 750; }
+.run .run-horizon__out { color: var(--bad); white-space: nowrap; }
+.run-horizon__out i { background: var(--bad); }
+.run-horizon button:hover:enabled { background: color-mix(in oklab, var(--ink) 9%, transparent); }
+
+.run-pace { margin-top: 14px; font-size: 14px; }
+.run-pace > div:first-child { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 16px; }
+.run-pace :is(b, button) { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.run-pace span { color: var(--muted); }
+.run-pace button { margin-left: auto; color: var(--accent); }
+.run-pace button:hover { text-decoration: underline; }
+.run-pace button[aria-expanded="true"] svg { rotate: 180deg; }
+.pace-sample { margin-top: 10px; padding: 14px 18px; border-radius: 16px; background: var(--raised); }
+.run .pace-sample p { color: var(--ink); }
+.pace-sample b { display: inline; }
+.pace-versus { display: grid; grid-template-columns: auto 1fr 1fr; gap: 5px 12px; align-items: center; margin: 12px 0; font-variant-numeric: tabular-nums; }
+.pace-versus > div { display: contents; }
+.pace-versus > div span:not(:first-child) { position: relative; isolation: isolate; padding: 4px 8px; color: var(--ink); background: var(--surface); border-radius: 6px; }
+.pace-versus i { position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--gold); opacity: .24; }
+.pace-versus span:last-child i { background: var(--accent); }
+@container (max-width: 420px) {
+  .pace-versus { font-size: 12px; column-gap: 5px; }
+  .pace-versus > div span:not(:first-child) { padding: 4px; }
+}
+.pace-sample small { display: block; margin-top: 6px; color: var(--muted); font-size: 13px; }
+
+.run-call { margin: 16px 0 12px; color: var(--muted); font-size: 14px; }
+.run-call h2 { color: var(--ink); font-size: 24px; }
+.run-plans { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; }
+.run-plans button { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 16px 18px; border-radius: 20px; background: var(--raised); text-align: left; }
+.run-plans button:hover { background: var(--hover); box-shadow: inset 0 0 0 2px var(--accent); }
+.run-plans button:hover em svg { translate: 3px; }
+.run-plans button span, .run-plans em { display: flex; align-items: center; gap: 9px; }
+.run-plans b { font-size: 18px; font-weight: 700; line-height: 1.2; letter-spacing: -.015em; }
+.run-plans svg { flex: none; color: var(--accent); }
+.run-plans small { color: var(--muted); font-size: 14px; line-height: 1.4; }
+.run-plans em { justify-content: space-between; width: 100%; margin-top: auto; padding-top: 4px; font-size: 14px; font-style: normal; font-weight: 600; }
+
+.run-window { display: flex; align-items: flex-start; gap: 9px; margin-top: 8px; font-size: 14px; }
+.run-window svg { flex: none; margin-top: 3px; color: var(--accent); }
+.run-window b { margin-right: 5px; color: var(--ink); }
+.run-foot { margin: 6px 0; color: var(--muted); font-size: 14px; }
+.run-recap { margin-top: 18px; }
+.run .run-controls { flex-wrap: wrap; margin: 18px 0; }
+.run-controls .text-button { margin-left: 10px; }
+.run-comparison { margin-block: 18px; padding: 18px 24px; border-radius: 20px; background: var(--raised); }
+.run-compare-heading { margin-bottom: 10px; }
+.run-compare-heading label, .run-comparison > small { color: var(--muted); font-size: 14px; }
+.run .run-branch { gap: 16px; margin: 12px 0; }
+.run-branch > span:first-child { flex: 1; min-width: 0; font-weight: 600; }
+.run-branch small { display: block; color: var(--muted); font-size: 14px; font-weight: 450; }
+.run-branch b { min-width: 62px; font-weight: 650; text-align: right; }
+.run-hp { width: 30%; height: 10px; border-radius: 99px; background: var(--sky); overflow: hidden; color: var(--two); }
+.run-branch:has(+ .run-branch) .run-hp { color: var(--one); }
+.run-hp i { display: block; height: 100%; border-radius: inherit; background: currentColor; }
+.run-out { color: var(--bad); }
+.run-comparison p { padding-top: 6px; }
+.run-comparison p b { color: var(--ink); }
+.run-ledger { color: var(--muted); font-size: 14px; line-height: 1.5; }
+.run-ledger summary { color: var(--ink); }
+.run-ledger summary svg { vertical-align: -2px; }
+.run .run-ledger p { max-width: 95ch; margin: 2px 0 10px; }
+.run-ledger ol { max-width: 720px; margin: 8px 0; padding: 0; list-style: none; }
+.run-ledger li { display: grid; grid-template-columns: 2.5em 5.5em 1fr 3.5em; gap: 10px; padding-block: 6px; border-bottom: 1px solid var(--line); }
+
+/* Your board and what it still needs */
+.training-board { margin-top: 14px; }
+.training-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.training-heading strong { font-size: 18px; font-weight: 650; }
+.training-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(210px, 27%); align-items: center; gap: clamp(18px, 3cqi, 48px); margin: 12px 0 8px; }
+.training-field { display: grid; gap: 12px; padding-top: 8px; }
+.training-field > div { position: relative; display: flex; align-items: center; justify-content: center; gap: clamp(4px, 1.4cqi, 20px); padding-left: 24px; }
+.training-field > div > svg { position: absolute; left: 0; color: var(--muted); }
+.training-field > div:last-child { padding-left: 11%; }
+.training-piece { display: grid; justify-items: center; gap: 10px; width: clamp(54px, 7.4cqi, 92px); min-width: 0; border-radius: 12px; }
+.training-art { position: relative; display: grid; place-items: center; width: min(100%, clamp(46px, 5.2cqi, 66px)); aspect-ratio: 1; border: 2px solid var(--cost); border-radius: 14px; background: var(--raised); }
+.training-piece:is(:hover, [aria-pressed="true"]) .training-art { outline: 2px solid var(--ink); outline-offset: 2px; }
+.training-board img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.training-art > img { position: absolute; inset: 0; border-radius: 11px; }
+.training-stars { position: absolute; top: -10px; left: 50%; translate: -50%; padding: 0 5px 1px; border-radius: 99px; background: var(--sky); color: var(--gold); font-size: 12px; line-height: 1.2; white-space: nowrap; }
+.training-items { position: absolute; bottom: -9px; display: flex; }
+.training-items > span { display: grid; place-items: center; width: clamp(16px, 1.8cqi, 22px); aspect-ratio: 1; border: 1px solid var(--sky); border-radius: 6px; background: var(--raised); font-size: 9px; overflow: hidden; }
+.training-name { font-size: 13px; font-weight: 550; line-height: 1.1; overflow-wrap: anywhere; }
+.improved .training-name { color: var(--good); }
+.improved .training-stars { background: var(--good); color: var(--dark); }
+.training-track { display: grid; gap: 14px; }
+.training-track > strong, .training-track > small, .training-info { color: var(--muted); font-size: 14px; font-weight: 450; }
+.training-target { display: flex; align-items: center; gap: 11px; }
+.training-target > span { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 11px; background: var(--raised); font-size: 12px; overflow: hidden; }
+.training-target > div { flex: 1; min-width: 0; }
+.training-target > div > div:first-child { display: flex; align-items: center; gap: 6px; }
+.training-target b { font-weight: 650; }
+.training-target small { margin-left: auto; color: var(--muted); font-size: 14px; white-space: nowrap; }
+.training-target em, .training-target svg { color: var(--good); font-size: 13px; font-style: normal; }
+.run-pips { display: flex; gap: 3px; margin-top: 7px; }
+.run-pips i { flex: 1; min-width: 5px; height: 5px; border-radius: 3px; background: var(--line); }
+.run-pips .filled { background: var(--accent); }
+
+@media (max-width: 1240px), (max-height: 720px) {
+  .run-scene { grid-template-columns: 136px minmax(0, 1fr); column-gap: 20px; padding-top: 2px; }
+  .run-vitals strong { font-size: 92px; }
+  .run-scene > .run-vitals { font-size: 15px; }
+  .run-vitals b { margin: 8px 0 2px; }
+  .run-scene h1 + p { margin-top: 6px; font-size: 15px; }
+  .training-board { margin-top: 4px; }
+  .training-layout { margin: 2px 0; }
+  .training-field { gap: 8px; }
+  .training-piece { gap: 7px; }
+  .run-pressure, .run-pace { margin-top: 6px; }
+  .training-track { gap: 8px; }
+  .run-horizon { --drop: 26px; --floor: 36px; height: 112px; }
+  .run-call { margin: 6px 0; }
+  .run-plans button { gap: 3px; padding: 10px 14px; }
+  .run-plans em { padding-top: 2px; }
+  .run-plans b { font-size: 16px; }
+}
+@container (max-width: 740px) {
+  .run-plans:has(> button:nth-child(4)) { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+}
+@container (max-width: 620px) {
+  .run-scene { display: block; }
+  .run-scene > .run-vitals { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 12px; }
+  .run-vitals strong { font-size: 60px; }
+  .run-plans, .run-plans:has(> button:nth-child(4)) { grid-auto-flow: row; grid-template-columns: 1fr; }
+  .training-layout { grid-template-columns: minmax(0, 1fr); }
+  .run-hp { display: none; }
+}

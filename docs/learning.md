@@ -1,0 +1,215 @@
+# Practice and post-game coaching
+
+Run `npm run dev` and open **Learn**. Start with Roll budget or try a ranked-board quiz. Use the dice to favor a mode you haven’t tried yet. In quizzes, a miss returns once after two intervening rounds if the deck has enough questions left. Scores, streaks and the retry queue last for the session. Switch tabs without losing a half-built item set.
+
+Give each mode a **Keep it**, **Maybe** or **Pass**, then add a note. **Copy all feedback** collects the four active ratings and notes for you to paste into chat. The app keeps them in this browser or desktop profile when local storage works. Clipboard restrictions bring up a selectable text box. Feedback is separate from the coach.
+
+## Rolling practice
+
+**Learn → Roll budget** opens on a decision. Pick a line by its carry and compare **Your board** with a **Ranked example**. Select any champion for their stars, cost and items. Compare a different spending plan after the reveal or rewind on the timeline to play it yourself.
+
+| Line | Practice window | Comp and decision |
+| --- | --- | --- |
+| Ahri | 4-2 to 4-5 | Synthwave at level 8. How many temporary upgrades can you buy before looking for 2★ Ahri and Garen? |
+| Kayle | 8 on 4-2, 9 around 5-5 | Roll at 8 for 2★ Kayle and Yorick, then save for a ninth slot. Every deeper roll pushes level 9 further away, and the comparison after each play shows by how much. |
+| Qiyana | First around 4-2, both by 4-5 | True Damage. Roll for Qiyana and Gragas at 6 from 3-2. |
+| Ashe | First around 4-2, both by 4-5 | Beach Pop. Roll for Ashe and Annie at 6 from 3-2. Reassess on 4-1 before level 8 boards come online. |
+| Draven | First around 4-5, both by 5-1 | Illbeats. Stay at 7 for Draven and Braum. A refresh that hits both costs 8g including purchases. Buying 8 would cut the share of 3-cost slots from 43% to 32%. |
+
+The practice windows are flexible benchmarks informed by [BunnyMuffins’ Set 19 timing guide](https://bunnymuffins.lol/tft-leveling-guide/) and the Mobalytics [reroll guide](https://mobalytics.gg/tft/guides/how-to-play-reroll-comps). Kayle follows the level timing in the [line guide](#line-guides). Splitting each window into a first upgrade and both upgrades is a coaching choice for these itemized duos. Ranked final boards contain no hit times. Spending floors and fight outcomes are illustrative.
+
+**Can I slow roll?** samples 256 repeatable shop sequences from the current level, XP, bank and owned copies, buying both reachable upgrades. It assumes you survive, spend only excess gold on refreshes and buy affordable hits. It includes income, loot, natural shops and paid shops through the target round. A free shop the round after the target is too late. The first round in which at least half the samples have hit is calculated separately for one and both 3★ units. Once past the window, the check covers only the current decision. Rival counts stay fixed during the forecast. Special shops, unlock weights, untracked holdings and combat outcomes are omitted.
+
+### Practice scouting
+
+Open **Scout the lobby**, under the choices, before making a decision. Try **Ashe → Slow roll** on both 3-2 and 3-3 in the first deal. On 3-5 you have 60g and seven copies each of Ashe and Annie. **Try a rival** gives one other player five Ashe and three Annie. Predict which upgrade is more at risk, then open **Can I slow roll?** Compare the two columns. Change the count on another seat or choose **Rival 1 out** and watch how the same random draws play out. The hands you see in a single run can still be lucky or unlucky.
+
+1. For a post-game review, use **Film room** and pause your own recording at a planning round when you looked at other boards. Count each opponent’s fielded units and bench in the same round. A 1★ counts as one copy, a 2★ as three and a 3★ as nine. A 2★ with two singles is five. Your own copies are already included. Choose a numbered seat and add stars or set the total directly.
+2. Use **Early pairs** or **Level 8** to enter separate counts for the current board and later targets. Assume unseen holdings are unknown. Try the minimum you saw, then repeat with plausible extra copies. One player holding six copies has the same immediate effect on the pool as two players holding three each. Who might sell or keep buying changes the next decision.
+3. Each seat carries forward until you edit it. Reduce a count for a sale. **Rival 1 out** returns everything held by that player across all tiers. [Shared pool rules](https://tft.ninja/guides/game-mechanics/the-shop) explain why sales and eliminations matter. **Clear all rivals** keeps the sampled draw sequence. **Restore script** on deals 1 and 2 resumes the authored examples. Rewinding a decision restores the assumptions used at that point.
+4. Read the pool strip as your copies, then rival copies, then available copies. The standard bag has 30, 25, 18, 10 or 9 copies per champion for tiers 1–5 respectively, per [TFT Academy’s Set 19 tables](https://tftacademy.com/tools/tables). With seven Draven and ten held elsewhere only one remains. Two are needed for 3★. Spending more cannot finish Draven until at least one comes back. Consider what a Braum upgrade would do for the next fight. The exercise skips blocked upgrades and lets you recheck when there is no feasible target.
+
+**Where do I get these counts?** also shows how often the champion appears on multiple final boards among complete eight-player ranked games in the 19.2 export where at least one player fielded it. Each player counts once per champion. Finishes happen at different times. Match history cannot establish simultaneous holdings, bench copies, planned comps or sales at a particular stage. Those historical rates never populate the simulation. [Riot’s TFT rules](https://developer.riotgames.com/docs/tft) exclude live opponent tracking and dynamic in-game recommendations. Use these exercises for practice or after the game.
+
+**Copy for coach** includes the assumed rival counts for every decision. In the odds lab and the coach’s `compare_roll_plans` tool, use the total across rivals for each distinct pair. For example, `pairs: [3, 3, 4]` with `heldByPair: [6, 1, 0]` models two differently contested three-cost pairs and an open four-cost pair. This overrides the older uniform `contested` setting. The odds lab assumes two copies owned per target.
+
+### Three experiments
+
+- On Ahri under pressure, try up to three rolls on 3-2 and save on 3-5. Deal 1 offers Illaoi on roll two. Paying 4g for refreshes and 2g for the copy costs another 3g in interest through 4-2. You have 19g after buying 8 and 42 HP. Saving throughout leaves 28g after XP and 22 HP in these illustrative fights. Try a different deal or switch opponents and reassess the same search.
+- On Ashe Deal 1, slow roll on 3-2 and 3-3. You reach 3-5 with 60g, seven Ashe and seven Annie. **Can I slow roll?** uses the same sampled offers for both spending limits and counts only paid-shop completions before this fight. Compare a five-refresh miss with a deeper search. On a stable board you can afford to miss. If losing the next fight would knock you out, the later timing is irrelevant.
+- On Draven Deal 1, buy both and slow roll on 3-5 and 3-6. You start 4-1 with seven of each. Try slow rolling against **Burst damage**, rewind 4-1 and choose **Heavy tanks**. The same shop finishes Braum and leaves Draven one short. Compare how much HP Braum protects. On 4-2 decide how deep you would go for Draven if the early shops miss.
+
+### How to read the evidence
+
+The reference lineups occur in the 19.2 ranked export. The example count includes all final boards at that level with the exact champions, regardless of placement, items or stars. The view prefers a recorded board where both targets are upgraded with three items each. Its stars and items come from that single board. Without matching data, only an example lineup is shown. Front and back rows are illustrative because the export lacks positioning. The practice round uses selected supports and item holders, with an assumed bench for extra slots and automatic transfers. It does not reconstruct the history of that ranked game.
+
+### What the exercise simulates
+
+- **Switch shops** starts a new run. Deals 1 and 2 are authored examples until you edit rival counts. Sampled deals use five slots with a repeatable seed per deal, level, round and refresh. They subtract your tracked copies and entered rival copies from each champion and its cost tier. Slot weights stay fixed within each shop and excess duplicates are discarded. Special shops and unlock weights are omitted. Repeat a decision with the same holdings and buying strategy to reproduce the offers.
+- **Facing** changes the opponent for this decision without restarting. Tank upgrades help more against burst, carry upgrades against heavy tanks. Illustrative losses also reflect pressure, stage and level. Zero HP ends a run. The ranked export contains no round-by-round combat or economy evidence.
+- **Both** on a reroll line buys relevant copies in shop order. A single shared shop can finish two upgrades. A single-target choice skips the other unit for this decision, including natural offers before the next checkpoint. You can change focus each round. Reroll floors apply to refreshes. With 52g a slow roll can spend 2g on a shop, then buy a hit below 50g. Rebuilding without rolling becomes an option when you have less than 52g. Both itemized units are core to each scenario, so the run stays at the reroll level until both hit or time runs out.
+- Each counted round you survive adds 5g, interest of 1g per 10g held up to 5g, and 2 XP. Buying 4 XP costs 4g and excess XP carries over. The jumps into levels 7, 8 and 9 require 36, 60 and 68 XP. Ahri buys 7 on 3-5 and Kayle on 4-1, both automatically. Carousel is skipped. Neutral rounds give 8g of illustrative loot. On 3-7 the Ahri line also gets an Ahri. The Kayle line gets a Yorick, because Kayle is locked until level 7. The run assumes you unlock Kayle at 7. No sales, streaks, win gold or augment effects.
+- Before the leveling window, **Compare with** projects both branches to 4-2 with no more paid rolls. It subtracts remaining XP costs to put both budgets on the same footing. From 4-2, the Kayle line projects to level 9 on 5-5 the same way. If a later comparison ends at different levels, it flags the XP cost separately. **Review shops and income** shows which units came from each refresh or natural shop.
+
+### Optional odds lab
+
+Choose **Open odds lab** for a separate probability experiment. **Back to scenarios** restores your run.
+
+In the 4-1 example, name the upgrade that would change your next fight. Compare two 3-cost pairs plus one 4-cost pair against the 4-cost alone. With seven rolls at level 7, the base model gives an 89% chance of at least one upgrade across the three targets, a 48% chance of two distinct upgrades and a 20% chance of finding the specific 4-cost. A supporting unit counts only if you would actually buy it and play it.
+
+Choose a gold floor or adjust the roll limit. **Roll once** draws one paid shop. **Run to stop** continues from that point. The simulation buys the first qualifying copies and stops at your goal or roll limit. **Reset** clears the trial while keeping the plan. A lucky run can reward a poor decision. Compare the risk before and after changing the plan.
+
+The model is pinned to 19.2. Level odds and base bag sizes come from [TFT Academy’s Set 19 tables](https://tftacademy.com/tools/tables), cross-checked against [TFT Flow](https://tftflow.com/tables/set19/shop-odds-pool-size-xp-table). The expanded pool assumes all regular 1–5 cost unlocks have full weight. [Riot’s unlock rules](https://teamfighttactics.leagueoflegends.com/en-us/news/game-updates/teamfight-tactics-patch-19-1/) include guarantees and changes to appearance weights. Neither pool setting reconstructs the exact shop for a specific game.
+
+- Each pair represents two owned copies of a distinct one-star champion. The model subtracts those copies plus any extra copies out per target from both its bag and its tier pool. All other copies remain available. It ignores 7-costs, guarantees, discounts, special shops and changing pool weights.
+- For each target, its slot probability is the level’s chance of its cost tier times its remaining share of that tier. For five independent slots per roll and total target probability p, the chance of at least one upgrade in r paid rolls is `1 − (1 − p)^(5r)`. For two, subtract the probability of seeing exactly one distinct target as well. Duplicates count once.
+- Expected rolls sum the probability of still searching before each refresh up to the cap. The expected number of purchases for a two-upgrade goal is the chance of reaching one plus the chance of reaching two. These are averages across attempts, including misses.
+- Keep enough gold to buy the most expensive reachable target or two, pay 2g per refresh, and assume 1 interest per 10g left up to 5. The floor assumes the full refresh budget and purchase reserve are used. A miss or early hit can leave more gold. XP and future income are excluded.
+- Timing prompts divide HP by last damage, rounded up, to illustrate the cost of waiting if losses repeat. Two or fewer losses to elimination raises urgency, three to four invites a short search, and five or more leaves room to save. These are practice heuristics. They do not forecast combat or determine an optimal spend.
+
+## Line guides
+
+**Learn → Line guides** explains how to play six lines from patch 19.2: Qiyana and Evelynn, Ashe with Lulu and Annie, Jax with Nasus and Seraphine, Draven with Kai’Sa and Braum, Kayle with Yorick, and Vayne with Zac and Graves. Each shows the units and their items, when to level, where to roll, what to do in each stage and what makes the line worth playing. **Practice this line** opens the matching Roll budget run for Kayle, Qiyana, Ashe and Draven. Under a run, **Read the Kayle guide** (or whichever line you are on) goes the other way. An unfinished run is kept if it is already on that line. Reading a guide does not count as an exercise.
+
+The climb shows your level over the game, with the level where the line spends its gold in orange. The rounds are not to scale, because two level-ups can be one round apart. Timing, unlocks and tips come from the patch 19.2b guides on TFT Academy and Mobalytics, read on December 22, 2026. **See the full guide** opens the TFT Academy page. Items follow those guides and the most common builds in the ranked export. The text is written by hand in `src/learn/guides.ts`, so it does not follow a new patch by itself. If your ranked games are from another patch, the guide says so.
+
+**How it finished in ranked** is counted from the loaded 19.2 games. A board belongs to a line when it has the first two champions. For Kayle and Vayne, the carry must also hold at least two items. The rows compare average placement by level, by how many of the three core units reached 3★ (reroll lines only) and by whether another player in the same game finished with the same line. A group needs 30 boards to appear. None of these is a cause: players who are ahead live longer, level higher and upgrade more. “Alone” counts final boards only, so a player who gave the line up earlier in that game is missed.
+
+## Slam or greed
+
+In **Learn → Item bench**, choose a comp and decide whether to combine two components now or reserve one for a different item. Each of the five practice lines has a resistance decision and a healing decision. Before choosing, ask which enemy matters, which ally will reach them and how many fights the board can afford to wait.
+
+Try **Beach Pop** with **Losing HP**. Ashe can make Last Whisper now or hold the Glove for Infinity Edge. Make a choice, then use **Replay same drop** to try the other play. Switch to **Already covered** to give Taric Evenshroud without changing the next drop. Would you still put Last Whisper on Ashe if Taric stayed alive through both fights? What if Ashe switched targets?
+
+- **Try the other drop** alternates between a needed part and a miss. The two examples are handpicked. Their selection tells you nothing about drop odds. When you wait, every offered recipe uses two of your three parts and shows what remains.
+- **Can the holder skip the item?** counts final boards featuring both listed champions with a three-item build on the intended holder. Normal and Radiant copies of the target both count. If available, a top-four finish without that item shows one alternative. Build comparisons exclude Thief’s Gloves and its Radiant version because their gear changes each round.
+- **Shred, Sunder and Anti-heal** show how each effect fits the carry, how another unit might deliver it and what can go wrong. The counts include any final board with the duo, even if its other champions differ from the example lineup. Each effect counts once per board. The teammate count requires that the carry held no tracked item for that effect. These are inventory snapshots. They can include temporary items and omit abilities, traits, artifacts and augments as sources of the effect.
+
+The scenarios use [Set 19 recipes](https://tftdesk.com/en/items/) and [combined item effects](https://mobalytics.gg/tft/items/combined). The damage examples isolate a single modifier with the [positive resistance formula](https://www.tftnumbers.com/wiki/armor-and-magic-resist), multiplying damage by 100 / (100 + resistance). Their health totals and fight windows are illustrative. The export has no slam times, component offers or HP saved. A lucky next drop earns no points.
+
+Champion details change the tradeoff. [Annie](https://mobalytics.gg/tft/champions/annie) can apply Wound herself. [Evelynn](https://tftanalytics.com/en/champions/evelynn) ignores 40% of magic resist. [Yuumi](https://mobalytics.gg/tft/champions/yuumi) and [Leona](https://mobalytics.gg/tft/champions/leona) can lower magic resist. The damage types follow the Set 19 descriptions for [Ahri](https://mobalytics.gg/tft/champions/ahri), [Kayle](https://tftanalytics.com/en/champions/kayle), [Qiyana](https://tftanalytics.com/en/champions/qiyana), [Ashe](https://mobalytics.gg/tft/champions/ashe) and [Draven](https://mobalytics.gg/tft/champions/draven). The scenarios require a matching 19.2 roster. **Build quiz** remains available for other exports.
+
+## What counts as evidence
+
+Three quizzes read the newest export listed in `public/data/index.json`. The inspected 19.2 export contains 2,300 ranked games and 18,400 final boards. The game’s tier is the crawl source. The sample does not represent all TFT players. Calculations count each board once per feature, even if it has two copies of the same unit.
+
+| Exercise | What you practice | How Hexline checks the answer |
+| --- | --- | --- |
+| Board duel · Hard | Pick a focus and compare two closely matched final boards. | Same lobby, level, team size (7–10) and number of three-item holders (at least two). At most one item and one upgraded 4+ cost unit apart, with at most 12g difference in base copy value. Their actual placements differ by one or two. |
+| Board duel · Classic | Read upgrades and item concentration. | Same final level, five to ten units each, at least two placements apart. Both modes draw one pair per eligible complete lobby. Finishes do not reveal a direct fight result. |
+| Find the third · Comp read | Use common items, level and traits to recognize a core. | Start with a pair on at least 60 boards. The most frequent teammate has at least 25% share and leads both displayed alternatives by at least 10 percentage points. Compare with overall usage and see one board that fielded all three. |
+| Find the third · What’s rising? | Separate popularity from change in popularity. | Compare each teammate’s share among boards with the pair in two periods. Pick the largest increase among the three displayed. A clue highlights a rising trait when available. |
+| Item bench · Build quiz | Assemble a plausible set and recognize flexible slots. | Choose three distinct items from six. The target is the most frequent exact trio available from those choices, in any order. A question needs 60 boards with a three-item holder and 10 examples of the target. Tied puzzles are skipped. The pool uses items classified as `other` excluding component, emblem and unique-item IDs. |
+
+**Hard** estimates base copy value from shop cost times 1, 3 or 9 copies at one, two or three stars. **Comp read** shows the most frequent final level and up to three common active traits across boards with the pair. An item appears on a core champion if it was their most frequent item and appeared on at least 15% of those boards.
+
+**What’s rising?** splits games at the median start time separately within each crawl tier, then pools the earlier and later groups. Games with missing times and tiers without a usable split are skipped. Each pair needs at least 80 boards per period. Each choice needs eight appearances in both periods. The winner must gain at least six percentage points and beat both alternatives by at least three points of growth. The context and example lineup come from the later group. This short sample can reflect changes in who was sampled. It does not predict the next patch.
+
+These thresholds are exercise design choices. They make an answer readable and rule out ties. They do not establish statistical significance. Final boards omit failed pivots, units sold earlier, components offered, health, positioning and the order of fights. Matching on level still leaves other differences. Popularity and final placement cannot identify the best play in a particular round.
+
+## Using an LLM
+
+**Copy for coach** after a reveal puts the question context, your choice, observed evidence and a practice prompt on the clipboard. Paste it into a model to discuss the tradeoff. **Capture → Copy board for coach** does the same for your own linked final board, omitting account, match, recording and file identifiers. A linked match currently has no reliable patch field. Confirm the patch before comparing it with a snapshot.
+
+No model subscription or credentials are required for Learn. The optional MCP server reads the ranked export, your finished recordings and the lessons you saved from reviews. It has no tool to start or change a recording, and none for settings, feedback, environment secrets or live game state. A recording appears only after it has been read, which happens once the game is closed. Frames can only be taken from between its first and last round, where the recording shows the game.
+
+What the tools return goes to the model provider of the client you connect. For recordings that includes full frames of your screen, with other players' names and anything else that was visible. Connect it only where you want that data used.
+
+### Review a game in Film room
+
+Open **Film room** and press the game's name in the header to switch between recordings. Unlinked games can be reviewed once you use **Read video** in Capture.
+
+- The number on the left is your health after the round the video is in, with your gold and level at its start and end. The lobby after that round is on the right. A question mark or “Not readable” means a value could not be read.
+- The landscape along the bottom is everyone's health in the video's own time. Yours is the thick line. Point at a player in the lobby to make their line stand out, or press them to keep it. Drag anywhere on the landscape to seek, or focus it: arrow keys move by one second, Page Up and Page Down by one round. The **Round** list also jumps to a round.
+- **Frames** shows small pictures of the video above the landscape. **Gold** swaps the landscape for starting and ending gold and the change in health of every round.
+- **Events** opens on the rounds where you lost health, and keeps the knockout. **All rounds** adds the rest and your level increases. Gold and health beside an event are the last values read that round. A round with no health loss could be a carousel or a fight.
+- Press **Lobby after** a round for the full standings with what the round cost each player, and your final board and traits if the game is linked.
+
+#### Hide what happens next
+
+Press **Hide what’s next** below the video to rethink a game without knowing how it went. Smaller windows show only the crossed-out eye. Hexline remembers the choice.
+
+- The game stops one second into a round, when the board and shop are visible, or right at the start if you had already spent gold by then. Everything later is left out: health, gold, events, frames, the lobby, your final board, your finish, the length of the game and the results in the recording list.
+- Write what you would do, then press **Reveal**. That shows only this round. **Next round** goes on to the next question. The video also stops there by itself.
+- What you wrote stays with its round, in `recordings/<time>.notes.json`, and is deleted with the recording. Hexline shows it beside what happened and does not say whether it was right. If a note can't be saved, it says so and tries again with the next one and when you leave the page.
+- A game opens at 2-1. To start elsewhere, pick a round in the **Round** list and confirm, because skipping ahead shows the rounds before it. The list has every round a game could have, so it does not tell how long yours was.
+- **Hide again** hides a round you already revealed, and everything after it.
+- **Review with AI** and **Copy request** include what you wrote, marked as your reasoning, and ask the AI not to give away anything that is still hidden. The AI can read the whole game, so this relies on it following that request. Earlier talk about the game stays covered until you ask for it. A message you were writing is put aside when you hide a round it could mention, and comes back once that round is revealed.
+
+Press **Review with AI** below the video. The chat runs through Claude Code or Codex on this computer, with the account you are signed in to there. It needs no API key, and it counts toward that plan's limits. Pick the app under the message box. If you switch, the conversation carries on in the other one.
+
+- Each message is sent with the moment the video is at, so “here” means what you are looking at.
+- Times in the answers move the video. **Looked at** lists the frames the AI opened.
+- When you have agreed on something for your next games, the AI offers it as a lesson. **Save lesson** keeps it, and every later review sees your lessons, in Film room or through any connected app. They are in `recordings/lessons.json`.
+- The conversation is kept beside the recording as `<time>.chat.json` and is deleted with it. **Start over** deletes it sooner. Claude Code or Codex also keeps its own copy, as it does for every conversation.
+- Chat is closed while the game is running.
+
+For each answer Hexline starts the app's own command (`claude -p` or `codex exec`) with only the coach's read-only tools: no shell, files, web or connectors of yours. If the app reports any other tool, Hexline stops it. API keys and the Riot key are left out of what it is given.
+
+### Review a recorded game in another app
+
+1. Record a game and wait until it opens in Film room.
+2. Press **Connect an AI** in the header, connect the app you use, and start a new chat in it. For an app that is not listed, see below.
+3. Press **Copy request** in Film room at the round you want to talk about and paste it, or ask “Go through my latest recorded TFT game with me.” Clients that show MCP prompts also list `review_my_game`.
+
+`review_recording` gives the model gold, level and health by round, the lobby around you, who you could fight each round, and moments worth a look: the largest health losses, stretches behind the lobby's middle level, rounds that cost health with 50 or more gold left, and the largest spends. These are facts, not verdicts. The model is told to look at the frames, ask what you were thinking, and say when it relies on its own TFT knowledge, which may be wrong for the patch. Correct it when it is.
+
+### What Connect an AI changes
+
+| App | What it does |
+|---|---|
+| Claude desktop app | Adds `hexline` to `mcpServers` in `claude_desktop_config.json`. The file as it was is kept beside it as `claude_desktop_config.json.before-hexline`. |
+| Claude Code | Runs `claude mcp add --scope user hexline`. |
+| Codex | Runs `codex mcp add hexline`. |
+
+**Disconnect** removes that entry again. A different server that is also named `hexline` is never replaced or removed. The entry holds the full path of this folder, so connect again if you move it. Restart an app that was open.
+
+### Connect a local stdio client
+
+After `npm install`, point an MCP client at this command. Replace the project path if you move it. The paths below work from any current directory on this machine.
+
+```json
+{
+  "mcpServers": {
+    "hexline": {
+      "command": "node",
+      "args": [
+        "C:/Users/Azaan/Desktop/tft/node_modules/tsx/dist/cli.mjs",
+        "C:/Users/Azaan/Desktop/tft/coach/server.ts"
+      ]
+    }
+  }
+}
+```
+
+From the project root, `npm run --silent coach` also runs the server. It waits for MCP messages on standard input. Use the absolute Node command for clients that launch their own subprocess. No HTTP listener or Riot key is needed. The server speaks the stateless MCP version, 2026-07-28, and still answers clients that open with the older handshake. No tool relies on an earlier call. The server holds one export in memory. Restart it and reload the UI after `npm run kb -- export`. Recordings are read from disk each time, and showing frames needs ffmpeg on PATH or `FFMPEG_PATH`. Rebuild the desktop app to refresh its bundled copy.
+
+| Tool | When to use it |
+| --- | --- |
+| `snapshot_overview` | Check the patch, export timestamp and games by crawl tier. Request the roster to resolve ambiguous names such as the two Akali IDs in 19.2. |
+| `compare_roll_plans` | Compare hypothetical 19.2 budgets with the odds lab model. Try `{"level":7,"gold":48,"pairs":[3,3,4],"heldByPair":[6,1,0],"goal":1,"limits":[2,7,12]}` and compare against `heldByPair: [0,0,0]`. |
+| `review_final_boards` | Pass the exact `generatedAt` and one or two `boardIds` from a copied duel. Rejects stale exports and mixed lobbies. |
+| `study_core` | Pass one to five distinct names or IDs. Returns boards with all of them and the ten most frequent partners. |
+| `list_recordings` | See which of your recorded games are ready to review. |
+| `review_recording` | Start here for a recorded game. Leave out `recording` for the latest. |
+| `view_recording` | See the screen at up to four `seconds` of a recorded game. |
+| `study_unit` | Pass one name or ID. Returns level-specific baselines and common items and triples among three-item holders. Add your comp in `with` to count only boards that field those units too, and up to three `items` to see how boards holding them did, even if they are rare. |
+| `study_item` | Pass an item to see which units hold it, with your comp in `with` if you like. Explorer shows the same under **Item holders**. |
+
+Try the `practice_review` prompt with a copied reveal, or ask the client to “Check the snapshot, show me how common my pair is, then quiz me on the third unit before showing the answer.” The server provides evidence to the client. The model conducts the conversation.
+
+Keep advice to practice and post-game review in line with [Riot’s TFT developer guidance](https://developer.riotgames.com/docs/tft). For transport details see the [MCP server guide](https://modelcontextprotocol.io/docs/develop/build-server).
+
+## Frontend review
+
+The desktop build and browser share the renderer. The review used the production web build, the local snapshot, keyboard input and widths of 1,366, 980, 390 and 320 pixels. The recording context test used a linked fixture. Real round extraction and a live recording session were outside these checks.
+
+| Priority | Observation | Change or next step |
+| --- | --- | --- |
+| 1 | The old landing screen was a mock match. Playback moved a scrubber without playing a video. The comparison and match menu had no action. | Learn opens first. The mock match has since been removed: Film room and Match report show recorded games only. **Hide what’s next** in Film room lets the player write what they would do before revealing a round. |
+| 2 | Explorer used the full selection size to describe how far apart two smaller rows had to be. Filtered groups can overlap. | It now explains the per-row margins, labels comparison uncertainty and handles one-board samples. Next, add a one-click path from a reveal to a matching Explorer filter, preserving the user’s previous search. |
+| 3 | Rank the lobby presents eight full loadouts and up to 32 lines of evidence after a guess. | Board duel offers a quick entry point. Keep the longer trainer for practice, but prioritize the biggest miss and fold the other explanations under their boards. |
+| 4 | Switching to review or capture discarded filters and half-ranked lobbies. The old page also enforced an 860 px minimum width. | Visited pages keep their state, tables mount on first use and Learn adapts to small screens. On narrow screens Film room puts events, standings and chat below the player. |
+| 5 | The exported data has duplicate display names and two missing item icons on this patch. | The MCP server asks for exact IDs when needed. The UI falls back to initials. Add variant labels to the roster and flag missing art during export. |
+
+For the next iteration, collect one example of a surprising reveal and one explanation that felt obvious. A useful follow-up test is whether the player can explain a different board using the same idea a day later. A streak on repeated questions alone cannot measure that.

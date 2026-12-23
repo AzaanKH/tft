@@ -1,0 +1,88 @@
+.practice-body { container-type: inline-size; }
+.lesson-variants { margin-bottom: 26px; }
+.practice .lesson-note { margin-top: 14px; font-size: 14px; }
+.duel-focus { display: grid; gap: 8px; margin-top: 22px; font-weight: 600; }
+.duel-focus .pick { border-radius: 20px; }
+
+.pair-stage { row-gap: 14px; text-align: center; }
+.pair-stage .practice-slot { width: 70px; height: 70px; }
+.pair-stage .unit-icon__items { position: absolute; top: 40px; right: -8px; width: auto; }
+.pair-stage .item-icon { max-width: none; outline: 2px solid var(--sky); border-radius: 6px; }
+.pair-stage .unit-icon__name { width: 96px; }
+.pair-stage p { font-size: 14px; }
+.pair-clues, .pair-clues span { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 20px; }
+.pair-clues span { gap: 6px; font-weight: 600; }
+.pair-example { margin-top: 22px; }
+.pair-example h2 { margin-bottom: 10px; }
+.pair-example .duel-units { justify-content: flex-start; }
+
+/* Two plays for the same parts */
+.slam :is(.slam-title, .slam-scout, .slam-drop, .slam-next) { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
+.slam :is(.slam-title, .slam-scout, .slam-drop) { justify-content: space-between; }
+.slam-title h1:focus, .slam-result:focus { outline: none; }
+.slam-field { margin-top: 20px; padding: 18px 26px 26px; border-radius: 20px; background: color-mix(in oklab, var(--accent) 9%, var(--sky)); }
+.slam-scout strong { font-size: 16px; font-weight: 600; }
+.slam-scene { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: clamp(18px, 3cqi, 40px); margin-top: 22px; }
+.slam-pair, .slam-parts, .need-icons { display: flex; align-items: flex-start; gap: 12px; }
+.slam-pair .unit-icon__name { color: var(--ink); font-size: 13px; }
+.slam-parts { align-items: center; }
+.slam-parts > span { display: grid; justify-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
+.slam-parts svg { color: var(--muted); }
+.slam-scene p:first-child { color: var(--ink); font-size: clamp(18px, 1.9cqi, 24px); font-weight: 650; line-height: 1.25; letter-spacing: -.015em; }
+.slam-scene p + p { margin-top: 6px; font-size: 16px; }
+.slam-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.slam-actions > button, .slam-crafts > button { display: flex; align-items: center; gap: 14px; padding: 20px 22px; border-radius: 20px; background: var(--raised); text-align: left; }
+.slam-actions > button > svg { flex: none; margin-left: auto; }
+.slam-actions b, .slam-drop h2, .slam-drop button { display: flex; align-items: center; gap: 9px; }
+.slam-actions b { font-size: 20px; font-weight: 700; letter-spacing: -.015em; }
+.slam-actions svg { flex: none; color: var(--accent); }
+.slam-actions small, .slam-crafts small { display: block; margin-top: 3px; color: var(--muted); font-size: 14px; font-weight: 450; }
+.slam :is(.slam-actions, .slam-crafts) button:hover:not(:disabled) { background: var(--hover); }
+.slam :is(.slam-actions, .slam-crafts) button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+.slam-drop h2 { font-size: 24px; }
+.slam-drop button { color: var(--accent); font-size: 14px; font-weight: 600; }
+.slam-drop button:hover { text-decoration: underline; }
+.slam-result > p, .slam-result > div > p { max-width: 95ch; margin-top: 12px; }
+.slam-result b { color: var(--ink); }
+.slam-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.slam-compare > div { padding: 12px 16px; border-radius: 14px; background: color-mix(in oklab, var(--sky) 55%, transparent); }
+.slam-compare strong { font-weight: 650; }
+.slam-compare span { display: flex; align-items: center; gap: 8px; min-height: 26px; margin-top: 4px; }
+.slam-crafts { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 14px; }
+.slam-crafts > button { gap: 10px; padding: 10px 14px; border-radius: 14px; background: var(--hover); font-size: 14px; font-weight: 600; }
+.slam-flex { margin-top: 10px; }
+.slam-flex > div, .slam-flex > div span { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 14px; }
+.slam-flex > div { margin-block: 10px; font-size: 14px; }
+.slam-flex > div span { gap: 6px; }
+.slam-next { margin-top: 16px; }
+.slam-next > button:nth-child(2) { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; }
+.slam-next > button:nth-child(2):hover { text-decoration: underline; }
+.slam-next > .text-button { margin-left: auto; }
+
+.team-needs { margin-top: 14px; }
+.team-needs > summary { font-size: 18px; }
+.team-needs > summary span { margin-left: 8px; color: var(--muted); font-size: 14px; font-weight: 450; }
+.team-needs p { max-width: 95ch; margin: 6px 0; }
+.team-needs .pick { margin-top: 14px; }
+.need-read { display: flex; gap: 18px; margin: 16px 0 10px; line-height: 1.5; }
+.need-icons { flex: none; gap: 5px; }
+.need-builds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-block: 12px; }
+.need-builds > div { padding: 14px 18px; border-radius: 16px; background: var(--raised); }
+.need-builds > div > div { display: flex; align-items: center; gap: 9px; margin-top: 9px; font-size: 14px; }
+.need-builds b { margin-left: auto; }
+
+@media (max-width: 1240px), (max-height: 720px) {
+  .lesson-variants { margin-bottom: 14px; }
+  .slam-field { margin-top: 12px; padding: 14px 18px 18px; }
+  .slam-scene { margin-top: 14px; }
+  .slam-actions > button { padding: 14px 16px; }
+  .slam-actions b { font-size: 17px; }
+}
+@container (max-width: 740px) {
+  .slam-scene { grid-template-columns: 1fr auto; }
+  .slam-scene > div:nth-child(2) { grid-row: 2; grid-column: 1 / -1; }
+}
+@container (max-width: 570px) {
+  .slam-actions, .need-builds, .slam-compare { grid-template-columns: 1fr; }
+  .need-read { flex-direction: column; gap: 10px; }
+}

@@ -1,0 +1,112 @@
+import { EventEmitter } from 'node:events';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { videoOffsetMs } from '../src/overwolf/manifest';
+import { TFT_GAME_ID } from '../src/overwolf/sessionRecorder';
+import { CaptureController, type RecorderStopArgs } from './capture';
+import { SessionStore } from './sessionStore';
+
+class FakeGep extends EventEmitter {
+  required: string[] = [];
+  async setRequiredFeatures(_gameId: number, features: string[] | undefined) {
+    this.required = features ?? [];
+  }
+}
+
+class FakeRecorder extends EventEmitter {
+  source?: { gameProcess: string | number };
+  filePath?: string;
+  private stop?: (args: RecorderStopArgs) => void;
+  startFails = false;
+
+  async registerGames() {}
+  async createSettingsBuilder() {
+    return {
+      addGameSource: (settings: { gameProcess: string | number }) => { this.source = settings; },
+      build: () => ({}),
+    };
+  }
+  async startRecording(options: { filePath: string }, _settings: unknown, listener?: (args: RecorderStopArgs) => void) {
+    if (this.startFails) throw new Error('no encoder');
+    this.filePath = options.filePath;
+    this.stop = listener;
+  }
+  async stopRecording() {
+    this.stop?.({ filePath: `${this.filePath}.mp4`, hasError: false, duration: 5000, startTimeEpoch: 1000 });
+  }
+}
+
+const roots: string[] = [];
+function setup() {
+  const root = mkdtempSync(path.join(tmpdir(), 'hexline-'));
+  roots.push(root);
+  let clock = 1000;
+  const gep = new FakeGep();
+  const recorder = new FakeRecorder();
+  const store = new SessionStore(root);
+  const controller = new CaptureController({ store, log: () => {}, now: () => clock, stopTimeoutMs: 50 });
+  controller.attachGep(gep);
+  controller.attachRecorder(recorder);
+  const tick = () => new Promise((resolve) => setImmediate(resolve));
+  return { gep, recorder, store, controller, tick, at: (ms: number) => { clock = ms; } };
+}
+
+afterEach(() => {
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+});
+
+describe('CaptureController', () => {
+  it('records a match and writes a manifest whose events map onto the video', async () => {
+    const { gep, recorder, store, controller, tick, at } = setup();
+    let enabled = false;
+    recorder.emit('game-launched', { id: 5426, processInfo: { pid: 4242 } });
+    gep.emit('game-detected', { enable: () => { enabled = true; } }, TFT_GAME_ID, 'TFT');
+    await tick();
+
+    expect(enabled).toBe(true);
+    expect(gep.required).toContain('match_info');
+    expect(recorder.source?.gameProcess).toBe(4242);
+    expect(controller.status()).toMatchObject({ state: 'capturing', recording: true });
+
+    at(3000);
+    gep.emit('new-info-update', {}, TFT_GAME_ID, {
+      feature: 'match_info', category: 'match_info', key: 'round_type', value: '{"stage":"2-1","name":"PVP"}',
+    });
+    gep.emit('new-info-update', {}, TFT_GAME_ID, { feature: 'me', category: 'me', key: 'gold', value: '12' });
+    at(4000);
+    gep.emit('new-game-event', {}, TFT_GAME_ID, { key: 'round_end', value: null });
+    expect(store.list()[0]).toMatchObject({ status: 'recording', rounds: 1 });
+
+    at(5000);
+    gep.emit('new-game-event', {}, TFT_GAME_ID, { key: 'match_end', value: null });
+    await tick();
+    await tick();
+
+    const [summary] = store.list();
+    expect(summary).toMatchObject({ status: 'complete', rounds: 1, hasVideo: true });
+    const manifest = store.read(summary.id)!;
+    expect(manifest.video?.path).toMatch(/match\.mp4$/);
+    expect(videoOffsetMs(manifest, manifest.session.rounds[0].startedAt)).toBe(2000);
+    expect(controller.status().state).toBe('idle');
+  });
+
+  it('ignores other games and keeps events when recording cannot start', async () => {
+    const { gep, recorder, store, tick } = setup();
+    gep.emit('game-detected', { enable: () => { throw new Error('must not enable'); } }, 5426, 'LoL');
+    await tick();
+    expect(store.list()).toEqual([]);
+
+    recorder.startFails = true;
+    gep.emit('game-detected', { enable: () => {} }, TFT_GAME_ID, 'TFT');
+    await tick();
+    gep.emit('game-exit', {}, TFT_GAME_ID);
+    await tick();
+
+    const manifest = store.read(store.list()[0].id)!;
+    expect(manifest.status).toBe('incomplete');
+    expect(manifest.health.notes.join(' ')).toContain('no encoder');
+    expect(store.list()[0].hasVideo).toBe(false);
+  });
+});

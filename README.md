@@ -1,0 +1,245 @@
+# Hexline
+
+Hexline is a TFT practice and post-game review app. Learn opens on a roll simulator with three other exercises built from ranked games. Explorer and Rank the lobby use the same ranked games. Capture records games with ffmpeg and links each recording to its Riot match. Film room plays your recorded games with stage, gold, level and health read from the video. Match report sums up one recorded game: your finish and final board, everyone's health round by round, the rounds that cost the most and the lessons you saved.
+
+See [Practice and post-game coaching](docs/learning.md) for the exercise rules, local MCP server setup and frontend review.
+
+It started as an Overwolf Electron design; that main process is archived in `docs/overwolf-archive/`. The app now runs on plain Electron and records the screen itself, so it needs no Overwolf account.
+
+## Run it
+
+```bash
+npm install
+npm run dev
+```
+
+Production and tests:
+
+```bash
+npm run build
+npm test
+```
+
+Desktop app (a tray app that records your games; needs ffmpeg on PATH and `RIOT_API_KEY` in `.env` for match linking):
+
+```bash
+npm run app
+```
+
+Hexline opens its window and stays in the system tray when the window is closed. The tray menu has Start/Stop recording,
+Record games automatically, Start with Windows (launches straight to the tray), Open recordings folder and Quit. The tray
+icon is a violet hexagon while watching, red while recording, peach while saving and grey when off or not set up.
+Recordings go to `recordings/` in this folder; settings to `data/capture-settings.json`.
+
+Patch knowledge base (SQLite at `data/kb.sqlite`):
+
+```bash
+npm run kb -- patch 19.2 19 2026-12-16T12:00Z  # register when a TFT patch went live (Riot match data no longer names the patch)
+npm run kb -- static 19.2       # Set 19+ unit, trait and item names/costs from Riot Data Dragon
+npm run kb -- ingest            # Set 18 and earlier from CommunityDragon (League version numbers)
+npm run kb -- ingest 16.21      # a specific earlier patch
+npm run kb -- diff              # field-level changes between the newest two patches
+npm run kb -- notes 16.22 <url> # text of the official patch notes
+npm run kb -- me "Name#TAG"     # check RIOT_API_KEY: your PUUID and last 5 matches
+npm run kb -- crawl --max 500   # ranked matches (needs RIOT_API_KEY); --tiers diamond,emerald,platinum for lower ranks
+npm run kb -- export            # write public/data/<patch>.json for Learn, Explorer, Rank the lobby and MCP
+npm run kb -- stats units       # also: stats traits, stats items <character_id>
+npm run kb -- status
+```
+
+Learn, Explorer and Rank the lobby read the snapshot from `kb -- export`. Re-run it after crawling.
+Without a snapshot you can still practice Roll budget. Use **Copy for coach** after any reveal for a chat prompt, or connect the optional read-only server with `npm run --silent coach`.
+Each match is labeled with the ranked tier it was crawled from. A development or personal Riot key allows
+100 requests per 2 minutes, roughly 2,500 matches an hour at most.
+
+## Recording games (no Overwolf)
+
+Use the desktop app (`npm run app`). To work on the UI in a browser instead, run the same recorder headless next to the
+dev server:
+
+```sh
+npm run capture   # in a second terminal, next to npm run dev; then open the Capture tab
+```
+
+The capture service watches for the game process (`League of Legends.exe`, which TFT runs in), records the
+screen with ffmpeg's Desktop Duplication grabber and the first hardware encoder that works (NVENC, AMF, Quick Sync,
+else x264), and saves `recordings/<time>.mp4` with a `.json` sidecar. After the game it polls Riot's match API for
+the TFT match that overlaps the recording (Riot publishes it once the whole lobby finishes) and stores its id,
+placement, level and final board. Recordings are about 1.8 GB per 35-minute game at 1440p.
+
+Once a recording is linked, Hexline reads it into Film room's timeline: round starts, gold, level and your health, plus the
+health and level of the other seven players, one look per second. This runs by itself while the game is closed (about 1–2 minutes for a 28-minute 1440p game) and stops if
+you open the game. Games read by an older version of the reader are read again once. **Read video** in the Capture tab does the same by hand, also for unlinked recordings. The result is
+saved as `recordings/<time>.timeline.json`.
+
+The reader (`capture/reader/`) compares HUD digits with templates taken from a real Set 19 recording at 2560×1440. It
+needs a 16:9 screen. 1080p was checked with a downscaled copy of that recording; at 900p some values go missing. A value
+that is off screen, such as gold during carousel, is left blank rather than guessed. If a TFT patch moves or restyles the
+HUD, update `hud.ts` and `templates.ts`.
+
+Opponents are told apart by their portraits, not their names, because the scoreboard re-sorts by health. Their digits are half
+the size of yours, so they are only read from recordings at least 1440 pixels high; smaller ones leave the lobby out.
+
+The header opens the six sections and, in the desktop app, is also the window's title bar. The app is violet. Film room, and a round you pick in Match report, warm it towards ember by the health you had lost by then. The colours are in `src/styles.css` and all follow one value, `--heat`.
+
+In **Film room**, the health landscape along the bottom is the seek bar: drag it, or focus it and use the arrow keys, Page Up and Page Down for the next and previous round, and Space to play. **Frames** adds small pictures above it. Opening a game requests
+a preview for every 90 seconds of it from ffmpeg through `GET /api/recordings/<id>/filmstrip`. The timeline works while they load
+and if they are unavailable. Preview generation stops when a game opens or a recording starts. Hexline keeps the previews
+in `recordings/<time>.filmstrip.json` and removes them with the recording.
+
+To go over a recorded game with an AI, press **Review with AI** under the video. It uses the Claude Code or Codex sign-in on this computer, not an API key ([how it works](docs/learning.md#review-a-game-in-film-room)). To do it from another app, press **Connect an AI** in the header.
+
+It needs ffmpeg on PATH (or `FFMPEG_PATH`), and `RIOT_API_KEY` in `.env` plus your Riot ID (entered in the Capture
+tab) for linking. In the app, the page reaches it through the app's own `hexline://` protocol and IPC, with no network port. `npm run capture` instead listens on 127.0.0.1:5174 only, and the Vite dev server proxies `/api` to it. It records the
+screen and reads Riot's public API after the game: it never reads game memory, injects, or advises during play.
+
+## What is implemented
+
+- Learn opens with [Roll budget scenarios](docs/learning.md#rolling-practice) for five lines: Ahri and Kayle at level 8, and Qiyana, Ashe and Draven rerolls. Compare your practice board with a ranked finish and replay decisions against different opponents. [Scout the lobby](docs/learning.md#practice-scouting) lets you give each rival board and bench copies, simulate sales and compare reroll timing. The first two deals are scripted until you edit rival counts. Later deals use sampled shops. The 19.2 odds lab remains available separately.
+- [Line guides](docs/learning.md#line-guides) explain how to play six strong 19.2 lines, with their items, level timing, unlocks and how they finished in your ranked games. Four of them open straight into practice.
+- [Item bench](docs/learning.md#slam-or-greed) lets you slam or wait, replay the same component drop and check who supplies Shred, Sunder and anti-heal across five comps. [Board duel and Find the third](docs/learning.md#what-counts-as-evidence) include close finishes, example lineups and changes in teammate popularity. Quiz scores last for one session. Ratings and notes are stored locally.
+- Explorer: filter final boards by units (star level, held item), traits and items, with 95% intervals,
+  sample-size guidance, item spreads per unit among fully built copies, full builds, and an A/B comparison
+  that flags level differences
+- Rank the lobby: order eight real final boards, then see each board's features next to how every board
+  with that feature finished
+- Capture: automatic game recording with hardware encoding, Riot match linking, a test capture that checks
+  the frame is not black, and a recordings list with playback and **Read video**
+
+### Game review and archived event prototype
+
+- Film room plays recorded games above the whole lobby's health. **Events** lists the rounds that cost health, or all of them,
+  **Lobby** the standings and your final board, and **Gold** the gold and health of every round.
+- **Hide what’s next** stops a recorded game at each round, asks what you would do and shows how the round went once you press Reveal
+- Match report for the same game: your finish and final board from Riot, how boards with the same main champions finish in the ranked
+  data, a health chart of the whole lobby, the costliest rounds, the fights that cost nothing and your saved lessons. Every round opens
+  in Film room. It gives no score or verdict; judging a play is left to you and the AI review
+- Typed GEP payload normalization and round segmentation
+- Policy gates that discard live opponent data and all augment data
+- Deterministic heuristics for common review patterns such as greedy Stage 4 losses, unused completed items, expensive losses, and clean stabilization
+- Mock match data so the complete interaction can be reviewed without TFT running
+
+## Original Overwolf architecture (archived)
+
+```text
+TFT process
+   │
+   ├── Overwolf GEP ──> event normalizer ──> round snapshots (JSON)
+   │                       │
+   │                       └── live policy gate
+   │
+   └── Overwolf recorder ──> one match VOD + timestamp index
+                                      │
+                                      ▼
+                            post-game analysis worker
+                         ┌────────────┼────────────┐
+                         │            │            │
+                    heuristics   visual reads   match API
+                         └────────────┼────────────┘
+                                      ▼
+                          findings + counterfactuals
+                                      │
+                         desktop film room / report
+```
+
+### Capture strategy
+
+Use one standard recording for the whole match instead of producing a physical clip for every turn. Start recording on `match_start`, timestamp `round_start`, `battle_start`, `battle_end`, and `round_end`, then stop on `match_end`. The review player seeks into the single file using the JSON index. This avoids repeated encoding, lowers disk churn, and still makes every round addressable.
+
+Persist planning and combat evidence separately:
+
+- Planning: gold, health, level/XP, shop changes, board, bench, and item bench for the local player.
+- Combat: local damage breakdown, round outcome, board at combat lock, and the VOD interval.
+- Post-game: placement/final board from Riot match history and any permitted all-player comparison data that is delivered after the match.
+
+The collector is in [`src/overwolf/sessionRecorder.ts`](src/overwolf/sessionRecorder.ts). The Electron main process should own it, save its export as a session sidecar, and expose only read-only session data to the renderer through a context-isolated preload bridge.
+
+### Analysis strategy
+
+Do not ask one model to "review this game" from a raw 35-minute video. Use a staged pipeline:
+
+1. **Extract facts.** Derive health change, gold at combat start, item bench age, upgrades, unit/trait changes, positioning deltas, roll count, shop opportunities, and fight survivors.
+2. **Generate candidate moments.** Flag high-information rounds: large losses, board-strength drops, long-held components, high-gold losses, expensive roll-downs, carry deaths, and position reversals.
+3. **Read the film.** Sample planning and combat keyframes only for candidate rounds. Vision should answer bounded questions such as who was targeted first or whether a carry lost time walking.
+4. **Build counterfactuals.** Offer two or three legal alternatives and name their tradeoffs. Prefer robust principles over claims that a line "would have won."
+5. **Write the review.** Separate outcome quality from decision quality, cite concrete evidence, attach confidence, and summarize repeated patterns across the game.
+
+The deterministic seed rules are in [`src/analysis/heuristics.ts`](src/analysis/heuristics.ts). They are intentionally explainable; a model should enrich these findings, not invent the underlying facts.
+
+Useful review dimensions:
+
+- Economy and interest discipline
+- Level/roll timing and stop conditions
+- Board strength relative to health
+- Item slam timing and item-holder quality
+- Transition coherence and bench cost
+- Positioning changes and target access
+- Shop opportunities actually seen by the user
+- Fight execution versus pre-fight decision quality
+
+Each note should contain: verdict, observation, evidence, a plausible alternative, the tradeoff, and a reusable principle. "Questionable" should mean uncertain or debatable—not automatically wrong.
+
+## Overwolf Electron integration (archived)
+
+Not used since 2026-12-18; kept for reference if Overwolf's live game events are wanted later.
+
+
+Follow the official Overwolf Electron sample app structure and add these packages to its `package.json`:
+
+```json
+{
+  "overwolf": {
+    "packages": ["gep", "utility", "overlay", "recorder"]
+  }
+}
+```
+
+Runtime responsibilities:
+
+- Register TFT game IDs `21570` (live) and optionally `215701` (PBE).
+- On GEP `game-detected`, call the event's `enable()` function and request only `REQUIRED_FEATURES` from the collector.
+- Forward `new-info-update` and `new-game-event` payloads into `TftSessionRecorder`.
+- Register the overlay package for the TFT game ID and create a transparent, click-through status window.
+- Start the recorder on `match_start`, store its completed file path, and write the JSON sidecar atomically.
+- On `match_end`, hide/destroy the in-game window and open the desktop review window.
+- Report GEP feature health and recording failures in the UI instead of silently producing incomplete reviews.
+
+The current renderer can be moved into the official sample's renderer process. Keep any in-game overlay as a separate, minimal route/window; it should never render the post-game coaching components while `match_state.in_progress` is true.
+
+## Riot and Overwolf guardrails
+
+Riot's TFT policy encourages tools that help players improve over time and calls post-game analysis a good space. It also prohibits dynamic real-time recommendations based on the current game state, live opponent scouting/tracking, and prescriptions that dictate decisions. Overwolf's current TFT page additionally says augment data must not be displayed by third-party apps.
+
+Consequently, Hexline follows these rules:
+
+- Capture/status only during play; coaching unlocks after `match_end`.
+- Never subscribe to or store augment data.
+- Discard opponent board, opponent identity, all-player item bench, and all-player board snapshots while the match is live.
+- Never show "roll now," "buy this," positioning alerts, or opponent predictions in the overlay.
+- Keep the user-facing Riot legal boilerplate visible in the eventual production app.
+- Register the product with Riot even if the prototype initially uses only Overwolf data.
+- Keep Riot production keys server-side and use RSO for player-specific production match history.
+
+Official references:
+
+- [Riot TFT developer policy](https://developer.riotgames.com/docs/tft)
+- [Riot general policies](https://developer.riotgames.com/policies/general)
+- [Overwolf TFT events](https://dev.overwolf.com/ow-native/live-game-data-gep/supported-games/teamfight-tactics/)
+- [Overwolf Electron first app](https://dev.overwolf.com/ow-electron/getting-started/onboarding-resources/first-app/)
+- [Overwolf Electron recorder](https://dev.overwolf.com/ow-electron/reference/Overwolf-electron-APIs/recorder/Overview/)
+
+## Recommended implementation order
+
+1. Obtain Overwolf Electron developer/dev-mode access and move this renderer into the official sample shell.
+2. Wire GEP into `TftSessionRecorder` and save real match sidecars locally.
+3. Add full-match recording and verify timestamp drift across five real games.
+4. Replace mock data with a local session repository and real video playback.
+5. Add the deterministic analysis pass and a developer-facing evidence inspector.
+6. Add a backend for RSO/match history and bounded multimodal analysis.
+7. Submit a working product flow to Riot and Overwolf before broad distribution.
+
+## Verification
+
+Run `npm test` for the exercise rules, feedback, MCP protocol, Explorer, recorder and analysis tests.
+Run `npm run build` and `npm run build:electron` to check the web and desktop bundles.
+

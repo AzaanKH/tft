@@ -1,0 +1,61 @@
+.scout { margin-top: 12px; background: var(--surface); border-radius: 16px; font-size: 14px; }
+.scout :is(.scout-row, .scout-toggle, .scout-seats, .scout-counter), .scout-row b, .scout-toggle b { display: flex; align-items: center; gap: 8px; }
+.scout .scout-toggle { width: 100%; padding: 12px 16px; text-align: left; border-radius: 16px; }
+.scout-toggle:hover { background: var(--wash); }
+.scout-toggle b { color: var(--accent); }
+.scout-toggle span { margin-left: auto; color: var(--muted); text-align: right; }
+.scout-toggle > svg { flex: none; }
+.scout-toggle[aria-expanded=true] > svg { rotate: 180deg; }
+.scout-panel { padding: 0 16px 14px; }
+.scout-row { justify-content: space-between; flex-wrap: wrap; color: var(--muted); }
+.scout-panel .scout-row:first-child { padding: 10px 0 6px; border-top: 1px solid var(--line); }
+.scout-panel .scout-row:last-of-type { margin: 10px 0; }
+.scout-panel .scout-row:last-of-type span { margin-right: auto; }
+.scout-panel .scout-row:last-of-type { column-gap: 20px; }
+.scout-row .text-button { padding: 4px 0; }
+.scout :is(.scout-seats, .scout-counter) { gap: 4px; }
+.scout-seats b { margin-right: 6px; color: var(--ink); }
+.scout-seats button, .scout-counter button { display: grid; place-items: center; min-width: 32px; min-height: 32px; padding: 0 8px; border-radius: 10px; background: var(--raised); font-weight: 600; }
+.scout-seats button { position: relative; border-radius: 50%; }
+.scout-seats button[data-used=true]::after { content: ''; position: absolute; right: 0; top: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); outline: 2px solid var(--surface); }
+.scout-seats button[aria-pressed=true] { background: var(--accent); color: var(--dark); }
+.scout :is(.scout-seats, .scout-counter) button:enabled:hover { outline: 1px solid var(--accent); }
+.scout-counter button:disabled { opacity: .4; }
+.scout select { padding: 6px 8px; }
+.scout-unit { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 14px; align-items: center; margin: 14px 0; }
+.scout-face { display: grid; place-items: center; aspect-ratio: 1; overflow: hidden; border-radius: 12px; background: var(--raised); }
+.scout-face img { width: 100%; }
+.scout-pool > div { display: flex; justify-content: space-between; gap: 4px; }
+.scout-pool strong { color: var(--good); font-weight: 600; }
+.scout-pool strong[data-short=true] { color: var(--bad); }
+.scout-pool span { font-size: 13px; color: var(--accent); }
+.scout-pool span + span { color: var(--gold); }
+.scout-pool .scout-strip { gap: 2px; margin: 4px 0; }
+.scout-strip i { flex: 1; height: 8px; border-radius: 3px; background: var(--line); }
+.scout-strip .mine { background: var(--accent); }
+.scout-strip .theirs { background: var(--gold); }
+.run .scout p { color: var(--muted); font-size: 14px; line-height: 1.45; }
+.run .scout .scout-hint { color: var(--ink); }
+.scout > .scout-hint { padding: 0 16px 12px; }
+.scout details { padding-top: 10px; border-top: 1px solid var(--line); }
+.scout summary { color: var(--accent); cursor: pointer; font-weight: 600; }
+.run .scout details p { margin: 8px 0; max-width: 88ch; }
+.scout-stat { display: grid; grid-template-columns: minmax(80px, 1fr) 3fr 9em; align-items: center; gap: 10px; margin-top: 8px; }
+.scout-stat span:last-child { text-align: right; }
+.scout-stat span:nth-child(2) { background: var(--line); border-radius: 10px; overflow: hidden; }
+.scout-stat i { display: block; height: 7px; background: var(--accent); }
+@container (max-width: 620px) {
+  .scout-unit { grid-template-columns: 36px minmax(0, 1fr); gap: 8px; }
+  .scout-unit .scout-counter { grid-column: 1 / -1; justify-content: flex-end; }
+  .scout .scout-toggle { display: grid; grid-template-columns: 1fr auto; gap: 2px; }
+  .scout-toggle span { margin: 0; text-align: left; }
+  .scout-toggle > svg { grid-row: 1 / 3; grid-column: 2; }
+  .scout .scout-seats { width: 100%; flex-wrap: wrap; }
+}
+@container (max-width: 365px) {
+  .scout-seats b { width: 100%; }
+  .scout-panel { padding-inline: 10px; }
+  .scout-seats button { min-width: 26px; }
+  .scout-counter button { padding: 0 5px; }
+  .scout-pool > div { flex-wrap: wrap; }
+}

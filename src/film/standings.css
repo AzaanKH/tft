@@ -1,0 +1,23 @@
+.standings { color: var(--ink); font-size: 14px; }
+.standings h2 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin: 0 0 8px; font-size: 16px; font-weight: 650; }
+.standings h2 span { color: var(--muted); font-size: 14px; font-weight: 450; }
+.standings h2 button { display: flex; align-items: center; gap: 3px; padding: 4px 0; border: 0; background: none; color: var(--muted); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.standings h2 button:hover { color: var(--ink); }
+.standings ol { margin: 0; padding: 0; list-style: none; }
+.standings li { display: grid; grid-template-columns: 34px 78px minmax(0, 1fr) 34px 34px; gap: 10px; align-items: center; height: 48px; }
+.face { display: block; width: 34px; aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: var(--edge); }
+button.face:hover, button.face[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ink); }
+.is-you .face { box-shadow: 0 0 0 3px var(--accent); }
+.standings-level { color: var(--muted); white-space: nowrap; }
+.standings-bar { height: 6px; border-radius: 3px; overflow: hidden; background: color-mix(in oklab, var(--ink) 12%, transparent); }
+.standings-bar i { display: block; height: 100%; border-radius: 3px; background: var(--muted); }
+.is-you .standings-bar i { background: var(--accent); }
+.standings b { text-align: right; }
+.standings strong { font-size: 18px; font-weight: 700; text-align: right; }
+.standings [data-out] { color: var(--muted); }
+.standings [data-out] .face { filter: grayscale(1); opacity: .6; }
+.standings [data-out] strong { font-size: 14px; font-weight: 500; }
+
+.standings[data-short] li { display: flex; gap: 10px; height: var(--row, 46px); }
+.standings[data-short] .standings-level { order: 1; }
+.standings[data-short] .is-you strong { font-size: 21px; }

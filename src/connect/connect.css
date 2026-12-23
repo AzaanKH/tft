@@ -1,0 +1,40 @@
+.connect-link { flex: none; overflow: visible; }
+.connect-link path { fill: var(--edge); transition: transform .28s cubic-bezier(.2, .9, .3, 1), fill .28s; }
+.connect-link path:first-child { transform: translate(-3px, -4px); }
+.connect-link path:last-child { transform: translate(3px, 4px); }
+.connect-link[data-connected] path { transform: none; }
+.connect-link[data-connected] path:first-child { fill: var(--ink); }
+.connect-link[data-connected] path:last-child { fill: var(--two); }
+
+.connect { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 0; border: 0; border-radius: 24px; background: var(--raised); color: var(--ink); box-shadow: 0 30px 90px var(--shade); overflow: hidden; -webkit-app-region: no-drag; }
+.connect[open] { display: flex; flex-direction: column; }
+.connect::backdrop { background: color-mix(in oklab, var(--sky) 72%, transparent); }
+.connect-head { flex: none; display: flex; justify-content: space-between; align-items: center; padding: 22px 18px 6px 28px; }
+.connect h2 { margin: 0; font-size: 28px; font-weight: 750; font-stretch: 88%; letter-spacing: -.03em; }
+.connect-close { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); }
+.connect-close:hover { color: var(--ink); background: var(--hover); }
+.connect-body { padding: 4px 28px 26px; overflow-y: auto; font-size: 15px; line-height: 1.5; }
+.connect-body p { margin: 0; }
+
+.connect ul { margin: 18px 0 0; padding: 0; list-style: none; }
+.connect li { display: flex; align-items: center; gap: 16px; min-height: 66px; padding: 10px 0; border-top: 1px solid var(--line); }
+.connect li > div { flex: 1; min-width: 0; display: grid; }
+.connect li strong { font-size: 16px; font-weight: 600; }
+.connect li span { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.connect li[data-missing] strong { color: var(--muted); }
+.connect li .button { flex: none; min-width: 112px; }
+.connect .connect-problem { color: var(--bad); }
+.connect p.connect-problem { margin-top: 14px; }
+
+.connect .text-button { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 6px 16px; border: 0; border-radius: 99px; background: color-mix(in oklab, var(--ink) 12%, transparent); color: var(--ink); font-size: 14px; font-weight: 600; }
+.connect .text-button:hover { background: color-mix(in oklab, var(--ink) 20%, transparent); }
+.connect textarea { width: 100%; min-height: 90px; padding: 10px; border: 1px solid var(--edge); border-radius: 12px; }
+.connect-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-top: 16px; padding: 14px 16px; border-radius: 16px; background: var(--sky); }
+.connect-ask p { flex: 1 1 240px; }
+.connect-ask q { font-weight: 600; }
+
+.connect details { margin-top: 18px; }
+.connect summary { width: fit-content; font-weight: 600; cursor: pointer; }
+.connect details p { margin-top: 8px; color: var(--muted); }
+.connect pre { max-height: 210px; margin: 12px 0; padding: 14px; overflow: auto; border-radius: 14px; background: var(--sky); font: 12px/1.5 var(--mono); }
+.connect .connect-privacy { margin-top: 18px; color: var(--muted); font-size: 14px; }

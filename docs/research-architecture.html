@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hexline research architecture</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:var(--foreground);font-family:var(--font-sans,system-ui);font-size:14px;line-height:1.45}
+#hexline-flow{width:100%;padding:0}
+.note{color:var(--muted-foreground);font-size:12px;margin:0 0 14px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
+button{font:inherit;color:var(--foreground);background:transparent;border:1px solid var(--border);border-radius:var(--radius,8px);padding:8px 12px;min-height:40px}
+button[aria-selected=true]{background:var(--primary);color:var(--primary-foreground);border-color:var(--primary)}
+button:focus-visible{outline:2px solid var(--ring);outline-offset:3px}
+.question{font-size:18px;font-weight:500;margin:0 0 18px}
+.row{display:grid;grid-template-columns:145px minmax(0,1fr);gap:20px;padding:14px 0;border-top:1px solid var(--border)}
+.owner{font-weight:500}
+.owner small{display:block;font-weight:400;font-size:12px;color:var(--muted-foreground);margin-top:3px}
+.detail{margin:0;min-width:0}
+.detail strong{font-weight:500}
+.evidence{margin-top:18px;padding:16px;background:var(--secondary);color:var(--secondary-foreground);border-radius:var(--radius,8px)}
+.evidence strong{display:block;font-weight:500;margin-bottom:5px}
+.tags{display:flex;gap:8px 18px;flex-wrap:wrap;font-size:12px}
+.footer{margin:14px 0 0;color:var(--muted-foreground);font-size:12px}
+@media(max-width:440px){.row{grid-template-columns:1fr;gap:6px}.owner small{display:inline;margin-left:8px}.question{font-size:16px}button{padding:8px 10px}}
+</style></head>
+<body><main id="hexline-flow" aria-label="Proposed TFT research and coaching data flow">
+<p class="note">Proposed architecture · design only · no live stats connected</p>
+<div class="tabs" role="tablist" aria-label="Explore a research flow">
+<button type="button" role="tab" id="tab-items" aria-selected="true" aria-controls="flow-panel" data-view="items">Item research</button>
+<button type="button" role="tab" id="tab-comps" aria-selected="false" aria-controls="flow-panel" data-view="comps">Comp discovery</button>
+<button type="button" role="tab" id="tab-review" aria-selected="false" aria-controls="flow-panel" data-view="review">Personal coaching</button>
+</div>
+<section id="flow-panel" role="tabpanel" aria-labelledby="tab-items">
+<h2 class="question" id="question"></h2>
+<div class="row"><div class="owner">1. Sources<small id="source-owner"></small></div><p class="detail" id="sources"></p></div>
+<div class="row"><div class="owner">2. Evidence store<small>Shared contracts</small></div><p class="detail" id="evidence"></p></div>
+<div class="row"><div class="owner">3. Analysis tools<small>Repeatable calculations</small></div><p class="detail" id="analysis"></p></div>
+<div class="row"><div class="owner">4. LLM<small>Research + explanation</small></div><p class="detail" id="llm"></p></div>
+<div class="row"><div class="owner">5. Visual result<small>Inspectable evidence</small></div><p class="detail" id="result"></p></div>
+</section>
+<div class="evidence"><strong>Every finding carries its evidence</strong><div class="tags"><span>Source + patch/hotfix</span><span>Population + time window</span><span>Sample count + uncertainty</span><span>Observed facts vs hypotheses</span></div></div>
+<p class="footer" id="footer" aria-live="polite"></p>
+</main>
+<script>
+(function(){
+const root=document.getElementById('hexline-flow');
+const views={
+items:{
+question:'Which items perform well on this carry, and in what context?',
+owner:'Authorized outcomes + mechanics',
+sources:'Official patch changes, item mechanics, and permitted item-holder outcome data. Augment data stays disabled until its source and allowed use are confirmed.',
+evidence:'Resolve stable unit and item IDs. Keep regular, forge/artifact, radiant, and support variants separate. Record missing fields.',
+analysis:'Compare similar holders and contexts within each item class. Return sample counts, placement distributions and uncertainty. Timing or offered choices require actual observations.',
+llm:'Explain the interaction, compare alternatives, and cite each statistic. Distinguish measured results from a mechanics-based idea.',
+result:'Unit × item heatmap and evidence cards. Open any cell to inspect its cohort, source, sample size, and limitations.',
+footer:'Outcome data can reveal promising item holders. It cannot reconstruct every item choice that a player was offered.'
+},
+comps:{
+question:'Which underplayed cores deserve a serious test?',
+owner:'Patch changes + match outcomes',
+sources:'Official mechanics and patch changes, permitted unit-core outcomes, and item-holder interactions. New combinations can begin as theorycrafts.',
+evidence:'Store a candidate definition, the proposed mechanism, comparison group, discovery window, and evaluation plan.',
+analysis:'Search small cores, reduce noisy small-sample extremes, then freeze the candidates. Evaluate later independent games and account for the number of ideas searched.',
+llm:'Propose why a core could work. Turn the evidence into a playable plan with flexible slots, transitions, and conditions for trying the line.',
+result:'Popularity-versus-performance chart plus comp plans. Label each finding proposed, observed, reproduced, playtested, or stale.',
+footer:'A promising final board is a research lead. Track failed attempts and pivots before concluding that choosing the line improves results.'
+},
+review:{
+question:'Which decision habits should I work on next?',
+owner:'Your local capture',
+sources:'Your permitted game events, synchronized VOD, and selected screenshots. Extract your portion of mixed player payloads before saving.',
+evidence:'Retain round states, event-to-video mapping, patch/build, source references, extraction versions, and evidence frames.',
+analysis:'Reconstruct only observed states. Derive review signals, flag candidate moments, and use vision for bounded questions. Preserve unknowns.',
+llm:'Explain the decision using what you knew at the time. Offer alternatives and tradeoffs, then connect repeated patterns across your games.',
+result:'Board and economy timeline, evidence screenshots, and practice goals. A retained review stays usable after the full VOD expires.',
+footer:'Start the proposed retention timer only after evidence verification. Failed processing and pinned recordings keep their videos.'
+}
+};
+const buttons=Array.from(root.querySelectorAll('[data-view]'));
+function select(key){
+ const value=views[key];
+ root.querySelector('#question').textContent=value.question;
+ root.querySelector('#source-owner').textContent=value.owner;
+ ['sources','evidence','analysis','llm','result','footer'].forEach(id=>{root.querySelector('#'+id).textContent=value[id]});
+ buttons.forEach(button=>button.setAttribute('aria-selected',String(button.dataset.view===key)));
+ root.querySelector('#flow-panel').setAttribute('aria-labelledby','tab-'+key);
+}
+buttons.forEach(button=>button.addEventListener('click',()=>select(button.dataset.view)));
+for(const key of Object.keys(views)){
+ buttons.find(button=>button.dataset.view===key).click();
+ if(root.querySelector('#question').textContent!==views[key].question)throw new Error('View did not update: '+key);
+ if(root.querySelectorAll('[aria-selected="true"]').length!==1)throw new Error('Invalid tab state');
+}
+select('items');
+requestAnimationFrame(()=>{
+ const overflow=document.documentElement.scrollWidth>document.documentElement.clientWidth;
+ console.log(JSON.stringify({interactionChecks:3,horizontalOverflow:overflow,activeView:'items'}));
+ if(overflow)throw new Error('Horizontal overflow');
+});
+})();
+</script></body></html>

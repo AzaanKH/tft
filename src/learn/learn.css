@@ -1,0 +1,110 @@
+.practice { padding: 12px var(--gutter) 48px; font-size: 15px; }
+.practice h1, .practice h2, .practice p { margin: 0; text-wrap: pretty; }
+.practice h1 { font-size: clamp(30px, 3.3vw, 48px); font-weight: 750; font-stretch: 86%; line-height: 1.02; letter-spacing: -.035em; }
+.practice h2 { font-size: 20px; font-weight: 700; line-height: 1.25; letter-spacing: -.02em; }
+.practice p { color: var(--muted); line-height: 1.5; }
+.practice :where(button) { padding: 0; border: 0; background: none; }
+.practice textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--edge); border-radius: 12px; font-size: 14px; line-height: 1.4; resize: vertical; }
+.practice textarea[readonly] { min-height: 120px; }
+.practice details > summary { width: fit-content; padding: 6px 0; font-weight: 600; cursor: pointer; }
+
+/* Modes, then what you think of them */
+.practice-bar { display: flex; align-items: center; gap: 6px; margin-bottom: 22px; }
+.practice-bar .pick button { display: flex; align-items: center; gap: 6px; }
+.practice-bar .pick svg { color: var(--good); }
+.practice-bar .button--plain { padding: 0 10px; color: var(--muted); }
+.practice-progress { margin: 0 14px 0 auto; color: var(--muted); font-size: 14px; }
+.practice-feedback { position: fixed; inset: calc(var(--bar) + 58px) var(--gutter) auto auto; width: 340px; padding: 20px 22px 16px; border: 0; border-radius: 20px; background: var(--raised); color: var(--ink); box-shadow: 0 24px 70px var(--shade); }
+.practice-feedback .pick { margin: 14px 0 12px; }
+.practice-feedback .text-button { margin-top: 6px; }
+.practice-feedback small { display: block; color: var(--muted); font-size: 13px; }
+
+/* The question on the left, the exercise beside it. */
+.practice-exercise { display: grid; grid-template: repeat(8, auto) 1fr / minmax(240px, 300px) minmax(0, 1fr); column-gap: clamp(28px, 4vw, 64px); }
+.practice-exercise > * { grid-column: 2; min-width: 0; }
+.practice-exercise > .practice-prompt { grid-column: 1; grid-row: 1 / span 9; }
+.practice-round, .practice-result { scroll-margin-top: 24px; }
+.practice-round:focus, .practice-result:focus { outline: none; }
+.practice-prompt p, .practice-empty p { max-width: 65ch; margin-top: 16px; font-size: 16px; }
+.practice-empty { max-width: 640px; padding-top: 8dvh; }
+.practice-empty p { margin-bottom: 22px; }
+.practice-score { display: flex; justify-content: flex-end; gap: 20px; margin-top: 14px; color: var(--muted); font-size: 14px; }
+.practice-score span { display: inline-flex; align-items: center; gap: 5px; }
+.practice-score svg { color: var(--two); fill: var(--two); }
+.practice-result, .slam-result { margin-top: 14px; padding: 20px 26px 16px; border-radius: 20px; background: var(--raised); scroll-margin-block: 18px; }
+.practice-result p { max-width: 90ch; margin-top: 8px; }
+.practice-result .result-tip { color: var(--ink); }
+.result-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.result-heading h2 { display: flex; align-items: center; gap: 10px; font-size: 24px; }
+.result-heading h2 svg { flex: none; }
+.is-correct h2 svg { color: var(--good); }
+
+/* Two boards. Each is one large button. */
+.duel-arena { display: grid; gap: 12px; }
+.duel-side { --side: var(--one); display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px 22px 20px !important; border-radius: 20px; background: color-mix(in oklab, var(--side) 11%, var(--sky)) !important; text-align: left; }
+.duel-side + .duel-side { --side: var(--two); }
+.duel-side:not(:disabled):hover, .duel-side.is-winner { box-shadow: inset 0 0 0 2px var(--side); }
+.duel-head { display: flex; align-items: center; gap: 18px; width: 100%; }
+.duel-head strong { flex: none; color: var(--side); font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+.duel-traits { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.duel-traits > span { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; }
+.practice :is(.duel-traits .trait-icon, .pair-clues img) { filter: brightness(0) invert(1); }
+.duel-pick { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; padding: 7px 15px; border-radius: 99px; background: var(--side); color: var(--dark); font-size: 14px; font-weight: 650; white-space: nowrap; }
+.duel-side:disabled:not(.is-winner) .duel-pick { background: color-mix(in oklab, var(--ink) 11%, transparent); color: var(--ink); }
+.duel-units { display: flex; justify-content: center; gap: 1.6%; width: 100%; }
+.duel-units .unit-icon { flex: 0 1 82px; min-width: 0; }
+.duel-units .unit-icon__art { max-width: 100%; height: auto !important; aspect-ratio: 1; }
+.duel-units .unit-icon__stars { height: 19px; font-size: 15px; }
+.duel-units .unit-icon__name { order: 1; color: var(--ink); font-size: 13px; }
+.duel-units .unit-icon__items { order: 2; margin-top: 5px; }
+.duel-detail { margin-top: 8px; color: var(--muted); font-size: 14px; }
+.duel-detail > div { padding: 8px 0; }
+
+/* One decision on one stage */
+.practice-stage { display: grid; place-items: center; min-height: 230px; padding: 28px; border-radius: 20px; background: color-mix(in oklab, var(--accent) 9%, var(--sky)); }
+.core-line, .core-line > span:not(.unit-icon, .practice-slot), .bench-line, .bench-slots { display: flex; align-items: center; gap: clamp(12px, 2vw, 28px); }
+.core-line, .core-line > span:not(.unit-icon, .practice-slot) { align-items: flex-start; }
+.core-line svg, .bench-line svg { color: var(--muted); }
+.core-line svg { margin-top: 30px; }
+.practice-stage .unit-icon__name { order: 1; color: var(--ink); font-size: 14px; }
+.practice-slot { display: grid; place-items: center; border: 2px dashed var(--edge); border-radius: 14px; }
+.practice-slot svg { margin: 0 !important; }
+.bench-slots { gap: 10px; }
+.bench-slots .practice-slot { width: 58px; height: 58px; }
+.practice-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+.practice-choices button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 18px 10px; border-radius: 20px; background: var(--raised); }
+.practice-choices button:hover:not(:disabled) { background: var(--hover); }
+.practice-choices button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+.practice-choices button.is-answer { background: var(--good-wash); box-shadow: inset 0 0 0 2px var(--good); }
+.practice-choices strong { font-size: 16px; font-weight: 650; }
+.practice-choices button > span:last-child { font-size: 14px; }
+.item-choices button { flex-direction: row; justify-content: flex-start; padding: 14px 16px; text-align: left; }
+.item-choices button svg { flex: none; margin-left: auto; color: var(--good); }
+.practice-actions { display: flex; align-items: center; justify-content: flex-end; gap: 16px; margin-top: 16px; color: var(--muted); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .practice-result, .slam-result { animation: show-result .3s ease-out; }
+  @keyframes show-result { from { opacity: 0; translate: 0 10px; } }
+}
+@media (max-width: 1240px), (max-height: 720px) {
+  .practice { padding-top: 4px; }
+  .practice-bar { margin-bottom: 6px; }
+  .practice-exercise { grid-template-columns: 230px minmax(0, 1fr); column-gap: 26px; }
+  .practice-prompt p { margin-top: 10px; font-size: 15px; }
+  .duel-side { gap: 6px; padding: 12px 16px 14px !important; }
+  .duel-units .unit-icon { flex-basis: 66px; }
+  .duel-units .unit-icon__name { font-size: 12px; }
+  .duel-traits > span { font-size: 13px; }
+  .practice-stage { min-height: 200px; padding: 18px; }
+  .item-choices { grid-template-columns: repeat(2, 1fr); }
+  .item-choices button { padding: 9px 12px; }
+}
+@media (max-width: 860px) {
+  .practice-bar { flex-wrap: wrap; }
+  .practice-exercise { display: block; }
+  .practice-prompt { margin-bottom: 16px; }
+  .duel-head { flex-wrap: wrap; }
+  .duel-units { flex-wrap: wrap; gap: 8px; }
+  .duel-units .unit-icon { flex-basis: 52px; }
+  .result-heading { flex-wrap: wrap; }
+}

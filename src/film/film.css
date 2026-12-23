@@ -1,0 +1,175 @@
+.game-bar h1 { margin: 0; overflow: hidden; color: var(--ink); font-size: 15px; font-weight: 650; text-overflow: ellipsis; }
+.game-bar svg { flex: none; margin-left: -6px; }
+.game-bar select { position: absolute; inset: 8px -8px; width: calc(100% + 16px); height: auto; opacity: 0; }
+.game-bar:hover:has(select) { color: var(--ink); }
+.game-bar:has(select:focus-visible)::after { content: ''; position: absolute; inset: 8px -8px; border-radius: 14px; outline: 2px solid var(--ink); pointer-events: none; }
+@media (max-width: 860px) {
+  .page-controls.game-bar { position: relative; inset: auto; }
+  .game-bar select, .game-bar:has(select:focus-visible)::after { inset: 0 8px; }
+  .game-bar select { width: calc(100% - 16px); }
+}
+
+.no-games { align-self: center; justify-self: center; max-width: 620px; padding: 28px; }
+.no-games h1 { margin: 0 0 14px; font-size: clamp(34px, 4.4vw, 56px); font-weight: 750; font-stretch: 85%; line-height: 1.02; letter-spacing: -.035em; text-wrap: balance; }
+.no-games p { margin: 0 0 24px; color: var(--muted); font-size: 16px; line-height: 1.55; }
+
+/*
+ * The video is as large as the window allows, with a column on each side and
+ * the landscape along the whole bottom. Its size is worked out from the
+ * window, so that everything around it can line up with its edges.
+ */
+.film {
+  --side: 208px; --top: 12px; --bar-height: 62px; --land: 190px;
+  --video: min(100vw - 2 * var(--side), (100dvh - var(--bar) - var(--top) - var(--bar-height) - var(--land)) * 16 / 9);
+  display: grid; isolation: isolate; min-height: 0; padding-top: var(--top);
+  grid-template: "facts video lobby" auto "bar bar bar" var(--bar-height) "seek seek seek" minmax(0, 1fr) / minmax(0, 1fr) var(--video) minmax(0, 1fr);
+}
+.film-video { grid-area: video; position: relative; z-index: -1; aspect-ratio: 16 / 9; }
+.film-video video { display: block; width: 100%; height: 100%; border-radius: 16px; background: #000; cursor: pointer; box-shadow: 0 22px 60px var(--shade); }
+/* Still showing a moment that has just been hidden. */
+.film-video video[data-covered] { filter: brightness(0); }
+.film-video p { position: absolute; inset: auto 16px 16px; margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--bad-wash); }
+
+.facts { grid-area: facts; position: relative; container-type: inline-size; align-self: end; min-width: 0; padding: 0 12px 4px var(--gutter); font-size: 16px; }
+.facts p { margin: 0; }
+.facts-health strong { display: block; margin: 0 0 18px -.04em; font-size: min(150px, 92cqi); font-weight: 750; font-stretch: 85%; line-height: .8; letter-spacing: -.065em; }
+.facts-health [data-long] { font-size: min(104px, 62cqi); }
+.facts-health span { font-weight: 600; }
+.facts-lost { color: var(--muted); }
+.facts-lost[data-lost] { color: var(--accent); font-weight: 600; }
+.facts dl { display: grid; gap: 3px; margin: 14px 0 0; font-size: 15px; }
+.facts dl div { display: flex; align-items: baseline; gap: 12px; }
+.facts dt { width: 40px; color: var(--muted); }
+.facts dd { margin: 0; font-weight: 600; white-space: nowrap; }
+.facts dd span { color: var(--muted); font-weight: 450; }
+.facts dd i { font-style: normal; color: var(--muted); }
+
+.film-lobby { grid-area: lobby; align-self: center; min-width: 0; padding: 0 var(--gutter) 0 24px; }
+.film-lobby p { color: var(--muted); font-size: 14px; line-height: 1.45; }
+
+.film-bar { grid-area: bar; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px var(--gutter) 0 calc(var(--gutter) - 8px); }
+.controls, .film-actions { display: flex; align-items: center; gap: 4px; }
+.controls > button, .controls-volume > button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; }
+.controls button:hover:not(:disabled), .controls select:hover { background: color-mix(in oklab, var(--ink) 12%, transparent); }
+.controls button:disabled { opacity: .35; }
+.controls select { height: 36px; padding: 0 6px; border: 0; background: none; font-weight: 600; }
+.controls option, .controls optgroup { background: var(--surface); }
+.controls-time { min-width: 118px; padding-inline: 8px; font-size: 14px; font-weight: 600; text-align: center; white-space: nowrap; }
+.controls-time span { color: var(--muted); }
+.controls-volume { position: relative; }
+.controls-volume span { position: absolute; z-index: 3; left: 50%; bottom: 100%; translate: -50%; display: flex; padding: 12px 14px; border-radius: 99px; background: var(--raised); box-shadow: 0 8px 24px var(--shade); visibility: hidden; opacity: 0; }
+.controls-volume:is(:hover, :focus-within) span { visibility: visible; opacity: 1; }
+.controls-volume input { width: 96px; margin: 0; cursor: pointer; }
+.film-actions .text-button, .film-actions .button--plain { min-height: 38px; padding: 6px 12px; border: 0; border-radius: 99px; background: none; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.film-actions .text-button svg { display: none; }
+.film-actions .text-button:hover { background: color-mix(in oklab, var(--ink) 20%, transparent); }
+.film-actions [aria-pressed="true"] { background: color-mix(in oklab, var(--accent) 26%, transparent); }
+.film-actions .button--primary { margin-left: 6px; padding-inline: 18px; }
+.film-actions { position: relative; }
+.film-actions textarea { position: absolute; z-index: 3; right: 0; bottom: 100%; width: 320px; height: 110px; padding: 10px; border: 1px solid var(--edge); border-radius: 12px; }
+
+/* With the panel open, its width comes off the video, and the round is one line. */
+.film[data-panel] {
+  --panel: 376px; --bar-height: 48px; --facts: 44px; --land: 178px;
+  --video: min(100vw - var(--panel) - 3 * var(--gutter), (100dvh - var(--bar) - var(--top) - var(--facts) - var(--bar-height) - var(--land)) * 16 / 9);
+  grid-template: "video panel" auto "facts panel" var(--facts) "bar panel" var(--bar-height) "seek panel" minmax(0, 1fr) / minmax(0, 1fr) var(--panel);
+  column-gap: var(--gutter); padding-inline: var(--gutter); padding-bottom: 12px;
+}
+.film[data-panel] .film-video { width: var(--video); justify-self: center; }
+.film[data-panel] .facts { align-self: center; display: flex; align-items: baseline; gap: 4px 22px; padding: 6px 0 0; white-space: nowrap; overflow: hidden; }
+.film[data-panel] .facts-health { display: flex; align-items: baseline; flex-direction: row-reverse; gap: 9px; }
+.film[data-panel] .facts-health strong { margin: 0; font-size: 26px; font-stretch: 90%; letter-spacing: -.03em; line-height: 1; }
+.film[data-panel] .facts dl { display: flex; align-items: baseline; gap: 22px; margin: 0; }
+.film[data-panel] .facts dl div { gap: 8px; }
+.film[data-panel] .facts dt { width: auto; }
+.film[data-panel] .film-bar { padding: 0; margin-left: -8px; }
+.film[data-panel] .seek { border-radius: 0 0 14px 14px; }
+
+.film-panel { grid-area: panel; display: flex; flex-direction: column; min-height: 0; padding: 8px 14px 14px; border-radius: 20px; background: color-mix(in oklab, var(--sky) 72%, #000); }
+.film-tabs { flex: none; display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.film-tabs > div { display: flex; gap: 20px; padding-left: 8px; }
+.film-tabs button { position: relative; height: 44px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 15px; font-weight: 600; white-space: nowrap; }
+.film-tabs button:hover, .film-tabs [aria-selected="true"] { color: var(--ink); }
+.film-tabs [aria-selected="true"]::after { content: ""; position: absolute; inset: auto 0 7px; height: 2px; border-radius: 1px; background: var(--accent); }
+.film-tabs > button { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; }
+.film-tabs > button:hover { background: var(--raised); }
+.film-view { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.film-lineup { overflow-y: auto; padding: 4px 8px; }
+.film-lineup > p { margin: 20px 0 0; color: var(--muted); font-size: 14px; line-height: 1.45; }
+
+.events { position: relative; flex: 1; min-height: 0; overflow-y: auto; margin-inline: -4px; padding: 0 4px; }
+.events > p { padding: 12px 8px; color: var(--muted); }
+.events [data-stage] { margin-top: 14px; }
+.event { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 6px 12px; border: 0; border-radius: 12px; background: none; text-align: left; }
+.event:hover { background: color-mix(in oklab, var(--raised) 60%, transparent); }
+.event[aria-current] { background: var(--raised); }
+.event:focus-visible { outline-offset: -2px; }
+.event strong { flex: none; width: 34px; font-size: 16px; font-weight: 700; }
+.event span { flex: 1; }
+.event b { font-weight: 500; color: var(--muted); font-size: 15px; }
+.event--loss b { color: var(--ink); font-weight: 600; }
+.event small { display: block; color: var(--muted); font-size: 13px; }
+.event time { color: var(--muted); font-size: 14px; }
+.event--small { min-height: 36px; }
+
+.lineup { margin-top: 22px; }
+.standings + .lineup { padding-top: 18px; border-top: 1px solid var(--line); }
+.lineup h2 { margin: 0 0 10px; font-size: 16px; font-weight: 650; }
+.lineup-units { display: flex; flex-wrap: wrap; gap: 8px 10px; }
+.lineup-traits { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+
+/* The gold and health chart, in the landscape's place. */
+.round-chart { display: grid; grid-template: minmax(0, 1fr) auto / 86px minmax(0, 1fr); min-height: 0; padding: 0 var(--gutter) 6px; font-size: 13px; }
+.film[data-panel] .round-chart { padding: 0; }
+.chart-key, .chart-round { display: grid; grid-template-rows: 22px minmax(20px, 1fr) 18px 18px minmax(10px, 26px) 18px; align-items: center; }
+.chart-key strong { font-weight: 600; color: var(--muted); }
+.chart-columns { position: relative; display: flex; overflow-x: auto; }
+.chart-round { flex: 1 0 30px; padding: 0; border: 0; background: none; font-size: 13px; }
+.chart-round[data-divider] { box-shadow: -1px 0 var(--line); }
+.chart-round:hover, .chart-round[aria-current] { background: color-mix(in oklab, var(--ink) 10%, transparent); }
+.chart-round:focus-visible { outline-offset: -2px; }
+.chart-round strong { font-weight: 600; }
+.chart-round[aria-current] strong { font-weight: 800; }
+.gold-pair { display: flex; align-items: end; justify-content: center; gap: 2px; height: 100%; border-bottom: 1px solid var(--edge); }
+.gold-pair i, .chart-key span::before { width: 26%; max-width: 12px; border-radius: 2px 2px 0 0; background: var(--gold); }
+.gold-pair i:first-child, .chart-key span:first-of-type::before { background: var(--muted); }
+.gold-pair small { align-self: center; color: var(--muted); }
+.chart-key span::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 7px; }
+.chart-key strong:last-child { grid-row: 5 / 7; }
+.loss-bar { height: 100%; }
+.loss-bar i { display: block; width: 52%; max-width: 26px; margin: 0 auto; border-radius: 0 0 2px 2px; background: var(--bad); }
+.chart-round b { font-weight: 650; }
+.chart-round b:not([class]) { color: var(--muted); font-weight: 450; }
+.chart-note { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
+
+@media (max-width: 1240px), (max-height: 720px) {
+  .film { --side: 154px; --top: 8px; --bar-height: 50px; --land: 156px; }
+  .game-bar h1 ~ time { display: none; }
+  .facts { padding-right: 8px; font-size: 14px; }
+  .facts-health strong { font-size: min(110px, 88cqi); margin-bottom: 12px; }
+  .facts-health [data-long] { font-size: min(74px, 60cqi); }
+  .facts dl { margin-top: 10px; font-size: 14px; }
+  .facts dl div { gap: 6px; }
+  .film-lobby { padding-left: 14px; }
+  .standings[data-short] { --row: 40px; }
+  .standings[data-short] .face { width: 30px; }
+  .film-actions .text-button, .film-actions .button--plain { padding-inline: 9px; }
+  .film[data-panel] { --panel: 328px; --bar-height: 42px; --facts: 40px; --land: 140px; }
+  .film[data-panel] .facts, .film[data-panel] .facts dl { column-gap: 16px; }
+  .film[data-panel] .controls-time { min-width: 58px; padding-inline: 4px; }
+  .film[data-panel] .controls-time span { display: none; }
+  .film[data-panel] .controls { gap: 0; }
+  .film[data-panel] .controls > button, .film[data-panel] .controls-volume > button { width: 36px; }
+}
+/* A browser tab on a small screen: everything under each other. */
+@media (max-width: 860px) {
+  .film, .film[data-panel] { --video: 100%; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; padding: 0 12px 16px; }
+  .film > *, .film[data-panel] .film-video { flex: none; width: 100%; }
+  .film-video { order: -1; }
+  .facts, .film-lobby, .film-bar { padding: 0; }
+  .facts { align-self: start; }
+  .film-bar, .film-actions { flex-wrap: wrap; }
+  .seek, .round-chart { height: 200px; }
+  .film-game { grid-template-rows: auto; }
+  .film-panel { height: 70dvh; }
+}

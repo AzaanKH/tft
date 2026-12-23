@@ -1,0 +1,205 @@
+/**
+ * What the capture service (npm run capture) sends the app. Shared with
+ * capture/, so the service and the page cannot drift apart.
+ */
+
+export type Encoder = 'h264_nvenc' | 'h264_amf' | 'h264_qsv' | 'libx264';
+
+export const ENCODER_LABEL: Record<Encoder, string> = {
+  h264_nvenc: 'NVIDIA NVENC',
+  h264_amf: 'AMD AMF',
+  h264_qsv: 'Intel Quick Sync',
+  libx264: 'CPU (x264)',
+};
+
+/** The player's part of the Riot match a recording captured. */
+export interface LinkedMatch {
+  matchId: string;
+  queueId: number;
+  ranked: boolean;
+  /** When the game started and ended, in ms. */
+  start: number;
+  end: number;
+  placement: number;
+  level: number;
+  lastRound: number;
+  units: { id: string; star: number; items: string[] }[];
+  traits: { id: string; units: number; tier: number }[];
+}
+
+/** One round as read from the video. Times are seconds into the video; a value that was never on screen is missing. */
+export interface RoundReading {
+  /** "3-2" */
+  stage: string;
+  start: number;
+  end: number;
+  /** First and last value seen while the round was on. Health goes to zero or below when you are knocked out. */
+  goldStart?: number;
+  goldEnd?: number;
+  hpStart?: number;
+  hpEnd?: number;
+  levelStart?: number;
+  levelEnd?: number;
+}
+
+/** From this second on, the value is this; null means it was off screen (carousel, a card over the shop bar). */
+export type Change = [second: number, value: number | null];
+
+/** What the reader got out of a recording. */
+export interface Timeline {
+  rounds: RoundReading[];
+  gold: Change[];
+  hp: Change[];
+  /** Missing in games read before version 5. */
+  level?: Change[];
+  /** The other players, in no particular order but always the same one. Missing when they could not be told apart. */
+  lobby?: LobbyPlayer[];
+  /** Portraits cut from the video as one JPEG data URL: yours, then `lobby` in order, left to right in equal squares. */
+  portraits?: string;
+}
+
+/** Another player's scoreboard row, followed through the game. Players have no names here: the reader only sees portraits. */
+export interface LobbyPlayer {
+  /** One entry per entry in `Timeline.rounds`. */
+  rounds: LobbyRound[];
+  /** Shares a portrait with another player. The two are listed by health, so which is which can change between rounds. */
+  twin?: true;
+}
+
+export interface LobbyRound {
+  /** Health once the round's fights are over. Zero or below: knocked out. */
+  hp?: number;
+  /** The last level seen by the end of the round. */
+  level?: number;
+  /** The game marked this player as someone you could fight this round. Missing in rounds without marks, such as carousels. */
+  mayFace?: true;
+}
+
+/** Goes up when the reader learns to read more, so that games read before are read again. */
+export const READER_VERSION = 5;
+
+export type RecordingStatus =
+  | 'recording'
+  /** ffmpeg stopped; the file is being remuxed and thumbnailed. */
+  | 'saving'
+  /** Waiting for Riot to publish the match, which happens when the whole lobby finishes. */
+  | 'linking'
+  | 'linked'
+  /** Riot has no TFT match that overlaps the recording: League, a lobby, or a test clip. */
+  | 'unmatched'
+  | 'failed';
+
+export interface RecordingMeta {
+  id: string;
+  /** Video file name inside the recordings folder: .mkv while recording, .mp4 after. */
+  file: string;
+  thumbnail?: string;
+  startedAt: number;
+  endedAt?: number;
+  encoder: Encoder;
+  monitor: number;
+  /** Started because the game process appeared (and stops when it exits), or by hand. */
+  trigger: 'auto' | 'manual';
+  status: RecordingStatus;
+  bytes?: number;
+  match?: LinkedMatch;
+  linkAttempts?: number;
+  /** Where linking stands, or why it failed or is unmatched, in words for the user. */
+  note?: string;
+  /** Whether the video has been read into a timeline. Missing: not tried yet. */
+  read?: { status: 'done'; version?: number } | { status: 'failed'; note: string };
+  /** A problem with the recording itself, e.g. it stopped early. Kept after linking. */
+  warning?: string;
+}
+
+export type Phase = 'starting' | 'watching' | 'paused' | 'recording' | 'saving';
+
+export interface TestResult {
+  at: number;
+  ok: boolean;
+  encoder?: Encoder;
+  /** Average brightness of a captured frame; near 0 means the capture is black. */
+  brightness?: number;
+  message: string;
+}
+
+export interface CaptureState {
+  phase: Phase;
+  gameRunning: boolean;
+  current?: RecordingMeta;
+  /** The recording being read now, and how far along it is (0 to 1). */
+  reading?: { id: string; progress: number };
+  settings: { riotId?: string; autoRecord: boolean; monitor: number; encoder?: Encoder; linked: boolean };
+  checks: { ffmpeg?: string; encoder?: Encoder; riotKey: boolean; riotKeyProblem?: string };
+  test?: TestResult;
+}
+
+export interface CaptureSnapshot {
+  state: CaptureState;
+  recordings: RecordingMeta[];
+}
+
+export type AiAppId = 'claude-desktop' | 'claude-code' | 'codex';
+
+/** An AI app that can review games through the coach (coach/). */
+export interface AiApp {
+  id: AiAppId;
+  name: string;
+  installed: boolean;
+  connected: boolean;
+  /** Why its settings could not be read. */
+  problem?: string;
+}
+
+export interface AiApps {
+  apps: AiApp[];
+  /** What to add to the settings of an app that is not listed, as JSON. */
+  config: string;
+}
+
+/** The AI apps Hexline can hold a review chat through: those with a command that answers and exits. */
+export type ChatAppId = Exclude<AiAppId, 'claude-desktop'>;
+
+export const CHAT_APP_NAME: Record<ChatAppId, string> = { 'claude-code': 'Claude Code', codex: 'Codex' };
+
+export interface ChatApp {
+  id: ChatAppId;
+  /** What to do before it can answer. Missing: it is ready. */
+  problem?: string;
+}
+
+export interface ChatMessage {
+  from: 'player' | ChatAppId;
+  text: string;
+  /** Where the video was when the player wrote this, in seconds. */
+  second?: number;
+  /** The player had hidden the game from this second on, and the answer was asked to keep it that way. */
+  hiddenFrom?: number;
+  /** Moments of the video the AI opened for this answer, in seconds. */
+  looked?: number[];
+  /** The answer was cut short. */
+  stopped?: true;
+}
+
+/** The review conversation about one recording. */
+export interface Chat {
+  messages: ChatMessage[];
+  /** The answer being written now. */
+  answering?: { app: ChatAppId; text: string; doing: string; looked: number[] };
+  /** Why the last message has no full answer. */
+  problem?: string;
+}
+
+/** What the player wrote about rounds before revealing how they went, by round ("4-3"). */
+export type RoundNotes = Record<string, string>;
+
+/** Small pictures of a video as data URLs, each from the middle of its `every` seconds. */
+export interface Filmstrip { every: number; frames: string[] }
+
+/** Something the player chose to take into their next games. */
+export interface Lesson {
+  id: string;
+  text: string;
+  /** The recording it came from, which may have been deleted since. */
+  recording: string;
+}

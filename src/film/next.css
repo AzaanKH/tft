@@ -1,0 +1,44 @@
+/* Under the video: the game so far, and beside it the question that stands where the rest would be. */
+.film-game { grid-area: seek; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; min-width: 0; }
+.film-game[data-hiding] { grid-template-columns: minmax(0, 1fr) clamp(270px, 32%, 460px); }
+.film-game[data-hiding] .seek { padding-right: 10px; }
+/* Early on there are few frames, which would stretch into a blur. Only a whole game's line up with its rounds. */
+.film-game[data-hiding] .frames { justify-content: space-evenly; }
+.film-game[data-hiding] .frames img { max-width: 130px; }
+.next { position: relative; display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 8px var(--gutter) 12px 14px; overflow: hidden; }
+.next:focus { outline: none; }
+.next h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+.next p { margin: 4px 0 0; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.next q { color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.next textarea { flex: 1; min-height: 44px; max-height: 110px; padding: 9px 12px; border: 1px solid var(--edge); border-radius: 12px; background: color-mix(in oklab, var(--sky) 60%, #000); color: var(--ink); font-size: 14px; line-height: 1.4; resize: none; }
+.next [role="alert"] { flex: 0 1 auto; min-width: 0; margin: 0; color: var(--bad); font-size: 13px; line-height: 1.3; }
+/* A long note scrolls, so that the buttons stay in view. */
+.next-text { flex: 0 1 auto; min-height: 24px; overflow-y: auto; }
+/* While asking, it is the answer's box that gives way. */
+.next-text:has(+ textarea) { flex: none; }
+
+.next-actions { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.next-actions .button { min-height: 36px; padding: 6px 16px; font-size: 14px; }
+.film[data-panel] .film-game[data-hiding] { grid-template-columns: minmax(0, 1fr) clamp(230px, 40%, 380px); }
+/* Room for the focus ring. */
+.film[data-panel] .next { padding-right: 4px; }
+/* The bar has no room for all its words here. */
+@media (max-width: 1140px) {
+  .film-hide span { display: none; }
+  .film .controls-time { min-width: 108px; }
+}
+@media (max-width: 1360px) {
+  .film[data-panel] .film-hide span { display: none; }
+  .film[data-panel] .film-actions .text-button { font-size: 0; }
+  .film[data-panel] .film-actions .text-button svg { display: block; }
+}
+@media (max-width: 1240px), (max-height: 720px) {
+  .film[data-panel] .next { gap: 6px; padding-block: 2px 4px; }
+  .film[data-panel] .next h2 { font-size: 16px; }
+  .film[data-panel] .next:has([role="alert"]) textarea { min-height: 32px; padding-block: 5px; }
+  .film[data-panel] .next-actions .button { min-height: 32px; padding: 4px 11px; font-size: 13px; }
+}
+@media (max-width: 860px) {
+  .film-game[data-hiding], .film[data-panel] .film-game[data-hiding] { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; gap: 14px; }
+  .next { padding: 0 0 0 14px; }
+}

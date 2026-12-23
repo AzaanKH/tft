@@ -1,0 +1,11 @@
+.land { position: relative; height: 100%; min-height: 0; }
+.land-lines { position: absolute; inset: 12px 0 46px; pointer-events: none; }
+.land-lines svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.land-lines path { fill: none; stroke: var(--ink); stroke-opacity: .28; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.land-lines [data-lit] { stroke-opacity: 1; stroke-width: 2.25; }
+.land-lines .land-ground { fill: color-mix(in oklab, var(--accent) 20%, transparent); stroke: none; }
+.land-lines .land-you { stroke: var(--accent); stroke-opacity: 1; stroke-width: 3; }
+.land-marker { position: absolute; width: 18px; height: 21px; translate: -50% -50%; background: var(--ink); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); transition: left .35s, top .35s; }
+:root[data-still] .land-marker { transition: none; }
+.land-labels span { position: absolute; bottom: 10px; translate: -50%; color: var(--ink); font-size: 13px; font-weight: 600; line-height: 20px; white-space: nowrap; pointer-events: none; }
+.land-labels [data-selected] { font-size: 16px; font-weight: 800; }

@@ -1,0 +1,48 @@
+{
+  "name": "hexline-tft-review",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc -p tsconfig.app.json && tsc -p tsconfig.node.json && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "vitest run",
+    "build:electron": "esbuild electron/main.ts electron/preload.ts --bundle --platform=node --target=node22 --format=cjs --external:electron --outdir=dist-electron --out-extension:.js=.cjs",
+    "start": "npm run app",
+    "kb": "tsx kb/cli.ts",
+    "coach": "tsx coach/server.ts",
+    "capture": "tsx capture/cli.ts",
+    "app": "npm run build && npm run build:electron && electron ."
+  },
+  "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@modelcontextprotocol/server": "^2.6.0",
+    "@vitejs/plugin-react": "latest",
+    "cross-spawn": "^7.1.2",
+    "lucide-react": "latest",
+    "react": "latest",
+    "react-dom": "latest",
+    "vite": "latest",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@testing-library/react": "latest",
+    "@types/cross-spawn": "^6.0.6",
+    "@types/node": "^26.6.6",
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "electron": "^45.8.2",
+    "esbuild": "^0.28.2",
+    "jsdom": "latest",
+    "tsx": "^4.23.15",
+    "typescript": "latest",
+    "vitest": "latest"
+  },
+  "productName": "Hexline",
+  "author": {
+    "name": "Hexline"
+  },
+  "main": "dist-electron/main.cjs"
+}

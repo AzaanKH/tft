@@ -1,0 +1,151 @@
+@import '@fontsource-variable/bricolage-grotesque/wdth.css';
+
+/* How much health the round on screen has cost: 0% is the violet home, 100% is knocked out. See useWarmth. */
+@property --heat { syntax: '<percentage>'; inherits: true; initial-value: 0%; }
+
+:root {
+  color-scheme: dark;
+  --sky: color-mix(in oklab, #33131f var(--heat), #17122e);
+  --low: color-mix(in oklab, #74291f var(--heat), #322a68);
+  --surface: color-mix(in oklab, #451b26 var(--heat), #211a3c);
+  --raised: color-mix(in oklab, #55242c var(--heat), #2e254f);
+  --hover: color-mix(in oklab, #653036 var(--heat), #3a3062);
+  --line: color-mix(in oklab, #6e3a3d var(--heat), #41376b);
+  --edge: color-mix(in oklab, #b67a72 var(--heat), #8579b4);
+  --ink: #fbf1ee;
+  --muted: color-mix(in oklab, #e3bdb0 var(--heat), #bdb4dc);
+  --accent: color-mix(in oklab, #ff9d6c var(--heat), #b7a6ff);
+  --wash: color-mix(in oklab, var(--accent) 20%, var(--sky));
+  --dark: #21153a;
+  --good: #86e0c3;
+  --good-wash: color-mix(in oklab, var(--good) 15%, var(--sky));
+  --bad: #ff9a92;
+  --bad-wash: color-mix(in oklab, var(--bad) 18%, var(--sky));
+  --shade: #0a061599;
+  /* Two choices side by side: the two colours of the mark. */
+  --one: #b7a6ff;
+  --two: #ff9d6c;
+  /* The game's own colours. They mean rarity, stars and coins, never the theme. */
+  --gold: #f3c13f;
+  --cost-1: #9aa3ad;
+  --cost-2: #58b368;
+  --cost-3: #4a9ff0;
+  --cost-4: #c866e8;
+  --cost-5: #f3c13f;
+  --cost-7: #ff6f7d;
+  --sans: "Bricolage Grotesque Variable", "Segoe UI", sans-serif;
+  --mono: "Cascadia Mono", Consolas, monospace;
+  font-family: var(--sans);
+  font-weight: 450;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: var(--sky);
+  accent-color: var(--accent);
+  transition: --heat .4s ease-out;
+}
+/* The colour follows the pointer while someone drags through a game. */
+:root[data-still] { transition: none; }
+
+* { box-sizing: border-box; scrollbar-color: var(--edge) transparent; scrollbar-width: thin; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+input, textarea, select, option { background: var(--surface); }
+code { font-family: var(--mono); font-size: .9em; white-space: nowrap; }
+select { font-size: 14px; border: 1px solid var(--edge); border-radius: 10px; padding: 7px 10px; cursor: pointer; }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+::selection { background: var(--accent); color: var(--dark); }
+
+.app-shell {
+  --bar: 60px; --gutter: 24px;
+  position: relative; display: grid; grid-template: var(--bar) minmax(0, 1fr) / minmax(0, 1fr); height: 100dvh;
+  background: linear-gradient(transparent 20%, color-mix(in oklab, var(--low) 55%, transparent));
+}
+.app-page { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; }
+
+/* In the desktop app this row is also the title bar, so it leaves room for the window buttons. */
+.top {
+  --window-buttons: calc(100vw - env(titlebar-area-width, 100vw));
+  display: flex; align-items: center; gap: 24px; min-width: 0;
+  padding: 0 calc(var(--gutter) + var(--window-buttons)) 0 var(--gutter); -webkit-app-region: drag;
+}
+.top :is(button, select, a), .page-controls { -webkit-app-region: no-drag; }
+.brand { flex: none; width: 28px; aspect-ratio: 32 / 36; }
+.top nav { --space: 12px; display: flex; height: 100%; margin-inline: calc(-1 * var(--space)); }
+.top nav button { position: relative; padding: 0 var(--space); border: 0; background: none; color: var(--muted); font-size: 15px; font-weight: 600; white-space: nowrap; }
+.top nav button:hover { color: var(--ink); }
+.top nav [aria-current] { color: var(--ink); }
+.top nav [aria-current]::after { content: ""; position: absolute; inset: auto var(--space) 10px; height: 2px; border-radius: 1px; background: var(--accent); }
+.top nav :focus-visible { outline-offset: -5px; border-radius: 14px; }
+.connect-open { flex: none; display: flex; align-items: center; gap: 8px; height: 36px; margin-left: auto; padding: 0 10px; border: 0; border-radius: 99px; background: none; color: var(--muted); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.connect-open:hover { color: var(--ink); background: var(--raised); }
+/* What the open page puts in the header, left of Connect an AI. */
+.page-controls {
+  position: absolute; z-index: 2; top: 0; right: calc(var(--gutter) + 158px + 100vw - env(titlebar-area-width, 100vw));
+  display: flex; align-items: center; gap: 14px; height: var(--bar); max-width: calc(env(titlebar-area-width, 100vw) - 860px); min-width: 0;
+  margin: 0; color: var(--muted); font-size: 14px; white-space: nowrap;
+}
+
+.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 6px 16px;
+  border: 0; border-radius: 99px; background: color-mix(in oklab, var(--ink) 11%, transparent); color: var(--ink);
+  font-size: 14px; font-weight: 600; white-space: nowrap;
+}
+.button:hover:not(:disabled) { background: color-mix(in oklab, var(--ink) 20%, transparent); }
+.button--primary { background: var(--ink); color: var(--dark); }
+.button--primary:hover:not(:disabled) { background: #fff; }
+.button--plain { background: none; }
+.button:disabled { background: color-mix(in oklab, var(--ink) 7%, transparent); color: var(--muted); }
+.button svg { flex: none; }
+
+/* A small action inside text. */
+.text-button { display: inline-flex; align-items: center; gap: 7px; padding: 6px 0; border: 0; background: none; color: var(--accent); font-size: 14px; font-weight: 600; }
+.text-button:hover { text-decoration: underline; }
+.text-button svg { flex: none; }
+
+/* One of a few: views, filters, exercises. */
+.pick { display: flex; flex-wrap: wrap; width: fit-content; max-width: 100%; gap: 2px; padding: 3px; border-radius: 99px; background: color-mix(in oklab, var(--sky) 65%, transparent); }
+.pick button { min-height: 32px; padding: 4px 14px; border: 0; border-radius: 99px; background: none; color: var(--muted); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.pick button:hover:not(:disabled) { color: var(--ink); }
+.pick :is([aria-selected="true"], [aria-pressed="true"]) { background: color-mix(in oklab, var(--accent) 26%, transparent); color: var(--ink); }
+
+.loadout { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; line-height: 1.5; }
+.loadout strong { margin-right: 4px; }
+.empty { color: var(--muted); overflow-wrap: anywhere; padding: 32px; text-align: center; font-size: 16px; }
+.good { color: var(--good); }
+.bad { color: var(--bad); }
+.c1 { --cost: var(--cost-1); }
+.c2 { --cost: var(--cost-2); }
+.c3 { --cost: var(--cost-3); }
+.c4 { --cost: var(--cost-4); }
+.c5 { --cost: var(--cost-5); }
+.c7 { --cost: var(--cost-7); }
+
+@media (max-width: 1240px), (max-height: 720px) {
+  .app-shell { --bar: 48px; --gutter: 16px; }
+  .top { gap: 16px; }
+  .top nav { --space: 8px; }
+  .top nav :focus-visible { outline-offset: -3px; }
+  .top nav button { font-size: 14px; }
+  .top nav [aria-current]::after { bottom: 5px; }
+  .brand { width: 26px; }
+}
+@media (max-width: 1240px) {
+  .connect-open { padding: 0; width: 36px; justify-content: center; }
+  .connect-open span { display: none; }
+  .page-controls { right: calc(var(--gutter) + 46px + 100vw - env(titlebar-area-width, 100vw)); max-width: calc(env(titlebar-area-width, 100vw) - 632px); }
+}
+/* Below the desktop app's smallest window: a browser tab on a small screen. */
+@media (max-width: 860px) {
+  .app-shell { grid-template-rows: var(--bar) auto minmax(0, 1fr); }
+  .top nav { overflow-x: auto; scrollbar-width: none; }
+  .page-controls { position: static; grid-row: 1; height: auto; max-width: none; padding: 4px var(--gutter); }
+  .app-page { grid-row: 2 / 4; grid-template-rows: auto minmax(0, 1fr); }
+  .app-page > :not(.page-controls) { grid-row: 2; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+}

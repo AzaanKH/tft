@@ -1,0 +1,138 @@
+import { CHAT_APP_NAME, type ChatAppId } from '../src/capture/api';
+import type { Apps } from './apps';
+import type { Chats } from './chat';
+import type { CaptureService } from './service';
+import type { RecordingStore } from './store';
+
+/** A JSON answer, or a file to send (with Range support) by whichever transport asked. */
+export type RouteResult = { status: number; json: unknown } | { status: 200; file: string };
+
+export interface Capture {
+  service: CaptureService;
+  store: RecordingStore;
+  apps: Apps;
+  chats: Chats;
+}
+
+const MAX_LESSON = 300;
+const MAX_NOTE = 2_000;
+
+/**
+ * The capture API, independent of transport: the HTTP server (browser + `npm
+ * run capture`) and the desktop app's hexline:// protocol both call this.
+ */
+export async function route(
+  { service, store, apps, chats }: Capture,
+  method: string,
+  pathname: string,
+  body: () => Promise<Record<string, unknown>>,
+): Promise<RouteResult> {
+  const parts = pathname.split('/').filter(Boolean);
+  const ok = (json: unknown) => ({ status: 200, json });
+  try {
+    if (parts[0] !== 'api') return { status: 404, json: { error: 'Not found.' } };
+
+    if (parts[1] === 'capture') {
+      const action = parts[2];
+      if (method === 'GET' && action === 'status') return ok({ state: service.state(), recordings: service.recordings() });
+      if (method === 'GET' && action === 'test.jpg') return { status: 200, file: store.pathOf('_test.jpg') };
+      if (method === 'POST' && action === 'start') return ok(await service.start('manual'));
+      if (method === 'POST' && action === 'stop') return ok((await service.stop()) ?? null);
+      if (method === 'POST' && action === 'test') return ok(await service.testRecording());
+      if (method === 'PUT' && action === 'settings') {
+        const b = await body();
+        return ok(await service.updateSettings({
+          riotId: typeof b.riotId === 'string' ? b.riotId : undefined,
+          autoRecord: typeof b.autoRecord === 'boolean' ? b.autoRecord : undefined,
+          monitor: typeof b.monitor === 'number' ? b.monitor : undefined,
+        }));
+      }
+    }
+
+    if (parts[1] === 'apps') {
+      if (method === 'GET' && !parts[2]) return ok(await apps.list());
+      if ((method === 'POST' || method === 'DELETE') && parts[2]) return ok(await apps.set(parts[2], method === 'POST'));
+    }
+
+    if (method === 'GET' && parts[1] === 'chat' && parts[2] === 'apps') return ok(await chats.apps());
+
+    if (parts[1] === 'lessons') {
+      if (method === 'GET') return ok(store.lessons());
+      if (method === 'DELETE' && parts[2]) return ok(store.removeLesson(parts[2]));
+      if (method === 'POST') {
+        const { recording, text } = await body();
+        const lesson = typeof text === 'string' ? text.trim() : '';
+        if (!lesson || lesson.length > MAX_LESSON) throw new Error(`A lesson is 1 to ${MAX_LESSON} characters long.`);
+        if (typeof recording !== 'string' || !store.get(recording)) throw new Error('No such recording.');
+        return ok(store.addLesson(recording, lesson));
+      }
+    }
+
+    if (parts[1] === 'recordings') {
+      const id = parts[2];
+      if (!id && method === 'GET') return ok(service.recordings());
+      const meta = id ? store.get(id) : undefined;
+      if (!meta) return { status: 404, json: { error: 'No such recording.' } };
+      if (method === 'GET' && parts[3] === 'video') return { status: 200, file: store.pathOf(meta.file) };
+      if (method === 'GET' && parts[3] === 'filmstrip') {
+        const strip = await service.filmstrip(meta);
+        return strip ? ok(strip) : { status: 503, json: { error: 'Frame previews are unavailable.' } };
+      }
+      if (method === 'GET' && parts[3] === 'thumb' && meta.thumbnail) return { status: 200, file: store.pathOf(meta.thumbnail) };
+      if (method === 'POST' && parts[3] === 'link') return ok(await service.link(id, true));
+      if (method === 'POST' && parts[3] === 'read') return ok(service.startReading(id));
+      if (method === 'GET' && parts[3] === 'timeline') {
+        const timeline = store.timeline(id);
+        return timeline ? ok(timeline) : { status: 404, json: { error: 'This recording has not been read yet.' } };
+      }
+      if (parts[3] === 'notes') {
+        if (method === 'GET') return ok(store.notes(id));
+        if (method === 'POST') {
+          const { round, text } = await body();
+          if (typeof round !== 'string' || !/^\d{1,2}-\d$/.test(round)) throw new Error('No such round.');
+          if (typeof text !== 'string' || text.length > MAX_NOTE) throw new Error(`Keep a note under ${MAX_NOTE} characters.`);
+          return ok(store.saveNote(id, round, text));
+        }
+      }
+      if (parts[3] === 'chat') {
+        if (method === 'GET') return ok(chats.get(id));
+        if (method === 'DELETE') return ok(await chats.clear(id));
+        if (method === 'POST' && parts[4] === 'stop') return ok(await chats.stop(id));
+        if (method === 'POST' && !parts[4]) {
+          const { app, text, second, hiddenFrom } = await body();
+          if (typeof app !== 'string' || !Object.hasOwn(CHAT_APP_NAME, app)) throw new Error('Hexline cannot chat through that app.');
+          const hidden = typeof hiddenFrom === 'number' ? hiddenFrom : undefined;
+          return ok(chats.send(id, app as ChatAppId, typeof text === 'string' ? {
+            text, second: typeof second === 'number' ? second : undefined, hiddenFrom: hidden,
+          } : undefined, hidden));
+        }
+      }
+      if (method === 'DELETE' && !parts[3]) {
+        await chats.stop(id);
+        return ok({ removed: service.remove(id) });
+      }
+    }
+    return { status: 404, json: { error: 'Not found.' } };
+  } catch (error) {
+    return { status: 400, json: { error: error instanceof Error ? error.message : String(error) } };
+  }
+}
+
+export const CONTENT_TYPES: Record<string, string> = {
+  mp4: 'video/mp4', mkv: 'video/x-matroska', jpg: 'image/jpeg', png: 'image/png', svg: 'image/svg+xml',
+  html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json', woff2: 'font/woff2',
+};
+
+export const contentType = (file: string) => CONTENT_TYPES[file.split('.').pop()?.toLowerCase() ?? ''] ?? 'application/octet-stream';
+
+/**
+ * A byte range from a Range header: `bytes=a-b`, `bytes=a-` or the suffix
+ * form `bytes=-n`. Undefined means send the whole file; 'invalid' means 416.
+ */
+export function parseRange(header: string | null | undefined, size: number): { start: number; end: number } | 'invalid' | undefined {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header ?? '');
+  if (!m || (!m[1] && !m[2])) return undefined;
+  const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+  const end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+  return start > end || start >= size ? 'invalid' : { start, end };
+}

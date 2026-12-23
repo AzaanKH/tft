@@ -1,0 +1,56 @@
+import path from 'node:path';
+import { clientFromEnv } from '../kb/riotClient';
+import { createApps } from './apps';
+import { createChats } from './chat';
+import { ffmpegVersion, filmstrip, meanLuma, probeEncoder, remuxToMp4, startRecording, thumbnail } from './ffmpeg';
+import { findMatch } from './link';
+import { findGame } from './process';
+import { readTimeline } from './reader/read';
+import type { Capture } from './routes';
+import { CaptureService, type Linker } from './service';
+import { RecordingStore } from './store';
+
+/**
+ * The capture service wired to the real ffmpeg, process list and Riot API.
+ * Paths are absolute from `root` (the project folder), because the desktop
+ * app can start at Windows sign-in with some other working directory.
+ */
+export function createCapture(root: string, recordingsDir = path.join(root, 'recordings')): Capture {
+  try {
+    process.loadEnvFile(path.join(root, '.env'));
+  } catch { /* linking reports the missing key */ }
+
+  let linker: Linker | undefined;
+  let linkerProblem: string | undefined;
+  try {
+    const client = clientFromEnv();
+    linker = {
+      async account(riotId) {
+        const [gameName, tagLine] = riotId.split('#');
+        const account = await client.account(gameName, tagLine);
+        return { puuid: account.puuid, riotId: `${account.gameName}#${account.tagLine}` };
+      },
+      find: (puuid, recording) => findMatch(client, puuid, recording),
+    };
+  } catch (error) {
+    linkerProblem = error instanceof Error ? error.message : String(error);
+  }
+
+  const store = new RecordingStore(recordingsDir);
+  const service = new CaptureService(store, {
+    findGame: () => findGame(),
+    record: startRecording,
+    remux: remuxToMp4,
+    thumbnail,
+    filmstrip,
+    meanLuma,
+    probeEncoder: () => probeEncoder(),
+    ffmpegVersion,
+    readTimeline,
+    linker,
+    linkerProblem,
+  }, path.join(root, 'data', 'capture-settings.json'));
+  const apps = createApps(root);
+  const chats = createChats({ store, coach: apps.server, gameRunning: () => service.state().gameRunning });
+  return { service, store, apps, chats };
+}

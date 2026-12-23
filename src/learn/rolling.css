@@ -1,0 +1,66 @@
+.roll-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: clamp(28px, 4vw, 64px); }
+.roll-title, .pair-heading, .roll-play-head, .roll-play-head > div, .roll-forecast, .roll-goal, .roll-method > div, .roll-method label, .roll-setup span, .roll-read h2 { display: flex; align-items: center; gap: 10px; }
+.roll-practice > .practice-score { margin: -27px 0 14px; }
+.roll-title, .pair-heading, .roll-play-head { justify-content: space-between; flex-wrap: wrap; }
+.roll-title > div { display: flex; align-items: center; gap: 4px; }
+.roll-title .button--plain { padding: 0 10px; color: var(--muted); }
+.roll-practice input[type="number"] { padding: 7px 10px; border: 1px solid var(--edge); border-radius: 10px; }
+.roll-setup { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 26px; }
+.roll-setup label { display: grid; gap: 6px; font-weight: 600; }
+.roll-setup label > span { gap: 6px; color: var(--muted); font-size: 14px; }
+.roll-setup :is(input, select) { width: 100%; font-size: 18px !important; font-weight: 650; }
+.pair-heading { margin: 30px 0 4px; }
+.pair-heading span { color: var(--muted); font-size: 14px; }
+.pair-tiers { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 16px 0 0; }
+.pair-tier { padding: 12px 6px 8px; border-radius: 16px; background: var(--raised); box-shadow: inset 0 3px var(--cost); text-align: center; overflow: hidden; }
+.pair-tier > div:first-child { font-size: 14px; font-weight: 600; }
+.pair-tier:not(.has-pair) > div:first-child, .pair-tier:not(.has-pair) strong { color: var(--muted); }
+.pair-count { display: flex; align-items: center; justify-content: space-between; }
+.pair-count strong { font-size: 28px; font-weight: 700; }
+.pair-count button { display: grid; place-items: center; width: 32px; height: 36px; border-radius: 10px; }
+.pair-count button:hover:not(:disabled) { background: var(--hover); }
+.pair-count button:disabled { opacity: .4; }
+.roll-goal { font-size: 14px; }
+.roll-goal > span { color: var(--muted); }
+.roll-forecast { gap: 22px; margin: 26px 0 20px; }
+.roll-forecast strong { flex: none; margin-left: -.03em; font-size: clamp(76px, 9vw, 128px); font-weight: 750; font-stretch: 85%; line-height: .85; letter-spacing: -.06em; }
+.roll-forecast > div { font-size: 20px; font-weight: 650; line-height: 1.25; }
+.roll-forecast small { display: block; margin-top: 6px; color: var(--muted); font-size: 14px; font-weight: 450; }
+.roll-slider { display: flex; align-items: center; gap: 16px; font-weight: 600; white-space: nowrap; }
+.roll-slider b { margin-left: 4px; font-size: 20px; }
+.roll-slider input { flex: 1; min-width: 0; height: 32px; cursor: pointer; }
+.roll-options { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin: 12px 0; }
+.roll-options button { position: relative; padding: 9px 4px 12px; border-radius: 14px; background: var(--raised); color: var(--muted); font-size: 13px; overflow: hidden; }
+.roll-options strong { display: block; color: var(--ink); font-size: 20px; font-weight: 700; }
+.roll-options small { display: block; font-size: inherit; }
+.roll-options i { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--accent); }
+.roll-options button:hover { background: var(--hover); }
+.roll-options button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); color: var(--ink); }
+.roll-play { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line); }
+.roll-track { display: flex; flex-wrap: wrap; gap: 5px; margin: 14px 0; }
+.roll-track span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--raised); color: var(--muted); font-size: 13px; }
+.roll-track .miss { background: var(--hover); color: var(--ink); }
+.roll-track .hit { background: var(--raised); color: var(--gold); font-size: 18px; }
+.roll-play strong + p { margin-top: 6px; }
+.roll-read { margin: 30px 0 12px; }
+.roll-read p { max-width: 95ch; margin-top: 6px; }
+.roll-method { font-size: 14px; }
+.roll-method > div { flex-wrap: wrap; gap: 20px; margin-block: 10px; }
+.roll-method p { max-width: 95ch; margin: 6px 0; }
+@media (max-width: 1240px), (max-height: 720px) {
+  .roll-columns { gap: 28px; }
+  .roll-setup { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin-top: 14px; }
+  .roll-forecast { gap: 16px; margin: 18px 0 12px; }
+  .roll-forecast > div { font-size: 16px; }
+  .pair-heading { margin-top: 18px; }
+  .pair-tiers { gap: 6px; }
+  .pair-tier { padding-inline: 2px; }
+  .pair-count strong { font-size: 22px; }
+  .pair-count button { width: 24px; }
+  .roll-options button { font-size: 12px; }
+  .roll-options strong { font-size: 16px; }
+}
+@media (max-width: 860px) {
+  .roll-columns { grid-template-columns: minmax(0, 1fr); }
+  .roll-options { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
