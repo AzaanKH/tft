@@ -9,9 +9,12 @@ import { hardDuels, trendDeck } from './challenges';
 import { RollPractice } from './RollPractice';
 import { DecisionRun } from './DecisionRun';
 import { LineGuides } from './LineGuides';
+import { Openers } from './Openers';
+import { WhoWins } from './WhoWins';
 import { guides } from './guides';
 import type { Line } from './journey';
 import { CopyButton } from '../CopyButton';
+import { FixBoard, PlaceBoard } from './Positioning';
 import { Practice } from './Practice';
 import { duelDeck, indexBoards, itemDeck, shuffled, teammateDeck, type Study } from './study';
 import './learn.css';
@@ -19,13 +22,19 @@ import './lessons.css';
 
 const modes = [
   { id: 'budget', name: 'Roll budget', skill: 'Play through a game' },
+  { id: 'place', name: 'Positioning', skill: 'Place units and answer threats' },
   { id: 'duel', name: 'Board duel', skill: 'Read board strength' },
   { id: 'trio', name: 'Find the third', skill: 'Read comps and trends' },
   { id: 'items', name: 'Item bench', skill: 'Practice item timing' },
 ] as const;
 type Mode = typeof modes[number]['id'];
-/** The guides are for reading, so they do not count as an exercise. */
-type Page = Mode | 'guides';
+/** These pages are for looking things up, so they do not count as an exercise. */
+const library = [
+  { id: 'openers', name: 'Openers', skill: 'Where your first units can go' },
+  { id: 'guides', name: 'Line guides', skill: 'How to play six strong lines' },
+  { id: 'wins', name: 'Who wins?', skill: 'Compare two late boards' },
+] as const;
+type Page = Mode | typeof library[number]['id'];
 // Keep notes from the retired level exercise in local storage.
 type Feedback = Partial<Record<Mode | 'level', { rating?: string; note?: string }>>;
 const feedbackKey = 'hexline.learn.feedback.v1';
@@ -120,7 +129,7 @@ function Trios({ data, study, ...props }: ExerciseProps) {
   </Variants>;
 }
 
-export function LearnView({ data, boards }: { data?: ExplorerData; boards: Board[] }) {
+export function LearnView({ data, boards, compare, active = true }: { /** False while another page is open. */ active?: boolean; data?: ExplorerData; boards: Board[]; /** Your recorded game to open in Who wins? */ compare?: { recording: string } }) {
   const [mode, setMode] = useState<Page>('budget');
   const [visited, setVisited] = useState<Page[]>([mode]);
   const [guide, setGuide] = useState(guides[0].id);
@@ -134,6 +143,9 @@ export function LearnView({ data, boards }: { data?: ExplorerData; boards: Board
     if (!visited.includes(id)) setVisited([...visited, id]);
     practice.current?.scrollIntoView({ block: 'start' });
   }
+  useEffect(() => { if (compare) select('wins'); }, [compare]);
+  function openGuide(id: string) { setGuide(id); select('guides'); }
+  function practiceLine(line: Line) { setStart({ line }); select('budget'); }
   function drill(id: Mode, name: string) {
     const props = {
       name,
@@ -141,10 +153,14 @@ export function LearnView({ data, boards }: { data?: ExplorerData; boards: Board
       source: data ? `Hexline · ${name} · patch ${data.patch}, generatedAt ${data.generatedAt}, ${boards.length} ranked final boards.` : '',
     };
     if (id === 'budget') return <RollTraining onComplete={props.onComplete} data={data} start={start}
-      onGuide={guide => { setGuide(guide); select('guides'); }}/>;
+      onGuide={openGuide}/>;
+    if (id === 'place') return <Variants labels={['Fix the board', 'Place your board']}>
+      <FixBoard data={data} onComplete={props.onComplete}/>
+      <PlaceBoard data={data} onComplete={props.onComplete}/>
+    </Variants>;
     if (!data) return <div className="practice-empty">
       <h1>Ranked games needed</h1>
-      <p>Run <code>npm run kb -- export</code> after crawling matches and reload. Roll budget works without match data.</p>
+      <p>Run <code>npm run kb -- export</code> after crawling matches and reload. Roll budget and Positioning work without match data.</p>
       <button className="button button--primary" onClick={() => select('budget')}>Try Roll budget</button>
     </div>;
     switch (id) {
@@ -164,19 +180,22 @@ export function LearnView({ data, boards }: { data?: ExplorerData; boards: Board
           onClick={() => select(id)}>
           {name}{done.includes(id) && <Check size={15} aria-label="Tried"/>}
         </button>)}
-        <button aria-pressed={mode === 'guides'} title="How to play six strong lines" onClick={() => select('guides')}>Line guides</button>
+      </nav>
+      <nav className="pick" aria-label="Look things up">
+        {library.map(({ id, name, skill }) => <button key={id} aria-pressed={mode === id} title={skill} onClick={() => select(id)}>{name}</button>)}
       </nav>
       <button className="button button--plain" title="Try another mode" aria-label="Try another mode" onClick={() => {
         const other = modes.filter(m => m.id !== mode);
         select((shuffled(other.filter(m => !done.includes(m.id)))[0] ?? shuffled(other)[0]).id);
       }}><Dices size={18}/></button>
       <span className="practice-progress" aria-live="polite">{done.length === modes.length ? 'All modes tried' : `${done.length} of ${modes.length} tried this session`}</span>
-      {current && <button className="button" popoverTarget="practice-feedback"><MessageSquareText size={16}/> Feedback</button>}
+      {current && <button className="button" popoverTarget="practice-feedback"><MessageSquareText size={16}/> <span>Feedback</span></button>}
     </div>
     <div className="practice-body">
       {modes.map(({ id, name }) => visited.includes(id) && <div key={id} hidden={mode !== id}>{drill(id, name)}</div>)}
-      {mode === 'guides' && <LineGuides data={data} boards={boards} id={guide} select={setGuide}
-        practice={line => { setStart({ line }); select('budget'); }}/>}
+      {visited.includes('openers') && <div hidden={mode !== 'openers'}><Openers data={data} onGuide={openGuide} onPractice={practiceLine}/></div>}
+      {visited.includes('wins') && <div hidden={mode !== 'wins'}><WhoWins data={data} boards={boards} compare={compare} active={active}/></div>}
+      {mode === 'guides' && <LineGuides data={data} boards={boards} id={guide} select={setGuide} practice={practiceLine}/>}
     </div>
     {current && <FeedbackBox mode={current.id} name={current.name}/>}
   </div>;

@@ -7,7 +7,8 @@ import { carriers, carryNames, displayName } from '../report/report';
 
 const dateFmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
-function gameTitle(match: LinkedMatch | undefined, data?: ExplorerData): string {
+export const gameDate = (at: number) => dateFmt.format(at);
+export function gameTitle(match: LinkedMatch | undefined, data?: ExplorerData): string {
   if (!match) return 'Unlinked recording';
   const names = carryNames(carriers(match.units), data);
   return `${ordinal(match.placement)}${names && ` with ${names}`}`;

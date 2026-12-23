@@ -111,8 +111,17 @@ export function startRecording(options: RecordOptions): Recording {
 /** Matroska to MP4 without re-encoding, with the index up front so the browser can seek at once. */
 export async function remuxToMp4(input: string, output: string): Promise<boolean> {
   const { code } = await run(['-hide_banner', '-loglevel', 'error', '-y', '-i', input, '-c', 'copy', '-movflags', '+faststart', output], 300_000);
-  if (code === 0 && existsSync(output)) { rmSync(input, { force: true }); return true; }
-  return false;
+  if (code !== 0 || !existsSync(output)) return false;
+  try { rmSync(input, { force: true }); } catch { /* something has it open; it goes when the recording is deleted */ }
+  return true;
+}
+
+/** Length in seconds. Unknown for a Matroska file that was cut off. */
+export async function duration(video: string): Promise<number | undefined> {
+  // Without an output, ffmpeg describes the file and stops.
+  const { stderr } = await run(['-hide_banner', '-i', video], 30_000);
+  const [, h, m, s] = stderr.match(/Duration: (\d+):(\d+):([\d.]+)/) ?? [];
+  return s === undefined ? undefined : Number(h) * 3600 + Number(m) * 60 + Number(s);
 }
 
 /** One picture from a video as a JPEG. `graph` is an ffmpeg filter graph from [0:v] to [out]. Undefined when there is no frame there. */

@@ -7,14 +7,15 @@ import './next.css';
  * Takes the place of the part of the game that is hidden. Asks about the round
  * it stops at, and afterwards keeps the answer beside what happened.
  */
-export function WhatNext({ round, asked, last, note = '', unsaved, onNote, onReveal, onNext, onHide, going, onGo, onStay }: {
+export function WhatNext({ round, asked, last, note = '', missing, onNote, onReveal, onNext, onHide, going, onGo, onStay }: {
   round: RoundReading;
   /** How this round went is still hidden. */
   asked: boolean;
   /** Known only once the whole game has been shown. */
   last: boolean;
   note?: string;
-  unsaved: boolean;
+  /** The saved note, if there is one, is not here. */
+  missing?: 'reading' | 'failed';
   onNote: (text: string) => void;
   onReveal: () => void;
   onNext: () => void;
@@ -54,14 +55,14 @@ export function WhatNext({ round, asked, last, note = '', unsaved, onNote, onRev
     <section className="next" aria-label="What happens next" ref={box} tabIndex={-1} onKeyDown={noRepeat}>
       <div className="next-text" aria-live="polite">
         <h2>{asked ? `What would you do in ${stage}?` : knockedOut(round) ? `You went out in ${stage}` : `${stage}: ${lossText(round) ?? 'health not readable'}`}</h2>
-        {!asked && (note.trim() ? <p>You wrote: <q>{note.trim()}</q></p> : <p>You wrote nothing down for this round.</p>)}
+        {!asked && (note.trim() ? <p>You wrote: <q>{note.trim()}</q></p> : !missing && <p>You wrote nothing down for this round.</p>)}
       </div>
-      {asked && <textarea id="next-note" aria-label={`What you would do in ${stage}`} placeholder="Roll, level, save, pick an augment… and why" maxLength={2000}
+      {/* Without a box when the notes could not be opened, which the page says: an old one must not be written over before it has been read. */}
+      {asked && missing !== 'failed' && <textarea id="next-note" aria-label={`What you would do in ${stage}`} placeholder={missing ? 'Opening your notes…' : 'Roll, level, save, pick an augment… and why'} maxLength={2000} readOnly={Boolean(missing)}
         value={note} onChange={(e) => onNote(e.target.value)} />}
       <div className="next-actions">
         {!last && <button type="button" className="button button--primary" ref={main} onClick={once(asked ? onReveal : onNext)}>{asked ? `Reveal ${stage}` : 'Next round'}</button>}
         {!asked && <button type="button" className="button button--plain" onClick={onHide}>Hide {stage} again</button>}
-        {unsaved && <p role="alert">This note isn't saved yet.</p>}
       </div>
     </section>
   );

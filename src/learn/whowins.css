@@ -1,0 +1,149 @@
+/* Two late boards with the call between them. What you're changing sits on the left. */
+.wins { display: grid; grid-template-columns: minmax(270px, 320px) minmax(0, 1fr); gap: clamp(24px, 3.6vw, 60px); }
+.wins [data-side="A"] { --side: var(--one); }
+.wins [data-side="B"] { --side: var(--two); }
+.practice .wins-side > p { margin: 14px 0 18px; color: var(--ink); font-size: 16px; }
+.wins-main { display: grid; align-content: start; min-width: 0; }
+
+.wins-why { display: grid; gap: 22px; margin-top: 30px; }
+.wins-why h2 { color: var(--side); font-size: 17px; }
+.wins-why ul { display: grid; gap: 10px; margin: 10px 0 0; padding: 0; list-style: none; }
+.wins-why li { line-height: 1.3; }
+.wins-why i { display: block; height: 4px; margin-top: 5px; border-radius: 9px; background: var(--side); }
+
+.wins-lineup { padding: 14px 22px 16px; border-radius: 20px; background: color-mix(in oklab, var(--side) 11%, var(--sky)); }
+.wins-head { display: flex; align-items: center; gap: 12px 16px; }
+.wins-head > strong { color: var(--side); font-size: 26px; font-weight: 750; line-height: 1; }
+.wins-head select { flex: none; max-width: 230px; padding: 7px 10px; border: 0; border-radius: 10px; background: color-mix(in oklab, var(--ink) 11%, transparent); color: var(--ink); font: inherit; font-size: 15px; font-weight: 620; }
+.wins-head select :is(option, optgroup) { background: var(--raised); color: var(--ink); }
+.wins-traits { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 3px 14px; margin-left: auto; font-size: 14px; }
+.wins-traits > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.wins-traits .trait-icon { filter: brightness(0) invert(1); }
+.wins-units { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; margin: 14px -8px 0; }
+.practice .wins-units button { display: grid; align-content: start; justify-items: center; min-width: 0; padding: 8px 4px 6px; border-radius: 14px; }
+.practice .wins-units button:hover { background: color-mix(in oklab, var(--ink) 8%, transparent); }
+.practice .wins-units button[aria-pressed="true"] { background: color-mix(in oklab, var(--side) 30%, transparent); }
+.wins-art { position: relative; display: grid; width: min(100%, 74px); aspect-ratio: 1; border: 2.5px solid var(--cost); border-radius: 13px; background: var(--raised); place-items: center; }
+.wins-art img { width: 100%; height: 100%; border-radius: 10px; object-fit: cover; }
+.wins-art > span:last-child:not(:first-child) { position: absolute; bottom: -9px; color: var(--gold); font-size: 14px; line-height: 1; letter-spacing: -1px; text-shadow: 0 0 3px var(--dark), 0 0 3px var(--dark), 0 1px 4px var(--dark); }
+.wins-name { max-width: 100%; margin-top: 11px; overflow: hidden; font-size: 13px; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+.wins-items { display: flex; gap: 2px; height: 23px; margin-top: 5px; }
+.wins i:has(> img), .wins i:has(> span) { display: grid; place-items: center; width: 23px; aspect-ratio: 1; border-radius: 6px; background: var(--raised); font-size: 12px; font-style: normal; overflow: hidden; }
+.wins i img { width: 100%; }
+.wins-add > span { display: grid; place-items: center; width: min(100%, 74px); aspect-ratio: 1; border: 2px dashed color-mix(in oklab, var(--side) 60%, transparent); border-radius: 13px; color: var(--side); }
+
+/* The horizon: how much of the sky each side holds. */
+.wins-verdict { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 24px; padding: 18px 22px; }
+.wins-bar { grid-column: 1 / -1; position: relative; height: 10px; margin-bottom: 16px; border-radius: 9px; background: linear-gradient(90deg, var(--one) calc(var(--a) - 2px), transparent 0 calc(var(--a) + 2px), var(--two) 0); }
+.wins-call { display: flex; align-items: center; gap: 20px; min-height: 66px; }
+.wins-call:has(> h2) { display: block; }
+.wins-call strong { color: var(--one); font-size: clamp(48px, 5vw, 70px); font-weight: 780; font-stretch: 86%; line-height: .95; letter-spacing: -.045em; }
+[data-lead="B"] .wins-call strong { color: var(--two); }
+.wins-call h2 { font-size: 24px; }
+.practice .wins-call p { margin-top: 3px; }
+.wins-moved { display: flex; flex-direction: row-reverse; align-items: center; gap: 16px; }
+.practice .wins-moved p { max-width: 24ch; color: var(--ink); line-height: 1.35; text-align: right; }
+.wins-moved b { color: var(--side); }
+.practice .wins-source { max-width: 100ch; margin-top: 20px; font-size: 13px; }
+
+.wins-editor { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 14px; max-height: calc(100dvh - var(--bar) - 24px); }
+.wins-editor-head { display: flex; align-items: center; gap: 12px; }
+.practice .wins-editor-head h1 { flex: 1; min-width: 0; font-size: 28px; }
+.wins-editor-head h1:focus { outline: none; }
+.wins-editor-head .wins-art { width: 52px; }
+.wins-editor-head .button { padding: 0 10px; }
+.wins-row { display: flex; align-items: center; gap: 6px; }
+.wins-row .pick { margin-right: auto; }
+.wins-row .pick button { padding: 4px 11px; color: var(--muted); font-size: 13px; letter-spacing: -1px; }
+.wins-row .pick button[aria-pressed="true"] { color: var(--gold); }
+.wins-row .pick button:disabled { opacity: .35; }
+.wins-row > .button { padding: 6px 13px; }
+.wins-slots { display: flex; gap: 10px; }
+.practice .wins-slots button { position: relative; border-radius: 12px; }
+.wins .wins-slots i { width: 52px; border-radius: 12px; }
+.wins-slots button > svg { position: absolute; top: -5px; right: -5px; padding: 2px; border-radius: 99px; background: var(--ink); color: var(--dark); box-sizing: content-box; }
+.wins-slot { width: 52px; aspect-ratio: 1; border: 2px dashed var(--edge); border-radius: 12px; }
+.wins-editor input { width: 100%; padding: 9px 14px; border: 1px solid var(--edge); border-radius: 12px; background: color-mix(in oklab, var(--sky) 65%, transparent); color: var(--ink); font: inherit; font-size: 15px; }
+.practice .wins-hint { margin: -4px 0; font-size: 14px; }
+.wins-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 7px; min-height: 90px; padding: 3px; overflow-y: auto; }
+.wins .wins-grid i { width: 100%; border-radius: 9px; }
+.wins-grid button:disabled { opacity: .35; }
+.practice .wins-grid button:not(:disabled):hover { filter: brightness(1.25); }
+.wins-grid--units { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 6px; }
+.wins-grid--units button { display: grid; justify-items: center; align-content: start; gap: 5px; font-size: 12px; line-height: 1.15; overflow-wrap: anywhere; }
+.wins-grid--units .wins-art { width: 54px; }
+
+@media (max-width: 1240px), (max-height: 720px) {
+  .wins { grid-template-columns: 262px minmax(0, 1fr); gap: 20px; }
+  .practice .wins h1 { font-size: 27px; }
+  .practice .wins-side > p { margin: 8px 0 12px; font-size: 14px; }
+  .wins-why { gap: 14px; margin-top: 18px; }
+  .wins-why ul { gap: 7px; margin-top: 6px; font-size: 14px; }
+  .wins-lineup { padding: 10px 14px; }
+  .wins-head > strong { font-size: 22px; }
+  .wins-head select { max-width: 210px; font-size: 14px; }
+  .wins-traits { font-size: 13px; gap: 2px 10px; }
+  .wins-units { gap: 2px; margin-top: 6px; }
+  .practice .wins-units button { padding: 5px 2px 4px; }
+  .wins-units .wins-art, .wins-add > span { width: min(100%, 52px); }
+  .wins-name { font-size: 12px; font-stretch: 82%; }
+  .wins-items { gap: 1px; height: 18px; }
+  .wins .wins-items i { width: 18px; border-radius: 5px; }
+  .wins-verdict { padding: 12px 14px; }
+  .wins-bar { height: 8px; margin-bottom: 10px; }
+  .wins-call { gap: 14px; min-height: 52px; }
+  .wins-call h2 { font-size: 20px; }
+  .practice .wins-moved p { max-width: 19ch; }
+  .practice .wins-call p, .practice .wins-moved p { font-size: 13px; }
+  .wins-editor { gap: 10px; }
+}
+@media (max-width: 860px) {
+  .wins { grid-template-columns: minmax(0, 1fr); }
+  .wins-editor { position: static; max-height: 70dvh; }
+  .wins-units { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .wins-head { flex-wrap: wrap; }
+}
+@media (min-width: 1680px) and (min-height: 860px) {
+  .wins-units .wins-art, .wins-add > span { width: min(100%, 104px); }
+  .wins-name { font-size: 14px; }
+  .wins-items { height: 29px; }
+  .wins .wins-items i { width: 29px; }
+}
+
+/* Ways to start, then what would have helped in your own game. */
+.wins-starts { display: flex; flex-wrap: wrap; gap: 8px; }
+.wins-mine { position: relative; background: var(--ink); color: var(--dark); cursor: pointer; }
+.wins-mine:hover { background: #fff !important; }
+.wins-mine:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wins-mine select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.wins-mine option { background: var(--raised); color: var(--ink); }
+.wins-helped { margin-top: 28px; }
+.wins-helped ul { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.practice .wins-helped button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 9px 14px; border-radius: 13px; background: color-mix(in oklab, var(--one) 14%, transparent); color: var(--muted); font-size: 13px; line-height: 1.3; text-align: left; }
+.practice .wins-helped button:hover { background: color-mix(in oklab, var(--one) 26%, transparent); }
+.wins-helped b { display: block; color: var(--ink); font-size: 15px; font-weight: 640; }
+.wins-helped strong { flex: none; color: var(--one); font-size: 20px; }
+.practice .wins-helped p { margin-top: 8px; font-size: 13px; }
+
+.wins-augments { overflow-y: auto; }
+.wins-augments :focus-visible { outline-offset: -2px; }
+.practice .wins-augments p { margin: 0; font-size: 14px; }
+.wins-augments .wins-row > span { margin-right: 4px; }
+.wins-picked { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin: 0; padding: 0; list-style: none; }
+.wins-picked li > div { display: flex; align-items: center; gap: 9px; }
+.wins-picked li > div > :is(img, span) { flex: none; width: 34px; border-radius: 8px; font-size: 12px; }
+.practice .wins-picked h2 { flex: 1; min-width: 0; font-size: 16px; overflow-wrap: anywhere; }
+.wins-picked strong { color: var(--side); font-size: 20px; white-space: nowrap; }
+.wins-picked strong[data-same] { color: var(--muted); font-size: 14px; }
+.practice .wins-picked li > div button { display: grid; padding: 4px; color: var(--muted); }
+.practice .wins-picked li > p { margin-top: 6px; }
+.practice .wins-picked .wins-counted { color: var(--ink); }
+/* Where the board stands now, and how far the augment could take it. */
+.wins .wins-range { display: block; height: 7px; margin-top: 9px; border-radius: 9px; background: linear-gradient(90deg, transparent var(--low), color-mix(in oklab, var(--side) 45%, transparent) 0 var(--now), var(--side) 0 var(--high), transparent 0), color-mix(in oklab, var(--ink) 9%, transparent); }
+.wins-list { display: grid; flex: 1 1 170px; align-content: start; min-height: 150px; max-height: 420px; overflow-y: auto; }
+.practice .wins-list button { display: flex; align-items: center; gap: 10px; padding: 5px 8px; border-radius: 10px; font-size: 14px; text-align: left; }
+.practice .wins-list button:hover:not(:disabled) { background: color-mix(in oklab, var(--ink) 9%, transparent); }
+.wins-list button:disabled { opacity: .4; }
+.wins-list :is(img, button > span) { flex: none; width: 28px; border-radius: 7px; font-size: 12px; }
+.wins-list h3 { margin: 12px 8px 4px; color: var(--muted); font-size: 14px; font-weight: 600; }
+.wins-augments a { color: var(--accent); font-weight: 600; }

@@ -1,19 +1,38 @@
 import { basePool, copies as bag, interest, shopOdds } from './rolling';
-import { champion, fieldedCarry } from './rosters';
+import { champion, fieldedCarry, fieldsTank } from './rosters';
 
-export const lines = {
-  ahri: { label: 'Ahri', style: 'Level 8', stages: ['3-2', '3-5', '4-2', '4-5', '5-2'], cost: 0, seven: '3-5',
+interface LineConfig {
+  label: string; style: string; stages: string[];
+  /** Cost of both reroll targets, or 0 for a line that levels to 8. */
+  cost: number;
+  window: string; goal: string;
+  /** The round a leveling line buys level 7. */
+  seven?: string;
+  /** The 4-cost in the 3-7 loot. Missing when both are still locked at level 6. */
+  gift?: 'carry' | 'wall';
+  /** Who takes the ninth slot in lines that push to 9 on 5-5. */
+  nine?: string;
+}
+const fastEight = ['3-2', '3-5', '4-2', '4-5', '5-1', '5-3', '5-5', '6-1'];
+const twoCost = ['3-2', '3-3', '3-5', '3-6', '4-1', '4-2', '4-3', '4-5', '4-6'];
+const configs = {
+  ahri: { label: 'Ahri', style: 'Level 8', stages: ['3-2', '3-5', '4-2', '4-5', '5-2'], cost: 0, seven: '3-5', gift: 'carry',
     window: '4-2 to 4-5', goal: 'At 8, look for Ahri and Garen at 2★. Weigh a second upgrade against rebuilding.' },
-  kayle: { label: 'Kayle', style: 'Level 8', stages: ['3-2', '3-5', '4-2', '4-5', '5-1', '5-3', '5-5', '6-1'], cost: 0, seven: '4-1',
+  kayle: { label: 'Kayle', style: 'Level 8', stages: fastEight, cost: 0, seven: '4-1', gift: 'wall', nine: 'Smeech',
     window: '8 on 4-2, 9 around 5-5', goal: 'Roll at 8 for Kayle and Yorick at 2★, then save for a ninth slot. Olaf, Karthus, Bard and Locke unlock Kayle at level 7.' },
-  qiyana: { label: 'Qiyana', style: '2-cost reroll', stages: ['3-2', '3-3', '3-5', '3-6', '4-1', '4-2', '4-3', '4-5', '4-6'], cost: 2, seven: '',
+  vayne: { label: 'Vayne', style: 'Level 8', stages: fastEight, cost: 0, seven: '4-1', nine: 'Twisted Fate',
+    window: '8 on 4-2, 9 around 5-5', goal: 'Roll at 8 for Vayne and Zac at 2★, then save for a ninth slot. Olaf, Gnar and Samira unlock Vayne at level 7. Graves joins the Juggernauts there to unlock Zac.' },
+  qiyana: { label: 'Qiyana', style: '2-cost reroll', stages: twoCost, cost: 2,
     window: '4-1 to 4-5', goal: 'Roll at 6 for Qiyana and Gragas. Once both are 3★, level 7 improves your odds of finding Evelynn.' },
-  ashe: { label: 'Ashe', style: '2-cost reroll', stages: ['3-2', '3-3', '3-5', '3-6', '4-1', '4-2', '4-3', '4-5', '4-6'], cost: 2, seven: '',
+  jax: { label: 'Jax', style: '2-cost reroll', stages: twoCost, cost: 2,
+    window: '4-1 to 4-5', goal: 'Roll at 6 for Jax and Nasus. Once both are 3★, finish Seraphine and level for six Bodyguards.' },
+  ashe: { label: 'Ashe', style: '2-cost reroll', stages: twoCost, cost: 2,
     window: '4-1 to 4-5', goal: 'Roll at 6 for Ashe and Annie. Look for the first 3★ by the 4-2 level 8 spike and try to finish both by 4-5.' },
-  draven: { label: 'Draven', style: '3-cost reroll', stages: ['3-5', '3-6', '4-1', '4-2', '4-3', '4-5', '4-6', '5-1', '5-2'], cost: 3, seven: '',
+  draven: { label: 'Draven', style: '3-cost reroll', stages: ['3-5', '3-6', '4-1', '4-2', '4-3', '4-5', '4-6', '5-1', '5-2'], cost: 3,
     window: '4-5 to 5-1', goal: 'Stay at 7 for Draven and Braum. Aim for a first 3★ around 4-5 and both by 5-1. Level 8 cuts 3-cost odds from 43% to 32%.' },
-};
-export type Line = keyof typeof lines;
+} satisfies Record<string, LineConfig>;
+export type Line = keyof typeof configs;
+export const lines: Record<Line, LineConfig> = configs;
 export const lineIds = Object.keys(lines) as Line[];
 const xpNeeded = [0, 0, 2, 6, 10, 20, 36, 60, 68, 68];
 export const units = {
@@ -39,14 +58,14 @@ export interface Run {
   rivals?: Rival[];
   opponent?: Matchup;
 }
-/** Kayle's guides start from a win streak. The other lines start under pressure. */
-export function startRun(line: Line, fragile = line !== 'kayle', deal = 0): Run {
+/** The guides that push to 9 start from a win streak. The other lines start under pressure. */
+export function startRun(line: Line, fragile = !lines[line].nine, deal = 0): Run {
   const cost = lines[line].cost;
   return {
     line, fragile, deal, turn: 0, level: cost === 3 ? 7 : 6,
     xp: 2,
     hp: (fragile ? 54 : 83) - (cost === 3 ? 9 : 0),
-    gold: cost ? 58 : line === 'kayle' ? 52 : 48,
+    gold: cost ? 58 : lines[line].nine ? 52 : 48,
     copies: { tank: cost ? 0 : 2, holder: cost ? 0 : 2, support: cost ? 0 : 2, carry: 0, wall: 0,
       star: cost ? (deal % 2 ? 6 : 4) : 0, guard: cost ? (deal % 2 ? 3 : 5) : 0 },
   };
@@ -55,7 +74,7 @@ export const stage = (s: Run) => lines[s.line].stages[s.turn];
 export const full = (s: Run, u: Unit) => s.copies[u] >= units[u].goal;
 export const finished = (s: Run) => !s.hp || s.turn === lines[s.line].stages.length - 1 ||
   (lines[s.line].cost ? full(s, 'star') && full(s, 'guard') :
-    s.line === 'kayle' && s.level >= 9 && full(s, 'carry') && full(s, 'wall'));
+    !!lines[s.line].nine && s.level >= 9 && full(s, 'carry') && full(s, 'wall'));
 export const levelPrice = (s: Run) => Math.ceil((xpNeeded[s.level] - s.xp) / 4) * 4;
 export function budget(s: Run, level: number) {
   let xp = -s.xp;
@@ -171,12 +190,13 @@ export function choices(s: Run, focus: Focus = 'both') {
     const floor = s.turn === 0 ? 30 : 15;
     if (s.gold - floor >= 11) roll('deep', `Dig to ${floor}g`, 'Look for up to two upgrades.', floor, Infinity, 2);
   } else {
-    const pushing = s.line === 'kayle' && s.level === 8;
+    const ninth = lines[s.line].nine;
+    const pushing = !!ninth && s.level === 8;
     const nine = budget(s, 9);
     if (toEight) save('Delay level 8', 'Build a bigger shop budget.');
     else if (pushing && nine < 0) save('Save for level 9', `${-nine}g short of 9. Only buy natural copies.`);
     else save('Hold the gold', 'Only buy natural copies.');
-    if (pushing && nine >= 0) save('Buy level 9', `${nine}g after XP. Smeech takes the ninth slot.`, true);
+    if (pushing && nine >= 0) save('Buy level 9', `${nine}g after XP. ${ninth} takes the ninth slot.`, true);
     if (toEight && bank >= 0) save('Buy 8 and hold', `${bank}g after XP. No paid rolls.`, true);
     const floor = bank >= 32 ? 20 : bank >= 18 ? 10 : 0;
     if (floor || bank >= 12)
@@ -281,7 +301,7 @@ export function pressure(s: Run) {
   }
   const carry = fieldedCarry(s);
   const spike = round.startsWith('5') ? 6 : round.startsWith('4') ? 4 : 0;
-  const mid = Number(full(s, 'tank')) * (front ? 4 : 2) +
+  const mid = Number(full(s, 'tank') && fieldsTank(s)) * (front ? 4 : 2) +
     Number(full(s, 'holder') && carry === 'holder') * (front ? 2 : 4) + Number(full(s, 'support'));
   const late = Number(full(s, 'carry') && carry === 'carry') * (front ? 4 : 6) + Number(full(s, 'wall')) * (front ? 6 : 4);
   return Math.max(0, (s.fragile ? 7 : 2) + spike + s.turn - Math.min(3, s.level - 6) * 2 -
@@ -353,9 +373,8 @@ export function playTurn(before: Run, plan: Plan): Outcome {
       if (s.hp) {
         s.gold += 5 + bonus + loot;
         gainXP(s, 2);
-        // Kayle stays locked until level 7, so that line opens with a Yorick instead.
-        const gift: Unit = s.line === 'kayle' ? 'wall' : 'carry';
-        if (!cost && round === '3-7' && poolFor(s, gift).remaining > 0) {
+        const { gift } = lines[s.line];
+        if (gift && round === '3-7' && poolFor(s, gift).remaining > 0) {
           s.copies[gift]++;
           passive.push(`3-7 loot included ${champion(s, gift)}.`);
         }

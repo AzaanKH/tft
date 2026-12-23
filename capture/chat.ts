@@ -7,7 +7,7 @@ import { CHAT_APP_NAME, type Chat, type ChatApp, type ChatAppId, type ChatMessag
 import { clock, roundAt } from '../src/film/timeline';
 import { reason, runWith, type Run, type Server } from './apps';
 import { CHAT_CLIS } from './chatApps';
-import type { RecordingStore } from './store';
+import type { RecordingStore, SavedChat } from './store';
 
 /** A running AI app: `onLine` gets each line it prints, `done` settles once it has exited. */
 export type Start = (command: string, args: string[], input: string, onLine: (line: string) => void) => {
@@ -88,6 +88,11 @@ interface Live {
   done: Promise<void>;
 }
 
+/** An answer that is finished but not on disk yet. */
+interface Unsaved { chat: SavedChat; why: string }
+const RETRY_MS = 2_000;
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
 export interface ChatOptions {
   store: RecordingStore;
   coach: () => Promise<Server>;
@@ -105,9 +110,36 @@ export interface ChatOptions {
 export function createChats({ store, coach, gameRunning, env = chatEnv(process.env), run = runWith(env, os.homedir()), start = startWith(env) }: ChatOptions) {
   const live = new Map<string, Live>();
   const problems = new Map<string, string>();
+  const unsaved = new Map<string, Unsaved>();
+
+  /** Reads it first, which fails for one that was damaged meanwhile. That is left as it is. */
+  function replace(id: string, chat: SavedChat): void {
+    store.chat(id);
+    store.saveChat(id, chat);
+  }
+
+  /** Tries to save an answer that could not be. True once nothing waits. */
+  function keep(id: string): boolean {
+    const waiting = unsaved.get(id);
+    if (!waiting) return true;
+    try {
+      if (store.has(id)) replace(id, waiting.chat);
+      unsaved.delete(id);
+      return true;
+    } catch (error) {
+      waiting.why = messageOf(error);
+      return false;
+    }
+  }
+  function keepTrying(id: string): void {
+    if (!keep(id)) setTimeout(() => keepTrying(id), RETRY_MS).unref();
+  }
 
   function get(id: string): Chat {
     const answering = live.get(id);
+    keep(id);
+    const waiting = unsaved.get(id);
+    if (waiting) return { messages: waiting.chat.messages, problem: `This answer is not saved yet. ${waiting.why} Hexline keeps trying while it is open.`, unsaved: true };
     return {
       messages: store.chat(id).messages,
       ...(answering ? { answering: { app: answering.app, text: answering.text, doing: answering.doing, looked: answering.looked } } : {}),
@@ -132,9 +164,8 @@ export function createChats({ store, coach, gameRunning, env = chatEnv(process.e
     return `This conversation has already started. So far:\n\n${earlier.slice(-MAX_RECAP)}\n\nThe player now says:\n${message}`;
   }
 
-  async function answer(id: string, reply: Live): Promise<void> {
+  async function answer(id: string, reply: Live, { messages, session }: SavedChat): Promise<void> {
     const cli = CHAT_CLIS[reply.app];
-    const { messages, session } = store.chat(id);
     const known = session?.app === reply.app ? session.id : undefined;
     let [current, error, foreign]: (string | undefined)[] = [known];
 
@@ -167,65 +198,72 @@ export function createChats({ store, coach, gameRunning, env = chatEnv(process.e
     }
 
     // Deleted while it was answering.
-    if (!store.get(id)) return;
-    if (error && known && !reply.stopped && !foreign && LOST_SESSION.test(error)) {
-      store.saveChat(id, { messages });
-      return answer(id, reply);
-    }
+    if (!store.has(id)) return;
+    if (error && known && !reply.stopped && !foreign && LOST_SESSION.test(error)) return answer(id, reply, { messages });
     const name = CHAT_APP_NAME[reply.app];
     if (foreign) error = `Hexline stopped ${name} because it had a tool besides Hexline's own (${foreign}). Update Hexline, or use the other app.`;
     else if (!error && !reply.text.trim() && !reply.stopped) error = 'It gave an empty answer.';
     if (error && !reply.stopped) problems.set(id, foreign ? error : `${name}: ${error}`);
-    store.saveChat(id, {
-      messages: reply.text.trim() ? [...messages, {
-        from: reply.app, text: reply.text.trim(),
-        ...(reply.looked.length ? { looked: reply.looked } : {}),
-        ...(reply.stopped || error ? { stopped: true as const } : {}),
-      }] : messages,
-      ...(current && !foreign ? { session: { app: reply.app, id: current } } : {}),
-    });
+    const own = current && !foreign ? { session: { app: reply.app, id: current } } : {};
+    if (!reply.text.trim()) {
+      // Only the app's own copy to remember. Without it, the next message repeats the conversation.
+      try { replace(id, { messages, ...own }); } catch { /* nothing the player wrote */ }
+      return;
+    }
+    unsaved.set(id, { why: '', chat: { ...own, messages: [...messages, {
+      from: reply.app, text: reply.text.trim(),
+      ...(reply.looked.length ? { looked: reply.looked } : {}),
+      ...(reply.stopped || error ? { stopped: true as const } : {}),
+    }] } });
+    keepTrying(id);
   }
 
   /**
    * Asks for an answer to a new message or, without one, to the last message if it never got an answer. The game can be
    * hidden from another moment by then. The earlier one counts, so that the answer is safe wherever the message is shown.
    */
-  function send(id: string, app: ChatAppId, message?: Pick<ChatMessage, 'text' | 'second' | 'hiddenFrom'>, hiddenNow?: number): Chat {
+  function send(id: string, app: ChatAppId, message?: Pick<ChatMessage, 'text' | 'second' | 'hiddenFrom' | 'uncovered'>, hiddenNow?: number): Chat {
     if (live.has(id)) throw new Error('Wait for the answer, or stop it first.');
     if (gameRunning()) throw new Error('Reviews open again once your game is over.');
+    if (!keep(id)) throw new Error(`The last answer is not saved yet. ${unsaved.get(id)!.why} Try again in a moment.`);
     const saved = store.chat(id);
     if (message) {
       const text = message.text.trim();
       if (!text) throw new Error('Write a message first.');
       if (text.length > MAX_MESSAGE) throw new Error(`Keep a message under ${MAX_MESSAGE} characters.`);
-      store.saveChat(id, { ...saved, messages: [...saved.messages, { from: 'player', text, ...(message.second === undefined ? {} : { second: message.second }), ...(message.hiddenFrom === undefined ? {} : { hiddenFrom: message.hiddenFrom }) }] });
+      store.saveChat(id, { ...saved, messages: [...saved.messages, { from: 'player', text, ...(message.second === undefined ? {} : { second: message.second }), ...(message.hiddenFrom === undefined ? {} : { hiddenFrom: message.hiddenFrom }), ...(message.uncovered ? { uncovered: true as const } : {}) }] });
     } else if (saved.messages.at(-1)?.from !== 'player') throw new Error('There is no message to answer.');
 
     problems.delete(id);
-    const limit = Math.min(store.chat(id).messages.at(-1)!.hiddenFrom ?? Infinity, hiddenNow ?? Infinity);
+    const asked = store.chat(id);
+    const limit = Math.min(asked.messages.at(-1)!.hiddenFrom ?? Infinity, hiddenNow ?? Infinity);
     const reply: Live = { app, text: '', doing: 'Thinking', looked: [], stopped: false, hiddenFrom: limit === Infinity ? undefined : limit, done: Promise.resolve() };
     live.set(id, reply);
-    reply.done = answer(id, reply)
-      .catch((error: unknown) => { problems.set(id, error instanceof Error ? error.message : String(error)); })
+    reply.done = answer(id, reply, asked)
+      .catch((error: unknown) => { problems.set(id, messageOf(error)); })
       .finally(() => live.delete(id));
     return get(id);
   }
 
   /** Stops the answer being written and keeps what there is of it. */
-  async function stop(id: string): Promise<Chat> {
+  async function halt(id: string): Promise<void> {
     const reply = live.get(id);
-    if (reply) {
-      reply.stopped = true;
-      reply.stop?.();
-      await reply.done;
-    }
+    if (!reply) return;
+    reply.stopped = true;
+    reply.stop?.();
+    await reply.done;
+  }
+
+  async function stop(id: string): Promise<Chat> {
+    await halt(id);
     return get(id);
   }
 
   async function clear(id: string): Promise<Chat> {
-    await stop(id);
-    problems.delete(id);
+    await halt(id);
     store.saveChat(id, { messages: [] });
+    unsaved.delete(id);
+    problems.delete(id);
     return get(id);
   }
 
@@ -235,9 +273,13 @@ export function createChats({ store, coach, gameRunning, env = chatEnv(process.e
     return await cli.signedIn(run) ? { id } : { id, problem: `Not signed in. ${cli.signIn}` };
   }));
 
-  const close = async () => { await Promise.all([...live.keys()].map(stop)); };
+  const close = async () => {
+    await Promise.all([...live.keys()].map(halt));
+    // One last chance for what another program is in the way of.
+    for (let i = 0; i < 12 && ![...unsaved.keys()].map(keep).every(Boolean); i += 1) await new Promise((resolve) => setTimeout(resolve, 250));
+  };
 
-  return { get, send, stop, clear, apps, close };
+  return { get, send, halt, stop, clear, apps, close };
 }
 
 export type Chats = ReturnType<typeof createChats>;

@@ -1,4 +1,4 @@
-import { CHAT_APP_NAME, type ChatAppId } from '../src/capture/api';
+import { CHAT_APP_NAME, isRound, type ChatAppId } from '../src/capture/api';
 import type { Apps } from './apps';
 import type { Chats } from './chat';
 import type { CaptureService } from './service';
@@ -63,7 +63,7 @@ export async function route(
         const { recording, text } = await body();
         const lesson = typeof text === 'string' ? text.trim() : '';
         if (!lesson || lesson.length > MAX_LESSON) throw new Error(`A lesson is 1 to ${MAX_LESSON} characters long.`);
-        if (typeof recording !== 'string' || !store.get(recording)) throw new Error('No such recording.');
+        if (typeof recording !== 'string' || !store.has(recording)) throw new Error('No such recording.');
         return ok(store.addLesson(recording, lesson));
       }
     }
@@ -88,10 +88,10 @@ export async function route(
       if (parts[3] === 'notes') {
         if (method === 'GET') return ok(store.notes(id));
         if (method === 'POST') {
-          const { round, text } = await body();
-          if (typeof round !== 'string' || !/^\d{1,2}-\d$/.test(round)) throw new Error('No such round.');
+          const { round, text, at } = await body();
+          if (typeof round !== 'string' || !isRound(round)) throw new Error('No such round.');
           if (typeof text !== 'string' || text.length > MAX_NOTE) throw new Error(`Keep a note under ${MAX_NOTE} characters.`);
-          return ok(store.saveNote(id, round, text));
+          return ok(store.saveNote(id, round, text, typeof at === 'number' && Number.isFinite(at) ? at : undefined));
         }
       }
       if (parts[3] === 'chat') {
@@ -99,16 +99,16 @@ export async function route(
         if (method === 'DELETE') return ok(await chats.clear(id));
         if (method === 'POST' && parts[4] === 'stop') return ok(await chats.stop(id));
         if (method === 'POST' && !parts[4]) {
-          const { app, text, second, hiddenFrom } = await body();
+          const { app, text, second, hiddenFrom, uncovered } = await body();
           if (typeof app !== 'string' || !Object.hasOwn(CHAT_APP_NAME, app)) throw new Error('Hexline cannot chat through that app.');
           const hidden = typeof hiddenFrom === 'number' ? hiddenFrom : undefined;
           return ok(chats.send(id, app as ChatAppId, typeof text === 'string' ? {
-            text, second: typeof second === 'number' ? second : undefined, hiddenFrom: hidden,
+            text, second: typeof second === 'number' ? second : undefined, hiddenFrom: hidden, uncovered: uncovered === true || undefined,
           } : undefined, hidden));
         }
       }
       if (method === 'DELETE' && !parts[3]) {
-        await chats.stop(id);
+        await chats.halt(id);
         return ok({ removed: service.remove(id) });
       }
     }

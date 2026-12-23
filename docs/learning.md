@@ -12,11 +12,13 @@ Give each mode a **Keep it**, **Maybe** or **Pass**, then add a note. **Copy all
 | --- | --- | --- |
 | Ahri | 4-2 to 4-5 | Synthwave at level 8. How many temporary upgrades can you buy before looking for 2★ Ahri and Garen? |
 | Kayle | 8 on 4-2, 9 around 5-5 | Roll at 8 for 2★ Kayle and Yorick, then save for a ninth slot. Every deeper roll pushes level 9 further away, and the comparison after each play shows by how much. |
+| Vayne | 8 on 4-2, 9 around 5-5 | Juggernauts. The same level timing as Kayle, but neither Vayne nor Zac can appear before level 7, so you reach 8 with no copies of either. |
 | Qiyana | First around 4-2, both by 4-5 | True Damage. Roll for Qiyana and Gragas at 6 from 3-2. |
+| Jax | First around 4-2, both by 4-5 | Bodyguards. Roll for Jax and Nasus at 6 from 3-2. Seraphine is the third 3★ once both are in. |
 | Ashe | First around 4-2, both by 4-5 | Beach Pop. Roll for Ashe and Annie at 6 from 3-2. Reassess on 4-1 before level 8 boards come online. |
 | Draven | First around 4-5, both by 5-1 | Illbeats. Stay at 7 for Draven and Braum. A refresh that hits both costs 8g including purchases. Buying 8 would cut the share of 3-cost slots from 43% to 32%. |
 
-The practice windows are flexible benchmarks informed by [BunnyMuffins’ Set 19 timing guide](https://bunnymuffins.lol/tft-leveling-guide/) and the Mobalytics [reroll guide](https://mobalytics.gg/tft/guides/how-to-play-reroll-comps). Kayle follows the level timing in the [line guide](#line-guides). Splitting each window into a first upgrade and both upgrades is a coaching choice for these itemized duos. Ranked final boards contain no hit times. Spending floors and fight outcomes are illustrative.
+The practice windows are flexible benchmarks informed by [BunnyMuffins’ Set 19 timing guide](https://bunnymuffins.lol/tft-leveling-guide/) and the Mobalytics [reroll guide](https://mobalytics.gg/tft/guides/how-to-play-reroll-comps). Kayle and Vayne follow the level timing in their [line guides](#line-guides). Splitting each window into a first upgrade and both upgrades is a coaching choice for these itemized duos. Ranked final boards contain no hit times. Spending floors and fight outcomes are illustrative.
 
 **Can I slow roll?** samples 256 repeatable shop sequences from the current level, XP, bank and owned copies, buying both reachable upgrades. It assumes you survive, spend only excess gold on refreshes and buy affordable hits. It includes income, loot, natural shops and paid shops through the target round. A free shop the round after the target is too late. The first round in which at least half the samples have hit is calculated separately for one and both 3★ units. Once past the window, the check covers only the current decision. Rival counts stay fixed during the forecast. Special shops, unlock weights, untracked holdings and combat outcomes are omitted.
 
@@ -48,8 +50,8 @@ The reference lineups occur in the 19.2 ranked export. The example count include
 - **Switch shops** starts a new run. Deals 1 and 2 are authored examples until you edit rival counts. Sampled deals use five slots with a repeatable seed per deal, level, round and refresh. They subtract your tracked copies and entered rival copies from each champion and its cost tier. Slot weights stay fixed within each shop and excess duplicates are discarded. Special shops and unlock weights are omitted. Repeat a decision with the same holdings and buying strategy to reproduce the offers.
 - **Facing** changes the opponent for this decision without restarting. Tank upgrades help more against burst, carry upgrades against heavy tanks. Illustrative losses also reflect pressure, stage and level. Zero HP ends a run. The ranked export contains no round-by-round combat or economy evidence.
 - **Both** on a reroll line buys relevant copies in shop order. A single shared shop can finish two upgrades. A single-target choice skips the other unit for this decision, including natural offers before the next checkpoint. You can change focus each round. Reroll floors apply to refreshes. With 52g a slow roll can spend 2g on a shop, then buy a hit below 50g. Rebuilding without rolling becomes an option when you have less than 52g. Both itemized units are core to each scenario, so the run stays at the reroll level until both hit or time runs out.
-- Each counted round you survive adds 5g, interest of 1g per 10g held up to 5g, and 2 XP. Buying 4 XP costs 4g and excess XP carries over. The jumps into levels 7, 8 and 9 require 36, 60 and 68 XP. Ahri buys 7 on 3-5 and Kayle on 4-1, both automatically. Carousel is skipped. Neutral rounds give 8g of illustrative loot. On 3-7 the Ahri line also gets an Ahri. The Kayle line gets a Yorick, because Kayle is locked until level 7. The run assumes you unlock Kayle at 7. No sales, streaks, win gold or augment effects.
-- Before the leveling window, **Compare with** projects both branches to 4-2 with no more paid rolls. It subtracts remaining XP costs to put both budgets on the same footing. From 4-2, the Kayle line projects to level 9 on 5-5 the same way. If a later comparison ends at different levels, it flags the XP cost separately. **Review shops and income** shows which units came from each refresh or natural shop.
+- Each counted round you survive adds 5g, interest of 1g per 10g held up to 5g, and 2 XP. Buying 4 XP costs 4g and excess XP carries over. The jumps into levels 7, 8 and 9 require 36, 60 and 68 XP. Ahri buys 7 on 3-5, and Kayle and Vayne on 4-1, all automatically. Carousel is skipped. Neutral rounds give 8g of illustrative loot. On 3-7 the Ahri line also gets an Ahri. The Kayle line gets a Yorick, because Kayle is locked until level 7. The Vayne line gets neither, because both of its 4-costs are locked until level 7. [Vayne needs five star levels across Rock or Trickshot champions, and Zac needs five different Beach Pop or Juggernaut champions](https://tftanalytics.com/en/unlocks). The practice board meets both at 7. The run assumes you unlock Kayle at 7. Braum stands in for Pyke, who needs 85 gold after a fight. No sales, streaks, win gold or augment effects.
+- Before the leveling window, **Compare with** projects both branches to 4-2 with no more paid rolls. It subtracts remaining XP costs to put both budgets on the same footing. From 4-2, the Kayle and Vayne lines project to level 9 on 5-5 the same way. If a later comparison ends at different levels, it flags the XP cost separately. **Review shops and income** shows which units came from each refresh or natural shop.
 
 ### Optional odds lab
 
@@ -69,15 +71,87 @@ The model is pinned to 19.2. Level odds and base bag sizes come from [TFT Academ
 
 ## Line guides
 
-**Learn → Line guides** explains how to play six lines from patch 19.2: Qiyana and Evelynn, Ashe with Lulu and Annie, Jax with Nasus and Seraphine, Draven with Kai’Sa and Braum, Kayle with Yorick, and Vayne with Zac and Graves. Each shows the units and their items, when to level, where to roll, what to do in each stage and what makes the line worth playing. **Practice this line** opens the matching Roll budget run for Kayle, Qiyana, Ashe and Draven. Under a run, **Read the Kayle guide** (or whichever line you are on) goes the other way. An unfinished run is kept if it is already on that line. Reading a guide does not count as an exercise.
+**Learn → Line guides** explains how to play six lines from patch 19.2: Qiyana and Evelynn, Ashe with Lulu and Annie, Jax with Nasus and Seraphine, Draven with Kai’Sa and Braum, Kayle with Yorick, and Vayne with Zac and Graves. Each shows the units and their items, when to level, where to roll, what to do in each stage and what makes the line worth playing. **Practice this line** opens the matching Roll budget run. Under a run, **Read the Kayle guide** (or whichever line you are on) goes the other way. An unfinished run is kept if it is already on that line. Reading a guide does not count as an exercise.
 
 The climb shows your level over the game, with the level where the line spends its gold in orange. The rounds are not to scale, because two level-ups can be one round apart. Timing, unlocks and tips come from the patch 19.2b guides on TFT Academy and Mobalytics, read on December 22, 2026. **See the full guide** opens the TFT Academy page. Items follow those guides and the most common builds in the ranked export. The text is written by hand in `src/learn/guides.ts`, so it does not follow a new patch by itself. If your ranked games are from another patch, the guide says so.
 
 **How it finished in ranked** is counted from the loaded 19.2 games. A board belongs to a line when it has the first two champions. For Kayle and Vayne, the carry must also hold at least two items. The rows compare average placement by level, by how many of the three core units reached 3★ (reroll lines only) and by whether another player in the same game finished with the same line. A group needs 30 boards to appear. None of these is a cause: players who are ahead live longer, level higher and upgrade more. “Alone” counts final boards only, so a player who gave the line up earlier in that game is missed.
 
+## Positioning
+
+**Learn → Positioning** has two exercises. **Fix the board** shows your board across from another, draws what one ability will do, and asks you to move units until it goes your way. There are ten, from Thresh's Captivate to Janna's tornado. **Place your board** gives you a line's final units on the bench and asks you to place them. Its feedback is a short list of rules, each with a reason, not a match against one correct hex.
+
+The final boards come from TFT Academy and the threats from Mobalytics, BunnyMuffins and champion ability text, all patch 19.2 and read on December 22, 2026. The board uses the game's hex distances. Tests check that every guide board passes its own rules, that every rule can fail, that each threat starts unsolved, and that each has more than one answer. Real fights also depend on range, movement and timing, which the exercise leaves out.
+
+## Openers
+
+**Learn → Openers** starts from what you were given. Pick units and components, and the closest of 11 openers move to the front. Each shows its early board next to the final board of a line it can become, with the units that stay lit up, the items that move to a new holder, and what to do in stages 3 and 4. There are 23 lines to go to. Lines that have a guide also link to it and to its practice run.
+
+The matching counts what you picked. It does not rate how strong an opener is, because ranked match history has final boards only. When two of an opener's items need the same component, it says which one you could make *instead*. Openers and stage notes come from BunnyMuffins, and final boards from TFT Academy.
+
+## Who wins?
+
+**Learn → Who wins?** compares two late boards. Start each side from a guide's final board or an empty one, or load the last two boards from a ranked game. Then change champions, stars and items. The page shows the chance that one board finishes above the other, what helps each side most, and how far your last change moved it. Under 60% it says the boards are too close to call.
+
+It is a logistic model, trained by `npm run kb -- strength` and at the end of every `npm run kb -- export`. It learns from pairs of top-four boards in the same ranked game. Each board is described by its units, stars, items, who holds them, active traits and team size. The export does not list which champion has which trait, so `kb/strength.ts` works that out from the active trait counts. Sona joins a different band each game, so her trait is not counted.
+
+On patch 19.2 it learned from 19,077 boards in 4,801 games, played up to December 22, 2026. Each game was scored by a model that had not seen it:
+
+| When it said | It was right | Pairs |
+| --- | --- | --- |
+| 50–60% | 54% | 3,566 |
+| 60–70% | 65% | 3,741 |
+| 70–80% | 76% | 4,438 |
+| 80–90% | 86% | 5,681 |
+| 90% or more | 96% | 11,000 |
+
+Those rows are for two top-four boards. The page can also load boards that finished lower, so it keeps their record apart and quotes the one that fits:
+
+| When it said | Right, both 5th or lower | Right, one 5th or lower |
+| --- | --- | --- |
+| 50–60% | 55% | 60% |
+| 60–70% | 64% | 73% |
+| 70–80% | 74% | 86% |
+| 80–90% | 85% | 95% |
+| 90% or more | 96% | 99.5% |
+
+It picked 1st over 2nd 71% of the time. Those two boards usually fought each other last, so this is the hardest case and the closest to a real fight. The version before it, trained on 2,300 games from before the December 18 balance changes, was also tested on 2,501 games played after them. It picked 1st over 2nd 71% of the time (give or take 2) and every row of its table was off by 1 point at most. So small balance changes within a patch did not throw it off, and doubling the games made it steadier rather than much sharper.
+
+Ranked games you load on the page were part of the final training, so it does slightly better on those.
+
+Its limits:
+
+- It predicts who finishes higher. A board can also place well because of earlier rounds, so this is not a fight simulator.
+- It cannot see positioning or health, and it only sees an augment's items, emblems and team slots (below).
+- Items and champions are credited with what good boards had in common. That does not prove the item caused the win. Adding a star, item, trait step or unit is never allowed to lower a board.
+- Thief's Gloves take all three slots, so putting them on a unit that already holds items can lower it. The two items they rolled that round are left out when a board is loaded.
+- Boards with fewer than 7 units get no answer, because almost none reached the top four. A star level seen fewer than 30 times for that cost, such as a 3★ 5-cost, cannot be picked.
+- Guides give no star levels, so their boards start with each unit's most common one on top-four boards.
+
+### Your own games
+
+**Load one of your games**, or **See what would have helped** in Match report, puts your last board on side A. Side B is the player who finished one place above you, or 2nd place if you won. If the other boards of that game aren't saved, side B stays empty for you to fill. Either side can switch to any other board from that game.
+
+**What would have helped A most** lists the one upgrade, the one item and the one new unit that raise A's chance most against that B. It leaves out changes you could hardly expect to make: a 3★ is only offered where it is the usual sight for that champion on top-four boards, and a new unit arrives at 2★, or at 1★ if it costs 4 or 5. If the board already filled its level, the new unit replaces someone and takes over their items. It does not know your gold, shops or augments. Treat it as a question to check in the video, not as the mistake that lost the game.
+
+Hexline saves the other seven boards with your recording by placement only, without names or account ids, and only if there is one for every place. Games linked before that are filled in the next time the recorder starts. Someone who sold their board before going out can show up with only a few units left.
+
+### Trying augments
+
+**Try augments** compares up to three augments on either board. Riot removed augments from match history in November 2024, so nobody can measure from it which ones win, and these are **not** augment win rates. The page only works out what the things an augment hands you would do for the board:
+
+- Named items and emblems go where they raise the chance most. **Put it on A** shows where, once per augment until you undo it.
+- Random gifts are dealt 60 times. The range covers the middle 80% of those deals.
+- When you choose, it takes the best of what is offered. An anvil's text gives no number, so Hexline assumes four options, the number on Portable Forge.
+- A team slot, including Tactician's Crown, Cape and Shield, holds an ordinary unit with no items.
+- An emblem that has to match a champion's class or traits, and an item that makes its holder take up another team slot, are left out, because the page can't work out what you would really get.
+- Champions, components, gold, and downsides such as Cursed Crown's double damage are not counted.
+
+About a quarter of the augments give something it can judge. The rest are listed under **Can't be judged here**. The list and texts come from Riot's public Data Dragon files through `npm run kb -- augments`, which `export` also runs. For one carry's damage with different items, the page links to [TFT Simulator](https://tftsimulator.app).
+
 ## Slam or greed
 
-In **Learn → Item bench**, choose a comp and decide whether to combine two components now or reserve one for a different item. Each of the five practice lines has a resistance decision and a healing decision. Before choosing, ask which enemy matters, which ally will reach them and how many fights the board can afford to wait.
+In **Learn → Item bench**, choose a comp and decide whether to combine two components now or reserve one for a different item. Each of the seven practice lines has a resistance decision and a healing decision. Before choosing, ask which enemy matters, which ally will reach them and how many fights the board can afford to wait.
 
 Try **Beach Pop** with **Losing HP**. Ashe can make Last Whisper now or hold the Glove for Infinity Edge. Make a choice, then use **Replay same drop** to try the other play. Switch to **Already covered** to give Taric Evenshroud without changing the next drop. Would you still put Last Whisper on Ashe if Taric stayed alive through both fights? What if Ashe switched targets?
 
@@ -87,11 +161,11 @@ Try **Beach Pop** with **Losing HP**. Ashe can make Last Whisper now or hold the
 
 The scenarios use [Set 19 recipes](https://tftdesk.com/en/items/) and [combined item effects](https://mobalytics.gg/tft/items/combined). The damage examples isolate a single modifier with the [positive resistance formula](https://www.tftnumbers.com/wiki/armor-and-magic-resist), multiplying damage by 100 / (100 + resistance). Their health totals and fight windows are illustrative. The export has no slam times, component offers or HP saved. A lucky next drop earns no points.
 
-Champion details change the tradeoff. [Annie](https://mobalytics.gg/tft/champions/annie) can apply Wound herself. [Evelynn](https://tftanalytics.com/en/champions/evelynn) ignores 40% of magic resist. [Yuumi](https://mobalytics.gg/tft/champions/yuumi) and [Leona](https://mobalytics.gg/tft/champions/leona) can lower magic resist. The damage types follow the Set 19 descriptions for [Ahri](https://mobalytics.gg/tft/champions/ahri), [Kayle](https://tftanalytics.com/en/champions/kayle), [Qiyana](https://tftanalytics.com/en/champions/qiyana), [Ashe](https://mobalytics.gg/tft/champions/ashe) and [Draven](https://mobalytics.gg/tft/champions/draven). The scenarios require a matching 19.2 roster. **Build quiz** remains available for other exports.
+Champion details change the tradeoff. [Annie](https://mobalytics.gg/tft/champions/annie) can apply Wound herself. [Evelynn](https://tftanalytics.com/en/champions/evelynn) ignores 40% of magic resist. [Yuumi](https://mobalytics.gg/tft/champions/yuumi) and [Leona](https://mobalytics.gg/tft/champions/leona) can lower magic resist. The damage types follow the Set 19 descriptions for [Ahri](https://mobalytics.gg/tft/champions/ahri), [Kayle](https://tftanalytics.com/en/champions/kayle), [Qiyana](https://tftanalytics.com/en/champions/qiyana), [Vayne](https://tftanalytics.com/en/champions/vayne), [Jax](https://tftanalytics.com/en/champions/jax), [Ashe](https://mobalytics.gg/tft/champions/ashe) and [Draven](https://mobalytics.gg/tft/champions/draven). The scenarios require a matching 19.2 roster. **Build quiz** remains available for other exports.
 
 ## What counts as evidence
 
-Three quizzes read the newest export listed in `public/data/index.json`. The inspected 19.2 export contains 2,300 ranked games and 18,400 final boards. The game’s tier is the crawl source. The sample does not represent all TFT players. Calculations count each board once per feature, even if it has two copies of the same unit.
+Three quizzes read the newest export listed in `public/data/index.json`. The inspected 19.2 export contains 4,801 ranked games and 38,408 final boards. The game’s tier is the crawl source. The sample does not represent all TFT players. Calculations count each board once per feature, even if it has two copies of the same unit.
 
 | Exercise | What you practice | How Hexline checks the answer |
 | --- | --- | --- |
@@ -131,10 +205,10 @@ Press **Hide what’s next** below the video to rethink a game without knowing h
 
 - The game stops one second into a round, when the board and shop are visible, or right at the start if you had already spent gold by then. Everything later is left out: health, gold, events, frames, the lobby, your final board, your finish, the length of the game and the results in the recording list.
 - Write what you would do, then press **Reveal**. That shows only this round. **Next round** goes on to the next question. The video also stops there by itself.
-- What you wrote stays with its round, in `recordings/<time>.notes.json`, and is deleted with the recording. Hexline shows it beside what happened and does not say whether it was right. If a note can't be saved, it says so and tries again with the next one and when you leave the page.
+- What you wrote stays with its round, in `recordings/<time>.notes.json`, and is deleted with the recording. Hexline shows it beside what happened and does not say whether it was right. If your saved notes can't be opened, there is no box to write in until they can, so an old note is never written over. One line under the video says so until they open, also with nothing hidden, because a review leaves them out. **Why?** says which file it is and what you can do. If a note can't be saved, that line says so, and Hexline tries again with the next one and when you leave the page. **Try again** does both at once.
 - A game opens at 2-1. To start elsewhere, pick a round in the **Round** list and confirm, because skipping ahead shows the rounds before it. The list has every round a game could have, so it does not tell how long yours was.
 - **Hide again** hides a round you already revealed, and everything after it.
-- **Review with AI** and **Copy request** include what you wrote, marked as your reasoning, and ask the AI not to give away anything that is still hidden. The AI can read the whole game, so this relies on it following that request. Earlier talk about the game stays covered until you ask for it. A message you were writing is put aside when you hide a round it could mention, and comes back once that round is revealed.
+- **Review with AI** and **Copy request** include what you wrote, marked as your reasoning, and ask the AI not to give away anything that is still hidden. The AI can read the whole game, so this relies on it following that request. Earlier talk about the game stays covered until you ask for it, and so does what you write while it is open. A message you were writing is put aside when you hide a round it could mention, and comes back once that round is revealed.
 
 Press **Review with AI** below the video. The chat runs through Claude Code or Codex on this computer, with the account you are signed in to there. It needs no API key, and it counts toward that plan's limits. Pick the app under the message box. If you switch, the conversation carries on in the other one.
 
@@ -142,6 +216,7 @@ Press **Review with AI** below the video. The chat runs through Claude Code or C
 - Times in the answers move the video. **Looked at** lists the frames the AI opened.
 - When you have agreed on something for your next games, the AI offers it as a lesson. **Save lesson** keeps it, and every later review sees your lessons, in Film room or through any connected app. They are in `recordings/lessons.json`.
 - The conversation is kept beside the recording as `<time>.chat.json` and is deleted with it. **Start over** deletes it sooner. Claude Code or Codex also keeps its own copy, as it does for every conversation.
+- If another program is using that file when an answer is done, the answer stays on screen marked as not saved, and Hexline keeps trying. Leave Hexline open until the mark is gone.
 - Chat is closed while the game is running.
 
 For each answer Hexline starts the app's own command (`claude -p` or `codex exec`) with only the coach's read-only tools: no shell, files, web or connectors of yours. If the app reports any other tool, Hexline stops it. API keys and the Riot key are left out of what it is given.

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Chat, ChatApp, Lesson } from '../capture/api';
 import { blocksOf } from './ChatText';
 import { ReviewChat } from './ReviewChat';
+import { useUncovered } from './useChat';
 
 const rounds = [{ stage: '4-3', start: 1180, end: 1260 }, { stage: '4-5', start: 1290, end: 1340 }];
 
@@ -43,7 +44,8 @@ describe('Review chat', () => {
 
   function Page({ hiddenFrom }: { hiddenFrom?: number }) {
     const [draft, setDraft] = useState('');
-    return <ReviewChat recording="a" rounds={rounds} round={rounds[0]} time={1217.4} onSeek={seek} draft={draft} onDraft={setDraft} onSent={(text) => setDraft((d) => (d === text ? '' : d))} opening="Let's go over round 4-3. " hiddenFrom={hiddenFrom} />;
+    const [uncovered, uncover] = useUncovered(hiddenFrom);
+    return <ReviewChat recording="a" rounds={rounds} round={rounds[0]} time={1217.4} onSeek={seek} draft={draft} onDraft={setDraft} onSending={(text) => () => setDraft((d) => (d === text ? '' : d))} opening="Let's go over round 4-3. " hiddenFrom={hiddenFrom} uncovered={uncovered} onUncover={uncover} />;
   }
   const settle = (ms = 0) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 
@@ -66,6 +68,37 @@ describe('Review chat', () => {
     expect(sent.at(-1)).toEqual(['POST', '/api/recordings/a/chat', { app: 'claude-code', text: 'Roll?', second: 1217, hiddenFrom: 1181 }]);
     fireEvent.click(screen.getByRole('button', { name: 'Show it anyway' }));
     expect(screen.getByText('You went out in 5-3.')).toBeTruthy();
+  });
+
+  it('holds the next message back until the last answer is saved', async () => {
+    chat = { messages: [{ from: 'player', text: 'Hi' }, { from: 'claude-code', text: 'Hello' }], problem: 'This answer is not saved yet.', unsaved: true };
+    render(<Page />);
+    await settle();
+    const box = screen.getByLabelText('Message') as HTMLTextAreaElement, button = screen.getByRole('button', { name: 'Send' });
+    fireEvent.change(box, { target: { value: 'More' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect([button.matches(':disabled'), sent, box.value]).toEqual([true, [], 'More']);
+    chat = { messages: chat.messages };
+    await settle(2_100);
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await settle();
+    expect(sent.length).toBe(1);
+  });
+
+  it('covers later talk again when the player hides rounds after showing it', async () => {
+    chat = { messages: [{ from: 'player', text: 'Old question', second: 1200 }, { from: 'claude-code', text: 'Old answer' }] };
+    const view = render(<Page hiddenFrom={1181} />);
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: 'Show it anyway' }));
+    expect(screen.getByText('Old answer')).toBeTruthy();
+    // Showing more of the game takes nothing back.
+    view.rerender(<Page hiddenFrom={1250} />);
+    expect(screen.getByText('Old answer')).toBeTruthy();
+    view.rerender(<Page />);
+    view.rerender(<Page hiddenFrom={1181} />);
+    expect(screen.queryByText('Old answer')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Show it anyway' })).toBeTruthy();
   });
 
   it('offers only the round at hand as an opener while the rest is hidden', async () => {

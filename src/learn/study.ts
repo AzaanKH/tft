@@ -20,13 +20,17 @@ export function indexBoards(boards: Board[]) {
 export type Study = ReturnType<typeof indexBoards>;
 
 export function partners(boards: Board[], core: number[]) {
-  const counts = new Map<number, number>();
-  for (const b of boards) {
-    for (const u of new Set(b.units.map(([u]) => u))) {
-      if (!core.includes(u)) counts.set(u, (counts.get(u) ?? 0) + 1);
+  // Learn asks this hundreds of times over tens of thousands of boards, so it makes nothing per board.
+  const found = new Map<number, { unit: number; n: number; last: number }>();
+  boards.forEach(({ units }, i) => {
+    for (const held of units) {
+      const unit = held[0];
+      const row = found.get(unit);
+      if (!row) found.set(unit, { unit, n: 1, last: i });
+      else if (row.last !== i) { row.n++; row.last = i; }
     }
-  }
-  return [...counts].map(([unit, n]) => ({ unit, n })).sort((a, b) => b.n - a.n);
+  });
+  return [...found.values()].filter(row => !core.includes(row.unit)).map(({ unit, n }) => ({ unit, n })).sort((a, b) => b.n - a.n);
 }
 
 export function coreStudy(study: Study, core: number[]) {

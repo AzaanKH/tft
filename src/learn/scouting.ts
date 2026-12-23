@@ -24,8 +24,9 @@ export function scarcity(s: Run, ids = watch(s), over = false) {
   return [...reasons, path].join(' ');
 }
 
-export function scoutHint(s: Run, ids = watch(s)) {
-  const warning = scarcity(s, ids);
+/** What rival copies mean for the next roll, or meant for the last one. */
+export function scoutHint(s: Run, ids = watch(s), over = false) {
+  const warning = scarcity(s, ids, over);
   if (warning) return warning;
   const open = ids.filter(id => !full(s, id));
   const pressured = open.filter(id => poolFor(s, id).held).sort((a, b) => {
@@ -36,6 +37,7 @@ export function scoutHint(s: Run, ids = watch(s)) {
   const id = pressured[0];
   const { need, remaining, held } = poolFor(s, id);
   const name = champion(s, id);
+  if (over) return `${name} needed ${need} from ${remaining} left, down from ${remaining + held}. Every copy on another bench lowers the odds of each roll.`;
   if (remaining === need) return `You need every remaining ${name}. One more copy on another bench would block the upgrade. What’s your backup?`;
   const pair = open.find(u => u !== id && price(s, u) === price(s, id) && poolFor(s, u).need === need && poolFor(s, u).remaining > remaining);
   if (pair) {

@@ -18,7 +18,7 @@ export interface Guide {
   steps: [string, string][];
   note?: string;
   source: string;
-  practice?: Line;
+  practice: Line;
 }
 
 const reroll: Guide['levels'] = [[3, '2-1'], [4, '2-3'], [5, '3-1'], [6, '3-2'], [7, '4-7'], [8, '5-7'], [9, '6-5']];
@@ -65,7 +65,7 @@ export const guides: Guide[] = [
     note: 'Annie was nerfed in patch 19.2b. Games from before that can make this line look stronger than it is now.',
   },
   {
-    id: 'jax', title: 'Jax, Nasus and Seraphine', source: 'https://tftacademy.com/tierlist/comps/set-19-jaxdd',
+    id: 'jax', title: 'Jax, Nasus and Seraphine', practice: 'jax', source: 'https://tftacademy.com/tierlist/comps/set-19-jaxdd',
     core: [
       ['Jax', ['Spear of Shojin', "Titan's Resolve", 'Bloodthirster']],
       ['Nasus', [visage, "Warmog's Armor", crown]],
@@ -119,7 +119,7 @@ export const guides: Guide[] = [
     ],
   },
   {
-    id: 'vayne', title: 'Vayne, Zac and Graves', source: 'https://tftacademy.com/tierlist/comps/set-19-vayne-graves',
+    id: 'vayne', title: 'Vayne, Zac and Graves', practice: 'vayne', source: 'https://tftacademy.com/tierlist/comps/set-19-vayne-graves',
     core: [
       ['Vayne', ["Guinsoo's Rageblade", 'Last Whisper', "Kraken's Fury"]],
       ['Zac', [stone, visage, crown]],
@@ -132,8 +132,8 @@ export const guides: Guide[] = [
     steps: [
       ['Stage 2', 'Win streak with Juggernauts. The items are flexible, so build any attack damage or tank item that makes sense.'],
       ['Stage 3', 'Go 6 on 3-2. Keep Juggernaut and Rock champions, which make Vayne and Zac easier to unlock. Win now, because the finished board has a lower ceiling than most.'],
-      ['Stage 4', 'At 7, field five different star levels across Rock and Trickshot champions to unlock Vayne. Finishing a fight at 7 with 85 gold unlocks Pyke. Then roll at 8 for Vayne and four Trickshot.'],
-      ['Stage 5', 'Push 9 once your item holders are upgraded. Spare attack damage items go on Pyke or Draven.'],
+      ['Stage 4', 'At 7, field five different star levels across Rock and Trickshot champions to unlock Vayne. Finishing a fight at 7 with 85 gold unlocks Pyke. Then roll at 8 for a 2★ Vayne and Zac.'],
+      ['Stage 5', 'Push 9 once your item holders are upgraded. Twisted Fate makes three Trickshot with Vayne and Gnar. For four, add Draven too. Ranked boards that do usually bring Braum and leave out Graves and Taric. Spare attack damage items go on Pyke or Draven.'],
     ],
   },
 ];

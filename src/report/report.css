@@ -40,6 +40,7 @@
 .report-board > div { display: flex; flex-wrap: wrap; gap: 14px 18px; }
 .report-board .unit-icon { width: 68px !important; }
 .report-board .unit-icon__name { order: 1; }
+.report-board > .button { margin-top: 14px; }
 .report-unlisted { display: grid; margin-top: 14px; place-content: center; justify-items: center; min-width: 68px; height: 58px; padding: 0 8px; border-radius: 12px; background: var(--raised); font-size: 13px; font-weight: 600; }
 .report-unlisted small { color: var(--gold); }
 .report-board .unit-icon__items { order: 2; }

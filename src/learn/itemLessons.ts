@@ -24,6 +24,10 @@ const recipes: Recipe[] = [
   ['Vest', 'Vest', 'Bramble Vest'], ['Vest', 'Cloak', 'Gargoyle Stoneplate'], ['Vest', 'Belt', 'Sunfire Cape'],
   ['Cloak', 'Cloak', "Dragon's Claw"], ['Cloak', 'Belt', 'Evenshroud'], ['Belt', 'Belt', "Warmog's Armor"],
 ];
+/** Every item two components make. */
+export const craftables = recipes.map(([, , item]) => item);
+/** The components an item is built from, by name. */
+export const recipeParts = (item: string) => recipes.filter(([, , made]) => made === item).flatMap(([a, b]) => [components[a], components[b]]);
 export function combine(a: Part, b: Part) {
   return recipes.find(([x, y]) => (a === x && b === y) || (a === y && b === x))![2];
 }
@@ -79,11 +83,23 @@ export const lessons = {
     sunder: 'Only the units dealing physical damage gain from Sunder. Kayle, Bard, Mel and Locke are all magic, so it does little for them.',
     wound: 'Kayle can apply Wound with Red Buff while attacking. Morello on Mel or Sunfire on Yorick does the job without using one of Kayle’s slots.',
   },
+  vayne: {
+    role: 'Physical carry', priority: 'Each cast empowers Vayne’s next three attacks, and attack speed gets through them faster. Then check that Zac holds long enough for the next cast.',
+    shred: 'Vayne, Graves and Gnar deal physical damage, so lower MR does nothing for them. Zac and Yorick deal magic damage, but their first job is to hold the front.',
+    sunder: 'Part of Vayne’s damage is true damage and ignores armor. The rest is physical, like the damage from Graves and Gnar, so all three gain from Sunder on a shared target.',
+    wound: 'Vayne can apply Wound with Red Buff while attacking, but that takes a damage slot. Sunfire on Zac does the job from the front.',
+  },
   qiyana: {
     role: 'Physical carry', priority: 'Qiyana dashes into the enemy line, so the first items have to help Qiyana survive there as well as hit hard. Edge of Night and Hand of Justice cover both.',
     shred: 'Evelynn’s spell is magic but already ignores 40% of magic resist. Ekko and Aurora gain more from Shred. Qiyana’s strikes are physical.',
     sunder: 'Qiyana’s dash deals physical damage to the target and everyone else in the line. A tank with Evenshroud has to stand close enough to reach them.',
     wound: 'Evelynn hits a half circle of enemies, which can spread Wound from Morello. Sunfire on a tank keeps Evelynn’s slots for damage.',
+  },
+  jax: {
+    role: 'Magic carry', priority: 'Each cast gives Jax 15% attack speed for the rest of the fight. Shojin brings those casts sooner, and Titan’s Resolve or Bloodthirster helps Jax live to use them.',
+    shred: 'Jax, Nasus and Seraphine all deal magic damage. Leona’s beams also lower the MR of enemies they hit. Check whether they reach Jax’s target before spending another component.',
+    sunder: 'Only K’Sante and Vi deal physical damage with their abilities. Jax, Nasus and Seraphine gain almost nothing from it.',
+    wound: 'As a Rising Star, Seraphine also sends notes at nearby enemies, which can spread Wound from Morello. Sunfire on Nasus keeps Seraphine’s slots for damage.',
   },
   ashe: {
     role: 'Physical carry', priority: 'Ashe wants physical damage and a way through armor. If a frontliner already applies Sunder, Ashe can use the slot for damage.',
@@ -126,6 +142,16 @@ export const spots: Record<Line, Spot[]> = {
       covered: 'Yorick’s Sunfire Cape is already tagging the tank that keeps healing.',
       trade: 'Red Buff gives Kayle attack speed and healing reduction today. Rageblade keeps ramping through a long fight, but it needs a Rod and leaves both Bows idle until then.' },
   ],
+  vayne: [
+    { stage: '4-2', shared: 'Bow', spare: 'Glove', need: 'Rod', miss: 'Vest', now: 'Vayne', later: 'Vayne',
+      threat: 'Vayne is free to attack, but their armored tank outlasts the empowered shots.',
+      covered: 'Zac’s Evenshroud is already lowering the armor of Vayne’s target.',
+      trade: 'Last Whisper helps every physical hit on Vayne’s target once applied. Rageblade keeps ramping through a long fight, but it needs a Rod and leaves that armor up.' },
+    { stage: '4-5', shared: 'Vest', spare: 'Belt', need: 'Cloak', miss: 'Sword', now: 'Zac', later: 'Zac',
+      threat: 'The enemy tank heals back between Vayne’s casts. Zac is standing next to it.',
+      covered: 'Yorick’s Sunfire Cape already reaches the tank that keeps healing.',
+      trade: 'Sunfire on Zac cuts the healing now. Holding the Vest keeps Stoneplate open, which rewards Zac for being focused but lets their tank keep healing.' },
+  ],
   qiyana: [
     { stage: '3-2', shared: 'Belt', spare: 'Cloak', need: 'Tear', miss: 'Sword', now: 'Gragas', later: 'Gragas',
       threat: 'Qiyana reaches their armored tank but can’t finish it before getting focused.',
@@ -135,6 +161,16 @@ export const spots: Record<Line, Spot[]> = {
       threat: 'Their tank heals back between Qiyana’s dashes. Gragas is standing next to it.',
       covered: 'Kennen’s Sunfire Cape already reaches the tank that keeps healing.',
       trade: 'Sunfire cuts the healing now. Holding the Vest keeps Edge of Night open, which helps Qiyana survive the dive but does nothing about the healing.' },
+  ],
+  jax: [
+    { stage: '3-2', shared: 'Tear', spare: 'Bow', need: 'Sword', miss: 'Belt', now: 'Seraphine', later: 'Jax',
+      threat: 'Jax reaches the enemy tank, but the magic damage barely dents its high MR.',
+      covered: 'Nasus holds Ionic Spark and is fighting the tank Jax is attacking.',
+      trade: 'Void Staff lets Seraphine apply Shred for Jax and Nasus too. Holding the Tear keeps Shojin open for Jax, but more casts won’t lower that MR.' },
+    { stage: '3-3', shared: 'Vest', spare: 'Belt', need: 'Bow', miss: 'Rod', now: 'Nasus', later: 'Jax',
+      threat: 'Their tank heals back between Jax’s casts. Nasus is standing next to it.',
+      covered: 'K’Sante’s Sunfire Cape already reaches the tank that keeps healing.',
+      trade: 'Sunfire on Nasus cuts the healing now. Holding the Vest keeps Titan’s Resolve open, which helps Jax through a long fight but does nothing about the healing.' },
   ],
   ashe: [
     { stage: '3-2', shared: 'Glove', spare: 'Bow', need: 'Sword', miss: 'Rod', now: 'Ashe', later: 'Ashe',

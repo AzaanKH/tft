@@ -6,6 +6,7 @@ import { fixture } from '../learn/fixture';
 import { FilmRoom } from './FilmRoom';
 import { groundPath, healthPath, roomyLabels } from './Landscape';
 import { leveledTo, placeByHealth, roundAt, standings } from './timeline';
+import { boxes } from './useDraft';
 
 const timeline: Timeline = {
   rounds: [
@@ -95,6 +96,7 @@ describe('Film room', () => {
   let push: (snapshot: Partial<CaptureSnapshot>) => void;
   let fail: () => void;
   beforeEach(() => {
+    boxes.clear();
     vi.stubGlobal('EventSource', class {
       onmessage?: (event: { data: string }) => void;
       onerror?: () => void;

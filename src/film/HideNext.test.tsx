@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CaptureSnapshot, RecordingMeta, Timeline } from '../capture/api';
 import { fixture } from '../learn/fixture';
 import { FilmRoom } from './FilmRoom';
+import { boxes } from './useDraft';
 import { queues } from './useNotes';
 
 /** Every value from 4-3's outcome on is a number found nowhere else, so that a leak can be searched for. */
@@ -37,6 +38,7 @@ describe('hiding what happens next in the Film room', () => {
   beforeEach(() => {
     [posted, notes] = [[], {}];
     queues.clear();
+    boxes.clear();
     copied.mockClear();
     localStorage.clear();
     vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText: copied } }));
@@ -316,10 +318,10 @@ describe('hiding what happens next in the Film room', () => {
     await answer(0, true);
     await answer(1, false);
     expect(posted.map(([, text]) => text)).toEqual(['One.', 'Three.']);
-    expect(screen.getByRole('alert').textContent).toBe("This note isn't saved yet.");
+    expect(screen.getByRole('alert').textContent).toContain('Some of your notes aren\'t saved yet.');
     // The next round's save tries it again, and is not held up when it fails once more.
     next();
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain('Some of your notes');
     note('4-5', 'Level.');
     press('Reveal 4-5');
     await answer(2, false);
@@ -455,7 +457,7 @@ describe('hiding what happens next in the Film room', () => {
     expect(copied.mock.calls[0][0]).toBe('Review my TFT recording a with the Hexline tools. Start with round 4-3, 0:50 into the video. '
       + 'My own reasoning, written before I revealed it: “Roll to 50.” I am rethinking the game with everything after 0:51 hidden, so do not tell or hint at anything after that: how this round or a later one went, how long the game lasted or how it ended.');
     press('Reveal 4-3');
-    expect(posted).toEqual([['/api/recordings/a/notes', { round: '4-3', text: 'Roll to 50.' }]]);
+    expect(posted).toEqual([['/api/recordings/a/notes', { round: '4-3', text: 'Roll to 50.', at: expect.any(Number) }]]);
     expect(document.querySelector('.next q')!.textContent).toBe('Roll to 50.');
     press('Previous round');
     expect(document.querySelector('.next q')!.textContent).toBe('Save.');
@@ -466,15 +468,201 @@ describe('hiding what happens next in the Film room', () => {
     next();
     fireEvent.change(screen.getByRole('textbox', { name: 'What you would do in 4-5' }), { target: { value: 'Level.' } });
     unmount();
-    expect(posted.at(-1)).toEqual(['/api/recordings/a/notes', { round: '4-5', text: 'Level.' }]);
+    expect(posted.at(-1)).toEqual(['/api/recordings/a/notes', { round: '4-5', text: 'Level.', at: expect.any(Number) }]);
+  });
+
+  it('sends a waiting note when the window closes on another page, marked as the newer one', async () => {
+    const { unmount } = await open();
+    const sent: { text: string; at: number }[] = [];
+    vi.stubGlobal('fetch', vi.fn((_url: string, init?: RequestInit) => { sent.push(JSON.parse(init!.body as string)); return new Promise(() => {}); }));
+    const note = (value: string) => fireEvent.change(screen.getByRole('textbox', { name: 'What you would do in 4-3' }), { target: { value } });
+    note('Old.');
+    press('Reveal 4-3');
+    press('Hide 4-3 again');
+    note('New.');
+    unmount();
+    expect(sent.map((n) => n.text)).toEqual(['Old.']);
+    fireEvent(window, new Event('pagehide'));
+    expect(sent.map((n) => n.text)).toEqual(['Old.', 'New.']);
+    expect(sent[1].at).toBeGreaterThan(sent[0].at);
+  });
+
+  it('does not take a failed read for an empty note', async () => {
+    notes = { '4-3': 'My plan.' };
+    const usual = vi.mocked(fetch).getMockImplementation()!;
+    let down = true;
+    vi.mocked(fetch).mockImplementation(async (url, init) => (down && !init && String(url).endsWith('/notes') ? new Response('{}', { status: 503 }) : usual(url, init)));
+    await open();
+    const box = () => screen.getByRole('textbox', { name: 'What you would do in 4-3' }) as HTMLTextAreaElement;
+    expect(screen.queryByRole('textbox', { name: 'What you would do in 4-3' })).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain("Your saved notes couldn't be opened");
+    down = false;
+    press('Try again');
+    await settle();
+    expect([box().value, box().readOnly]).toEqual(['My plan.', false]);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps messages and what they could mention while the player is on another page', async () => {
+    const first = await open();
+    const message = () => screen.getByLabelText('Message') as HTMLTextAreaElement;
+    press('Review with AI');
+    await settle();
+    press('Reveal 4-3');
+    fireEvent.change(message(), { target: { value: 'I lost 13.' } });
+    press('Hide 4-3 again');
+    fireEvent.change(message(), { target: { value: 'Should I roll?' } });
+    first.unmount();
+    const { container } = await open();
+    press('Review with AI');
+    await settle();
+    expect(message().value).toBe('Should I roll?');
+    expect(container.innerHTML).not.toMatch(/I lost 13/);
+    fireEvent.change(message(), { target: { value: '' } });
+    press('Reveal 4-3');
+    expect(message().value).toBe('I lost 13.');
+  });
+
+  it('covers what was written next to earlier talk together with that talk', async () => {
+    const usual = vi.mocked(fetch).getMockImplementation()!;
+    let messages: object[] = [{ from: 'player', text: 'How did it end?' }, { from: 'codex', text: 'You went out sixth.' }];
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if (!String(url).endsWith('/chat')) return usual(url, init);
+      if (init?.method === 'POST') messages = [...messages, { from: 'player', ...JSON.parse(init.body as string) }, { from: 'codex', text: 'Sixth because you greeded.' }];
+      return new Response(JSON.stringify({ messages }));
+    });
+    const message = () => screen.getByLabelText('Message') as HTMLTextAreaElement;
+    const type = (value: string) => fireEvent.change(message(), { target: { value } });
+    const visit = async () => { const view = await open(); press('Review with AI'); await settle(); return view; };
+
+    let view = await visit();
+    press('Show it anyway');
+    type('Why did I finish sixth?');
+    view.unmount();
+    view = await visit();
+    expect(message().value).not.toContain('sixth');
+    expect(page(view.container)).not.toMatch(/sixth/i);
+    press('Show it anyway');
+    expect(message().value).toBe('Why did I finish sixth?');
+    press('Send');
+    await settle();
+    expect(posted.length + messages.length).toBe(4);
+    expect(messages[2]).toMatchObject({ text: 'Why did I finish sixth?', uncovered: true });
+    view.unmount();
+    view = await visit();
+    expect(page(view.container)).not.toMatch(/sixth/i);
+    // With the whole game shown there is nothing left to give away.
+    press('Hide what happens next');
+    expect(screen.getByText('Sixth because you greeded.')).toBeTruthy();
+  });
+
+  it('keeps saying that a note is not saved after going on', async () => {
+    await open();
+    const usual = vi.mocked(fetch).getMockImplementation()!;
+    let answer = (_ok: boolean) => {};
+    vi.mocked(fetch).mockImplementation((url, init) => (init?.method === 'POST' ? new Promise((resolve) => { answer = (ok) => resolve(new Response('{}', { status: ok ? 200 : 503 })); }) : usual(url, init)));
+    fireEvent.change(screen.getByRole('textbox', { name: 'What you would do in 4-3' }), { target: { value: 'Roll.' } });
+    revealAndGo('4-3');
+    expect(screen.queryByRole('alert')).toBeNull();
+    answer(false);
+    await settle();
+    expect(screen.getByRole('alert').textContent).toContain('Some of your notes aren\'t saved yet.');
+    press('Try again');
+    answer(true);
+    await settle();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('stops asking for a note to be saved once its game is deleted', async () => {
+    const usual = vi.mocked(fetch).getMockImplementation()!;
+    let status = 503;
+    vi.mocked(fetch).mockImplementation(async (url, init) => (init?.method === 'POST' ? new Response('{}', { status }) : usual(url, init)));
+    const first = await open();
+    fireEvent.change(screen.getByRole('textbox', { name: 'What you would do in 4-3' }), { target: { value: 'Roll.' } });
+    press('Reveal 4-3');
+    await settle();
+    first.unmount();
+    await settle();
+    status = 404;
+    render(<FilmRoom onSelect={() => {}} onCapture={() => {}} recordingId="b" />);
+    push({ recordings: games.slice(1) });
+    await settle();
+    await settle();
+    press('Try again');
+    await settle();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it.each([503, 200])('says that a review leaves out notes it could not read (answer %i)', async (status) => {
+    notes = { '4-3': 'My plan.' };
+    const usual = vi.mocked(fetch).getMockImplementation()!;
+    let down = true;
+    vi.mocked(fetch).mockImplementation(async (url, init) => (down && !init && String(url).endsWith('/notes') ? new Response('{"4-3":19}', { status }) : usual(url, init)));
+    await open(50, false);
+    expect(screen.getByRole('alert').textContent).toContain('a review leaves them out');
+    press('Review with AI');
+    await settle();
+    const message = () => screen.getByLabelText('Message') as HTMLTextAreaElement;
+    expect(message().value).not.toContain('My plan.');
+    down = false;
+    press('Try again');
+    expect((document.activeElement as HTMLElement).className).toBe('film-game');
+    await settle();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(message().value).toContain('My plan.');
+  });
+
+  it('says once that notes are neither opened nor saved, tries both again and passes on what the service said', async () => {
+    queues.set('b', { written: { '4-3': 'Roll.' }, at: { '4-3': 1 }, waiting: new Set(), failed: new Set(['4-3']), sending: false });
+    const usual = vi.mocked(fetch).getMockImplementation()!;
+    let down = true;
+    vi.mocked(fetch).mockImplementation(async (url, init) => (down && String(url).endsWith('/notes') ? new Response('{"error":"Move a.notes.json away."}', { status: 400 }) : usual(url, init)));
+    await open();
+    const [alert, ...more] = screen.getAllByRole('alert');
+    expect(more).toEqual([]);
+    expect(alert.textContent).toContain('couldn\'t be opened, and some new ones aren\'t saved yet');
+    expect(alert.querySelector('details')!.textContent).toContain('Move a.notes.json away.');
+    down = false;
+    press('Try again');
+    await settle();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(posted).toEqual([['/api/recordings/b/notes', { round: '4-3', text: 'Roll.', at: 1 }]]);
+  });
+
+  it('takes away the message that was sent, not another with the same words', async () => {
+    await open();
+    press('Review with AI');
+    await settle();
+    const message = () => screen.getByLabelText('Message') as HTMLTextAreaElement;
+    const type = (value: string) => fireEvent.change(message(), { target: { value } });
+    press('Reveal 4-3');
+    type('What would you do?');
+    press('Hide 4-3 again');
+    type('What would you do?');
+    press('Send');
+    await settle();
+    expect(message().value).toBe('');
+    press('Reveal 4-3');
+    expect(message().value).toBe('What would you do?');
   });
 
   it('says when a note could not be saved', async () => {
     await open();
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 500 })));
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"error":"Another program is using it."}', { status: 400 })));
     fireEvent.change(screen.getByRole('textbox', { name: 'What you would do in 4-3' }), { target: { value: 'Roll.' } });
     press('Reveal 4-3');
     await settle();
-    expect(screen.getByRole('alert').textContent).toMatch(/isn't saved/);
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('Some of your notes aren\'t saved yet.');
+    // The reason lies over the controls, so it goes away with the focus.
+    const why = alert.querySelector('details')!;
+    expect(why.textContent).toContain('Another program is using it.');
+    const summary = why.querySelector('summary')!;
+    for (const leave of [() => fireEvent.keyDown(why, { key: 'Escape' }), () => screen.getByRole('button', { name: 'Try again' }).focus()]) {
+      why.open = true;
+      summary.focus();
+      leave();
+      expect(why.open).toBe(false);
+    }
   });
 });

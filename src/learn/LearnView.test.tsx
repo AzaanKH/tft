@@ -3,9 +3,12 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { boardsOf } from '../explorer/engine';
 import { fixture } from './fixture';
+import { HexBoard } from './HexBoard';
 import { LearnView } from './LearnView';
 import { spots } from './itemLessons';
 import { comps } from './rosters';
+import type { LinkedMatch } from '../capture/api';
+import type { StrengthModel } from './strength';
 
 const data = fixture();
 const boards = boardsOf(data);
@@ -21,8 +24,10 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
+beforeEach(() => { vi.stubGlobal('EventSource', class { close() {} }); });
 
 describe('Learn', () => {
   it('keeps rival counts with each decision and can replay without their holdings', async () => {
@@ -50,6 +55,74 @@ describe('Learn', () => {
     expect(screen.getByText(/Sampled shops · Illustrative/)).toBeTruthy();
     click('Restore script');
     expect(screen.getByText(/Scripted shops · Illustrative/)).toBeTruthy();
+  });
+
+  it('teaches one fix at a time and works without ranked games', () => {
+    render(<LearnView boards={[]}/>);
+    click('Positioning');
+    expect(screen.getByRole('heading', { name: /Thresh wants/ })).toBeTruthy();
+    click('Check my fix');
+    expect(screen.getByText('Vayne is the furthest unit from Thresh.')).toBeTruthy();
+    click(/^Back row, hex 7: Vayne/);
+    click(/^Back row, hex 1: Gnar/);
+    // They trade places, and the old verdict goes away.
+    expect(screen.getByRole('button', { name: /^Back row, hex 7: Gnar/ })).toBeTruthy();
+    expect(screen.queryByText('Vayne is the furthest unit from Thresh.')).toBeNull();
+    click('Check my fix');
+    expect(screen.getByText('That works')).toBeTruthy();
+    click('Next board');
+    click('Check my fix');
+    click('Show me an answer');
+    expect(screen.getByRole('region', { name: 'One way to do it' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Solved' })).toBeNull();
+    expect(screen.getByText('One way to do it')).toBeTruthy();
+    // Seeing an answer is not solving it.
+    expect(screen.getByRole('button', { name: /^Board 1.*solved$/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Board 2.*solved$/ })).toBeNull();
+  });
+
+  it('checks a placed board against the reasons and shows the guide’s own', () => {
+    render(<LearnView boards={[]}/>);
+    click('Positioning');
+    click('Place your board');
+    click('Draven and Kai’Sa');
+    expect(screen.getByRole('button', { name: 'Check my board' })).toHaveProperty('disabled', true);
+    const tray = screen.getByRole('list', { name: 'Units to place' });
+    const names = [...tray.querySelectorAll('button')].map(b => b.textContent);
+    fireEvent.click(tray.querySelector('button')!);
+    // The next unit is handed over after each hex. Draven goes to the front, which is wrong.
+    names.forEach((_, i) => click(new RegExp(`^${['Front row', 'Back row'][i < 4 ? 0 : 1]}, hex ${i % 7 + 1}: empty`)));
+    click('Check my board');
+    expect(screen.getByText(/of 5 in place/)).toBeTruthy();
+    expect(screen.getAllByLabelText('Not yet').length).toBeGreaterThan(0);
+    click('Guide’s board');
+    expect(screen.getByRole('button', { name: /^Back row, hex 6: Draven/ })).toHaveProperty('disabled', true);
+  });
+
+  it('reads the other board out from your side, with the right portrait', () => {
+    const units = [{ id: 'DA_Akali_TrueDamage19', name: 'Akali', cost: 1, img: 'true.png' }, { id: 'DA_AkaliKDA19', name: 'Akali', cost: 5, img: 'kda.png' }];
+    render(<HexBoard data={{ ...data, units }} you={[]} them={[{ name: 'Akali', hex: 0 }]}/>);
+    // Their left end stands across from your right end.
+    const theirs = screen.getByRole('img', { name: 'Their front row, hex 7: Akali' });
+    expect(theirs.querySelector('.hex-art')!.className).toContain('5');
+  });
+
+  it('leads from what you opened with to a final board, its guide and its practice run', () => {
+    render(<LearnView boards={[]}/>);
+    click('Openers');
+    for (const name of ['Gnar', 'Olaf', 'Recurve Bow, 0', 'Needlessly Large Rod, 0']) click(name);
+    expect(screen.getByRole('button', { name: /Two Trickshots/ }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText(/You have Olaf and Gnar\. You can build Guinsoo's Rageblade for Gnar/)).toBeTruthy();
+    click('Juggernaut Vayne');
+    expect(screen.getByText(/Taric, Olaf and Gnar stay to the end/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Items that move on' }).parentElement!.textContent).toContain('Gnar, then Vayne');
+    click('Open its guide');
+    expect(screen.getByRole('heading', { level: 1, name: /Vayne/ })).toBeTruthy();
+    // Coming back keeps the hand.
+    click('Openers');
+    expect(screen.getByRole('button', { name: 'Recurve Bow, 1' })).toBeTruthy();
+    click('Practice this line');
+    expect(screen.getByRole('button', { name: 'Roll budget' }).getAttribute('aria-pressed')).toBe('true');
   });
 
   it('keeps holds with their own pair when other pairs are removed', () => {
@@ -94,6 +167,193 @@ describe('Learn', () => {
     click('Shred');
     expect(screen.getByText(/Shred helps the magic damage/)).toBeTruthy();
     expect(screen.queryByText(/correct/)).toBeNull();
+  });
+
+  it('compares two late boards and shows how far each change moves the chance', async () => {
+    const sample = fixture();
+    sample.units = ['Kayle', 'Ahri', 'Mel', 'Bard', 'Olaf', 'Swain', 'Galio', 'Leona'].map(name => ({ id: name, name, cost: 4 }));
+    sample.items = [{ id: 'cap', name: "Rabadon's Deathcap", kind: 'other' }];
+    // Ranked boards field everyone but Leona, and 1st place always has the 2★ Kayle.
+    sample.boards = sample.boards.map(([m, place, level]) => [m, place, level, [0, 1, 2, 3, 4, 5, 6].map(u => [u, u || place > 1 ? 1 : 2, u ? [] : [0]]), []]);
+    const model: StrengthModel = {
+      patch: 'test', games: 40, boards: 160, traits: [], scale: 1, typical: [0, 0, 0, 0], close: .7,
+      weights: { 'u:Kayle': .2, '+u:Kayle:1': 1.2, '+i:Rabadon\'s Deathcap': .5 },
+      checks: [{ from: .5, said: .55, was: .56, pairs: 10 }, { from: .7, said: .75, was: .76, pairs: 10 }],
+    };
+    const load = vi.fn(async (_url: string) => ({ ok: true, json: async () => model }));
+    vi.stubGlobal('fetch', load);
+    render(<LearnView data={sample} boards={boardsOf(sample)}/>);
+    await act(async () => click('Who wins?'));
+    expect(load).toHaveBeenCalledWith('./data/strength-test.json');
+    // The guides' boards are mostly units this patch doesn't have.
+    expect(screen.getByText(/Not enough units yet/)).toBeTruthy();
+
+    click('Load a ranked game');
+    const verdict = screen.getByRole('region', { name: 'Verdict' });
+    expect(verdict.textContent).toMatch(/77%[AB] finishes higher.*right 76%/);
+    expect(verdict.textContent).toMatch(/A finished (1st and B finished 2nd|2nd and B finished 1st)/);
+    const winner = verdict.dataset.lead!;
+    const loser = winner === 'A' ? 'B' : 'A';
+    const kayles = () => screen.getAllByRole('button', { name: /^Kayle, / });
+
+    fireEvent.click(kayles()[loser === 'A' ? 0 : 1]);
+    click('2 star');
+    expect(verdict.textContent).toMatch(/Dead even.*no difference/);
+    expect(verdict.textContent).toContain(`helped ${loser} by 27 points`);
+    expect(verdict.textContent).not.toContain('In that game');
+    click('Take off Rabadon\'s Deathcap');
+    expect(verdict.textContent).toContain(`${winner} finishes higher`);
+    click('Rabadon\'s Deathcap');
+    expect(verdict.textContent).toContain('Dead even');
+    expect(screen.getByRole('button', { name: '3 star' })).toHaveProperty('disabled', true);
+
+    click('Remove');
+    expect(verdict.textContent).toContain(`Add 1 more to ${loser}`);
+    click(`Add a unit to ${loser}`);
+    expect(screen.getByRole('group', { name: 'Champions' }).textContent).toContain('Kayle');
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'leo' } });
+    fireEvent.click(screen.getByRole('group', { name: 'Champions' }).querySelector('button')!);
+    expect(verdict.textContent).toMatch(new RegExp(`${winner} finishes higher`));
+    click('Done');
+    expect(screen.getByRole('heading', { name: 'Who finishes higher?' })).toBeTruthy();
+    expect(screen.getByText('Kayle 2★ with one item')).toBeTruthy();
+    click('Undo');
+    expect(verdict.textContent).toContain(`Add 1 more to ${loser}`);
+  });
+
+  it('loads your own game, says what would have helped, and tries augments on it', async () => {
+    const sample = fixture();
+    const names = ['Kayle', 'Ahri', 'Mel', 'Bard', 'Olaf', 'Swain', 'Galio', 'Leona'];
+    sample.units = names.map(name => ({ id: name, name, cost: 4 }));
+    sample.items = [{ id: 'bt', name: 'Bloodthirster', kind: 'other' }, { id: 'rock', name: 'Rock Emblem', kind: 'emblem' }];
+    sample.boards = sample.boards.map(([m, place, level]) => [m, place, level, [0, 1, 2, 3, 4, 5, 6, 7].map(u => [u, 2, u ? [] : [0, 1]]), []]);
+    const model: StrengthModel = {
+      patch: 'test', games: 40, boards: 160, traits: [], scale: 1, typical: [0, 0, 0, 0], close: .7,
+      weights: { '+u:Kayle:1': 1, '+i:Bloodthirster': .5, '+i:Rock Emblem': .8, 'u:Leona': .4 },
+      checks: [{ from: .5, said: .55, was: .56, pairs: 10 }],
+      lower: { both: [{ from: .5, said: .7, was: .61, pairs: 10 }], one: [{ from: .5, said: .7, was: .62, pairs: 10 }] },
+    };
+    const augments = { patch: 'test', version: '1', augments: [
+      { id: 'crown', name: 'Rock Crown', text: 'Gain a Rock Emblem.', gifts: [{ what: 'item', name: 'Rock Emblem', count: 1 }] },
+      { id: 'forge', name: 'Forge', text: 'Gain a random Emblem.', gifts: [{ what: 'emblem', count: 1 }] },
+      { id: 'glass', name: 'Glass Cannon', text: 'Allies in the back row gain 16% Damage Amp.', gifts: [] },
+    ] };
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, json: async () => url.includes('augments') ? augments : model })));
+    let push = (_: object) => {};
+    vi.stubGlobal('EventSource', class {
+      onmessage?: (event: { data: string }) => void;
+      constructor() { push = snapshot => act(() => this.onmessage?.({ data: JSON.stringify(snapshot) })); }
+      close() {}
+    });
+    const team = (stars: number) => names.slice(0, 7).map(id => ({ id, star: id === 'Kayle' ? stars : 1, items: [] }));
+    const game: LinkedMatch = { matchId: 'x', queueId: 1100, ranked: true, start: 0, end: 1, placement: 3, level: 8, lastRound: 30, traits: [], units: team(1),
+      lobby: [{ placement: 1, level: 9, units: team(2) }, { placement: 2, level: 8, units: team(2) }, { placement: 4, level: 8, units: team(1).slice(0, 2) }] };
+    const compare = { recording: 'g' };
+    const page = (active: boolean) => <LearnView data={sample} boards={boardsOf(sample)} compare={compare} active={active}/>;
+    const view = render(page(true));
+    await act(async () => {});
+    const meta = { id: 'g', file: 'g.mp4', startedAt: 0, encoder: 'libx264', monitor: 0, trigger: 'auto', status: 'linked', match: game };
+    push({ recordings: [meta, { ...meta, id: 'old', match: { ...game, placement: 6, lobby: undefined } }, { ...meta, id: 'low', match: { ...game, placement: 6, lobby: [{ placement: 5, level: 8, units: team(2) }] } }] });
+
+    // It faces the board that finished one place higher.
+    const verdict = screen.getByRole('region', { name: 'Verdict' });
+    expect(verdict.textContent).toContain('You finished 3rd. B finished 2nd.');
+    const [a, b] = ['A', 'B'].map(side => screen.getByLabelText(`Start board ${side} from`) as HTMLSelectElement);
+    expect([a.value, b.value]).toEqual(['seat:3', 'seat:2']);
+    expect(b.textContent).toContain('4th place, 2 units left');
+    expect(screen.getByRole('region', { name: 'What would have helped A most' }).textContent).toMatch(/Best upgradeKayle 2★/);
+    click('Try Kayle 2★');
+    expect(verdict.textContent).toContain('Your last change helped A by');
+    click('Undo');
+    expect(verdict.textContent).toContain('You finished 3rd');
+    fireEvent.change(b, { target: { value: 'seat:1' } });
+    expect(b.value).toBe('seat:1');
+    fireEvent.change(b, { target: { value: 'seat:3' } });
+    expect(verdict.textContent).toContain('Dead even');
+    fireEvent.change(b, { target: { value: 'seat:1' } });
+
+    await act(async () => click('Try augments'));
+    click('Rock Crown');
+    const panel = screen.getByRole('region', { name: 'Try augments' });
+    expect(panel.textContent).toMatch(/Rock Crown\+\d+.*Counts Rock Emblem\. Best spot: Rock Emblem on /);
+    expect(screen.queryByRole('button', { name: 'Glass Cannon' })).toBeNull();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'glass' } });
+    click('Glass Cannon');
+    expect(panel.textContent).toContain('It can’t judge this one.');
+    // A random gift that can only turn out one way is still a gain, not nothing.
+    click('Remove Glass Cannon');
+    click('Forge');
+    expect(panel.textContent).toMatch(/Forge\+\d+.*Whatever you get, A is at about \d+%\./);
+    const emblems = () => screen.getByRole('region', { name: 'Board A' }).querySelectorAll('[aria-label*="Rock Emblem"]').length;
+    click('Put it on A');
+    expect(emblems()).toBe(1);
+    // It gives its emblem once, until that is undone.
+    expect(panel.textContent).toContain('This one is on A now.');
+    expect(screen.queryByRole('button', { name: 'Put it on A' })).toBeNull();
+    click('Undo');
+    expect(emblems()).toBe(0);
+    expect(screen.getByRole('button', { name: 'Put it on A' })).toBeTruthy();
+
+    // Film room may be hiding how this game went, so nothing of it stays in the page. What was set up does.
+    view.rerender(page(false));
+    expect(view.container.textContent).not.toMatch(/3rd place|You finished|Rock Crown/);
+    await act(async () => view.rerender(page(true)));
+    expect(screen.getByRole('region', { name: 'Try augments' }).textContent).toContain('Rock Crown');
+    click('Done');
+    expect(screen.getByRole('heading', { name: 'Who finishes higher?' })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Try augments' }));
+    fireEvent.click(screen.getByRole('region', { name: 'Board A' }).querySelector('[data-spot="0-6"]')!);
+    // A search under way is still there after a look at another page, and gone with the unit it was for.
+    click('Swap');
+    fireEvent.change(screen.getByLabelText('Find a champion'), { target: { value: 'leo' } });
+    await act(async () => view.rerender(page(false)));
+    await act(async () => view.rerender(page(true)));
+    expect((screen.getByLabelText('Find a champion') as HTMLInputElement).value).toBe('leo');
+    click('Done');
+    fireEvent.click(screen.getByRole('region', { name: 'Board A' }).querySelector('[data-spot="0-6"]')!);
+    expect((screen.getByLabelText('Find an item') as HTMLInputElement).value).toBe('');
+    click('Remove');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add a unit to A' }));
+
+    // A game whose other boards were never saved must not borrow the last one's opponent.
+    const load = (id: string) => fireEvent.change(screen.getByLabelText('Load one of your games'), { target: { value: id } });
+    const call = () => screen.getByRole('region', { name: 'Verdict' }).textContent;
+    load('old');
+    expect(call()).toMatch(/Not enough units yet.*The other boards of this game aren’t saved/);
+    expect((screen.getByLabelText('Start board B from') as HTMLSelectElement).value).toBe('empty');
+    load('low');
+    expect(call()).toContain('For two boards that finished 5th or lower, it was right 61% of the time');
+  });
+
+  it('says when a chance is as high as it can show, not that a change was small', async () => {
+    const sample = fixture();
+    const names = ['Kayle', 'Ahri', 'Mel', 'Bard', 'Olaf', 'Swain', 'Galio', 'Leona'];
+    sample.units = names.map(name => ({ id: name, name, cost: 4 }));
+    // The two best boards are the same. The others show that every unit can be 2★.
+    sample.boards = sample.boards.map(([m, place, level]) => [m, place, level, names.slice(0, 7).map((_, u) => [u, place > 2 ? 2 : 1, []]), []]);
+    const model: StrengthModel = {
+      patch: 'test', games: 40, boards: 160, traits: [], scale: 1, typical: [0, 0, 0, 0], close: .5,
+      weights: { '+u:Kayle:1': 9, '+u:Ahri:1': 2 }, checks: [{ from: .5, said: .55, was: .56, pairs: 10 }],
+    };
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => model })));
+    render(<LearnView data={sample} boards={boardsOf(sample)}/>);
+    await act(async () => click('Who wins?'));
+    click('Load a ranked game');
+    const verdict = screen.getByRole('region', { name: 'Verdict' });
+    const star = (name: string) => { fireEvent.click(screen.getAllByRole('button', { name: new RegExp(`^${name}, `) })[0]); click('2 star'); };
+    star('Kayle');
+    expect(verdict.textContent).toContain('helped A by 49 points');
+    star('Ahri');
+    expect(verdict.textContent).toContain('Your last change kept it at 99%, the most this shows.');
+    star('Mel');
+    expect(verdict.textContent).not.toContain('less than a point');
+  });
+
+  it('says what to run when the calculator has nothing to read', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false })));
+    render(<LearnView data={data} boards={boards}/>);
+    await act(async () => click('Who wins?'));
+    expect(screen.getByText('npm run kb -- strength')).toBeTruthy();
   });
 
   it('starts with a decision and lets you replay the same shops or change the deal', async () => {
@@ -145,7 +405,7 @@ describe('Learn', () => {
     expect(screen.queryByRole('button', { name: 'Level to 8' })).toBeNull();
     click('Slow roll');
     expect(screen.getByText(/Draven 3★ on 4-2/)).toBeTruthy();
-    expect(screen.getByText('1 of 4 tried this session')).toBeTruthy();
+    expect(screen.getByText('1 of 5 tried this session')).toBeTruthy();
   }, 20_000);
 
   it('ends the timeline at the fight that eliminated you', () => {
@@ -193,12 +453,10 @@ describe('Learn', () => {
     expect(screen.getByLabelText('Level 8 on 4-2')).toBeTruthy();
     // Reading is not an exercise, so there is nothing to rate.
     expect(screen.queryByRole('button', { name: 'Feedback' })).toBeNull();
-    expect(screen.getByText('0 of 4 tried this session')).toBeTruthy();
+    expect(screen.getByText('0 of 5 tried this session')).toBeTruthy();
     click('Practice this line');
     expect(screen.getByRole('button', { name: 'Continue to 3-5' })).toBeTruthy();
     click('Line guides');
-    click('Jax');
-    expect(screen.queryByRole('button', { name: 'Practice this line' })).toBeNull();
     click('Qiyana');
     click('Practice this line');
     expect(screen.getByRole('heading', { name: /Qiyana and Gragas/ })).toBeTruthy();
@@ -222,7 +480,7 @@ describe('Learn', () => {
     expect(screen.getByText(/appeared with this pair/)).toBeTruthy();
     click(/Board duel/);
     expect(screen.getByRole('button', { name: /Pick board B/ })).toHaveProperty('disabled', true);
-    expect(screen.getByText('2 of 4 tried this session')).toBeTruthy();
+    expect(screen.getByText('2 of 5 tried this session')).toBeTruthy();
     click('Next round');
     expect(screen.getByRole('button', { name: /Pick board B/ })).toHaveProperty('disabled', false);
     await act(async () => clickHidden('Copy all feedback'));

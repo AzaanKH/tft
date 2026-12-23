@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { MessageSquare, Play } from 'lucide-react';
+import { MessageSquare, Play, Scale } from 'lucide-react';
 import type { Lesson, LinkedMatch, RecordingMeta, Timeline } from '../capture/api';
 import { useCapture } from '../capture/useCapture';
 import type { ExplorerData } from '../explorer/data';
@@ -20,11 +20,13 @@ interface Props {
   recordingId?: string;
   onSelect: (id: string) => void;
   onFilm: (start: FilmStart) => void;
+  /** Opens this game's final boards in Who wins? */
+  onCompare: (recording: string) => void;
   onCapture: () => void;
 }
 
 /** One of your finished games on a page: how it ended, how it went, and where to look first. Facts only; judging them is what the review chat is for. */
-export function MatchReport({ recordingId, onSelect, onFilm, onCapture }: Props) {
+export function MatchReport({ recordingId, onSelect, onFilm, onCompare, onCapture }: Props) {
   const { connection } = useCapture();
   if (connection.status === 'connecting') return <p className="empty" role="status">Looking for your recordings…</p>;
   const games = connection.status === 'online' ? connection.snapshot.recordings.filter((r) => r.match || r.read?.status === 'done') : [];
@@ -33,12 +35,12 @@ export function MatchReport({ recordingId, onSelect, onFilm, onCapture }: Props)
   return (
     <>
       <GameBar game={game} games={games} onSelect={onSelect} />
-      <Report key={`${game.id} ${game.read?.status === 'done' && game.read.version}`} game={game} onFilm={onFilm} />
+      <Report key={`${game.id} ${game.read?.status === 'done' && game.read.version}`} game={game} onFilm={onFilm} onCompare={() => onCompare(game.id)} />
     </>
   );
 }
 
-function Report({ game, onFilm }: { game: RecordingMeta; onFilm: (start: FilmStart) => void }) {
+function Report({ game, onFilm, onCompare }: { game: RecordingMeta; onFilm: (start: FilmStart) => void; onCompare: () => void }) {
   const { match } = game;
   const { timeline, error } = useTimeline(game);
   /** The video was read, and there was something to read. */
@@ -80,7 +82,7 @@ function Report({ game, onFilm }: { game: RecordingMeta; onFilm: (start: FilmSta
               : game.read?.status === 'failed' ? `The video could not be read: ${game.read.note}`
                 : 'The rounds show up here once Hexline has read the video. Capture shows how far it is.'
         }</p>}
-        {match && explorer.status !== 'loading' && <FinalBoard match={match} data={data} carries={carries} />}
+        {match && explorer.status !== 'loading' && <FinalBoard match={match} data={data} carries={carries} onCompare={onCompare} />}
         {read && <div className="report-columns">
           <Costly rounds={costly} onWatch={open} />
           <Held timeline={read} onAsk={(draft) => open(undefined, draft)} />
@@ -93,7 +95,7 @@ function Report({ game, onFilm }: { game: RecordingMeta; onFilm: (start: FilmSta
 
 const MIN_BOARDS = 30;
 
-function FinalBoard({ match, data, carries }: { match: LinkedMatch; /** Missing without the ranked games, which only the pictures and the comparison need. */ data?: ExplorerData; carries: string[] }) {
+function FinalBoard({ match, data, carries, onCompare }: { onCompare: () => void; match: LinkedMatch; /** Missing without the ranked games, which only the pictures and the comparison need. */ data?: ExplorerData; carries: string[] }) {
   const index = (list: { id: string }[], id: string) => list.findIndex((x) => x.id === id);
   // Units with items first, as they carried the board; ties stay in Riot's order.
   const units = [...match.units].sort((a, b) => b.items.length - a.items.length);
@@ -111,6 +113,7 @@ function FinalBoard({ match, data, carries }: { match: LinkedMatch; /** Missing 
       {data && others.n >= MIN_BOARDS && (
         <p>Boards with {listed.format(core.map((i) => data.units[i].name))} finished <strong>{others.avg.toFixed(2)}</strong> on average: {others.n.toLocaleString()} boards in Hexline's ranked games from patch {data.patch}.</p>
       )}
+      {data && <button type="button" className="button" onClick={onCompare}><Scale size={15} /> See what would have helped</button>}
     </section>
   );
 }

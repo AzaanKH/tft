@@ -15,7 +15,7 @@ function Page({ active, children }: { active: boolean; children: ReactNode }) {
   return active || visited ? <main hidden={!active} className="lab-scroll">{children}</main> : null;
 }
 
-export function LabArea({ section }: { section: LabSection | null }) {
+export function LabArea({ section, compare }: { section: LabSection | null; compare?: { recording: string } }) {
   const state = useExplorerData();
   const data = state.status === 'ready' ? state.data : undefined;
   const boards = useMemo(() => data ? boardsOf(data) : [], [data]);
@@ -37,7 +37,7 @@ export function LabArea({ section }: { section: LabSection | null }) {
           </div>
         </main>
       )}
-      {state.status !== 'loading' && <Page active={section === 'learn'}><LearnView data={data} boards={boards} /></Page>}
+      {state.status !== 'loading' && <Page active={section === 'learn'}><LearnView data={data} boards={boards} compare={compare} active={section === 'learn'} /></Page>}
       {data && <>
         <Page active={section === 'explorer'}><ExplorerView data={data} boards={boards} /></Page>
         <Page active={section === 'lobby'}><RankLobby data={data} boards={boards} /></Page>

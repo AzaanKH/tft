@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, nativeTheme, protocol, shell, Tray, type MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, protocol, shell, Tray, type MenuItemConstructorOptions } from 'electron';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
@@ -66,7 +66,8 @@ function loginItem(open?: boolean) {
 
 async function start() {
   nativeTheme.themeSource = 'dark';
-  const capture = createCapture(ROOT);
+  const capture = await createCapture(ROOT).catch((error: Error) => { dialog.showErrorBox('Hexline can’t start', error.message); });
+  if (!capture) return app.quit();
   const { service, store, chats } = capture;
 
   protocol.handle(SCHEME, async (request) => {

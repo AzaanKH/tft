@@ -50,9 +50,10 @@ export function spot(s: Run): [string, string] {
       `Level 8 costs ${levelPrice(s)}g and leaves ${cash}g. Would you roll for ${carry} and ${tank} now or save for a bigger search?`];
   }
   const open = targets(s).filter(id => !full(s, id));
-  if (!open.length && s.line === 'kayle') {
+  const { nine } = lines[s.line];
+  if (!open.length && nine) {
     const cash = budget(s, 9);
-    return cash < 0 ? ['Both upgrades are in. Push for 9?', `Level 9 is ${-cash}g away. Every roll from here delays the slot for Smeech.`] :
+    return cash < 0 ? ['Both upgrades are in. Push for 9?', `Level 9 is ${-cash}g away. Every roll from here delays the slot for ${nine}.`] :
       ['The ninth slot is funded', `Buying 9 leaves ${cash}g. Is a stronger board worth more than the interest this round?`];
   }
   if (!open.length) return ['Both upgrades are in', 'How much of your next level can you afford after this stretch?'];
@@ -75,22 +76,22 @@ export function lesson(o: Outcome) {
     const open = targets(s).filter(id => !full(s, id));
     const finish = o.hits.filter(h => h.copies === 9);
     const plan = o.plan;
-    const trade = plan.id === 'hold' ? `At ${s.gold}g there wasn’t a spare 2g above 50. Rebuilding here trades a fight for another income round.` :
-      plan.id === 'light' ? `You spent the surplus above 50g. ${o.bankAfterRolls < 50 ? 'Buying a hit crossed the interest line.' : 'Saving the surplus would earn no extra interest.'}` :
-        risk * 2 >= s.hp ? 'Two more losses like this could end your run. A hit now matters more than interest you may never collect.' :
-          `A deeper roll gives you more chances now. ${o.bankAfterRolls >= 50 ? 'You stopped before losing any interest.' : 'It takes longer to rebuild the next roll budget.'}`;
+    const trade = plan.id === 'hold' ? `At ${s.gold}g there wasn’t a spare 2g above 50. Rebuilding traded a fight for another income round.` :
+      plan.id === 'light' ? `You spent the surplus above 50g. ${o.bankAfterRolls < 50 ? 'Buying a hit crossed the interest line.' : 'Saving the surplus would have earned no extra interest.'}` :
+        risk * 2 >= s.hp ? over ? 'Two losses like this would have ended the run, so a hit mattered more than interest.' : 'Two more losses like this could end your run. A hit now matters more than interest you may never collect.' :
+          `A deeper roll gave you more chances. ${o.bankAfterRolls >= 50 ? 'You stopped before losing any interest.' : over ? 'With no round left to rebuild, that cost you nothing.' : 'It takes longer to rebuild the next roll budget.'}`;
     if (full(o.after, 'star') && full(o.after, 'guard')) {
       const last = finish.at(-1)!;
-      return `${champion(s, last.unit)} completed the pair ${last.roll ? 'before combat' : 'in the free shop'} on ${last.round}. Both itemized units are 3★. You can start saving for levels now.`;
+      return `${champion(s, last.unit)} completed the pair ${last.roll ? 'before combat' : 'in the free shop'} on ${last.round}. Both itemized units are 3★. From here the gold goes into levels.`;
     }
     if (open.length === 1) {
       const id = open[0];
       const relevant = (matchup(s) === 'frontline') === (id === 'guard');
-      return `${champion(s, id)} was ${copies(left(s, id))} away. ${relevant ? 'That upgrade directly answers this matchup.' : 'Your completed upgrade buys time to slow roll.'} ${trade}`;
+      return `${champion(s, id)} was ${copies(left(s, id))} away. ${relevant ? 'That upgrade directly answers this matchup.' : over ? 'Your completed upgrade had to carry this fight.' : 'Your completed upgrade buys time to slow roll.'} ${trade}`;
     }
     const helpful = matchup(s) === 'frontline' ? 'guard' : 'star';
     const near = s.copies.star >= s.copies.guard ? 'star' : 'guard';
-    const priority = scoutHint(s) ?? (s.copies.star === s.copies.guard ? `Both were equally close. ${champion(s, helpful)} helps more against this opponent.` :
+    const priority = scoutHint(s, undefined, over) ?? (s.copies.star === s.copies.guard ? `Both were equally close. ${champion(s, helpful)} helps more against this opponent.` :
       near === helpful ? `${champion(s, near)} was closer to 3★ and helps more in this fight.` :
         `${champion(s, near)} was closer to 3★, but ${champion(s, helpful)} helps more against this opponent.`);
     const scope = o.plan.focus === 'both' ? `A refresh with both units costs ${2 + cost * 2}g including purchases.` :
@@ -98,6 +99,7 @@ export function lesson(o: Outcome) {
     if (finish.length) {
       const other = finish[0].unit === 'star' ? 'guard' : 'star';
       const pool = poolFor(o.after, other);
+      if (over) return `${champion(s, finish[0].unit)} hit 3★. ${champion(s, other)} was still ${copies(left(o.after, other))} away when the run ended. ${trade}`;
       if (pool.held) return `${champion(s, finish[0].unit)} hit 3★. You still need ${pool.need} ${champion(s, other)} from ${pool.remaining} left. Does that first hit buy time for a rival to sell? ${trade}`;
       return `${champion(s, finish[0].unit)} hit 3★. ${champion(s, other)} needs ${copies(left(o.after, other))}. Keep rolling at ${o.after.level} for the other core upgrade. ${trade}`;
     }
@@ -113,10 +115,11 @@ export function lesson(o: Outcome) {
   }
   const open = targets(s, 8).filter(id => !full(s, id));
   if (o.plan.levelUp && o.playedLevel === 9)
-    return `You bought 9 on ${stage(s)} with ${budget(s, 9)}g left. ${open.length ? `${open.map(id => champion(s, id)).join(' and ')} still ${open.length === 1 ? 'needs' : 'need'} 2★, so that gold can’t roll this round.` : 'Smeech joins a board that already has both upgrades.'}`;
-  if (!open.length) return `Both targets are upgraded. ${s.line === 'kayle' && s.level === 8 ? 'Gold you save now goes toward the ninth slot.' : 'The next chunk of gold can fund another slot.'}`;
+    return `You bought 9 on ${stage(s)} with ${budget(s, 9)}g left. ${open.length ? `${open.map(id => champion(s, id)).join(' and ')} still ${open.length === 1 ? 'needs' : 'need'} 2★, so that gold can’t roll this round.` : `${lines[s.line].nine} joins a board that already has both upgrades.`}`;
+  if (!open.length && over) return 'Both targets are upgraded, and that was the last decision of this run.';
+  if (!open.length) return `Both targets are upgraded. ${lines[s.line].nine && s.level === 8 ? 'Gold you save now goes toward the ninth slot.' : 'The next chunk of gold can fund another slot.'}`;
   const cash = budget(s, 8);
-  return `${cash < 6 ? 'There was little room to buy units after XP.' : `You had ${cash}g to work with at ${Math.max(8, o.playedLevel)}.`} ${open.length === 1 ? 'One target makes each refresh more speculative.' : 'Either upgrade can improve the board.'} ${risk * 3 >= s.hp ? 'Waiting risked most of your remaining HP.' : 'Waiting buys more shops if you can absorb the losses.'}`;
+  return `${cash < 6 ? 'There was little room to buy units after XP.' : `You had ${cash}g to work with at ${Math.max(8, o.playedLevel)}.`} ${open.length === 1 ? 'One target makes each refresh more speculative.' : 'Either upgrade can improve the board.'} ${risk * 3 >= s.hp ? 'Waiting risked most of your remaining HP.' : over ? 'There was no later shop to wait for.' : 'Waiting buys more shops if you can absorb the losses.'}`;
 }
 
 export function resultText(o: Outcome) {
@@ -138,8 +141,8 @@ export function compare(o: Outcome, alternative?: Plan['id']) {
   const other = options.find(p => p.id === alternative) ??
     (preferRoll ? options.find(p => p.id === 'light') ?? options.find(p => p.id === 'deep') : undefined) ?? options[0];
   if (!other) return;
-  const target = lines[s.line].cost ? 0 : s.turn < 2 ? 8 : s.line === 'kayle' && s.level < 9 && stage(s) < '5-5' ? 9 : 0;
-  const toTurn = target === 9 ? lines.kayle.stages.indexOf('5-5') : target === 8 ? 2 : 0;
+  const target = lines[s.line].cost ? 0 : s.turn < 2 ? 8 : lines[s.line].nine && s.level < 9 && stage(s) < '5-5' ? 9 : 0;
+  const toTurn = target === 9 ? lines[s.line].stages.indexOf('5-5') : target === 8 ? 2 : 0;
   function project(outcome: Outcome) {
     let end = outcome.after;
     let income = outcome.interest;
@@ -178,7 +181,8 @@ export function recap(history: Outcome[]) {
   const s = history.at(-1)!.after;
   const goal = lines[s.line].cost ? s.level : 8;
   const summary = targets(s, goal).map(id => progress(s, id)).join(' · ');
-  const limited = scarcity(s, targets(s, goal));
+  // A recap follows the last decision, so it gives no advice about the next one.
+  const limited = scarcity(s, targets(s, goal), true);
   if (limited) return `${summary}. ${limited}`;
   if (!s.hp) return `${summary}. Where would you have traded gold for another fight?`;
   const tempo = tempoGoal(s);
@@ -188,14 +192,14 @@ export function recap(history: Outcome[]) {
     if (hits.length === 2) {
       const pace = hits[1].round < tempo.first ? 'Ahead of the practice window.' :
         hits[1].round <= tempo.both ? 'Both hit inside the tempo target.' : 'Both hit after the tempo target.';
-      return `${timing}. ${pace} Your next level costs ${levelPrice(s)}g.`;
+      return `${timing}. ${pace} The next level would have cost ${levelPrice(s)}g.`;
     }
     return `${timing || summary}. ${hits.length ? progress(s, full(s, 'star') ? 'guard' : 'star') + ' remaining. ' : ''}The ${tempo.both} checkpoint passed. Did you have room to spend deeper before the lobby spiked?`;
   }
   const reached = history.find(t => t.playedLevel === goal);
   const last = history.find(t => t.playedLevel === 9);
-  const nine = s.line !== 'kayle' ? '' : last ? ` Level 9 came on ${stage(last.before)}.` :
-    budget(s, 9) >= 0 ? ' You can now buy level 9.' : ` You finished ${-budget(s, 9)}g short of level 9.`;
+  const nine = !lines[s.line].nine ? '' : last ? ` Level 9 came on ${stage(last.before)}.` :
+    budget(s, 9) >= 0 ? ' You ended with enough gold for level 9.' : ` You finished ${-budget(s, 9)}g short of level 9.`;
   return reached ? `${summary}. You reached ${goal} on ${stage(reached.before)} with ${budget(reached.before, goal)}g after XP.${nine}` :
-    `You stayed at level ${s.level}. ${budget(s, goal) >= 0 ? `You can now buy ${goal} with ${budget(s, goal)}g left.` : `You’re still ${-budget(s, goal)}g short of ${goal}.`} Did the earlier upgrades buy you time?`;
+    `You stayed at level ${s.level}. ${budget(s, goal) >= 0 ? `You ended with enough for ${goal}, and ${budget(s, goal)}g to spare.` : `You ended ${-budget(s, goal)}g short of ${goal}.`} Did the earlier upgrades buy you time?`;
 }

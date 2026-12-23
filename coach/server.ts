@@ -24,7 +24,8 @@ const store = new RecordingStore(fileURLToPath(new URL('../recordings', import.m
 const games: Games = {
   list: () => store.list(),
   timeline: (id) => store.timeline(id),
-  lessons: () => store.lessons(),
+  // A game can be reviewed without them. The app says so when they cannot be read.
+  lessons: () => { try { return store.lessons(); } catch { return []; } },
   frame: (recording, second) => still(store.pathOf(recording.file), second, `[0:v]scale=${FRAME_WIDTH}:-2[out]`),
 };
 

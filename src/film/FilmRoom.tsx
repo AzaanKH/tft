@@ -16,11 +16,13 @@ import { RoundFacts } from './RoundFacts';
 import { SeekBar, useFrames } from './SeekBar';
 import { Standings } from './Standings';
 import { clock, roundAt } from './timeline';
+import { useUncovered } from './useChat';
 import { useDraft } from './useDraft';
 import { useNotes } from './useNotes';
 import { useTimeline } from './useTimeline';
 import { lastHealth, useWarmth } from './useWarmth';
 import { WhatNext } from './WhatNext';
+import { Why } from './Why';
 import './film.css';
 
 const HIDE_KEY = 'hexline.film.hide';
@@ -108,8 +110,15 @@ function Film({ game, timeline, start, busy, hide, onHide, onEnded }: GameProps 
   const [allRounds, setAllRounds] = useState(false);
   // Opening the chat looks for the player's AI apps, so not before it is wanted.
   const [chatOpened, setChatOpened] = useState(Boolean(start?.draft));
-  const { notes, failed: unsaved, write, save } = useNotes(game.id);
-  const review = useDraft(start?.draft, { rounds: all, index, front: cut ? front : all.length, notes });
+  const { notes, unsaved, missing, unread, read, write, save, saveAll } = useNotes(game.id);
+  const [uncovered, uncover] = useUncovered(cut?.second);
+  // With earlier talk in view, a message can be about any part of the game.
+  const review = useDraft(game.id, start, { rounds: all, index, front: cut && !uncovered ? front : all.length, notes });
+  /** A later round picked while it is hidden, until the player says whether to show the rounds before it. */
+  const [going, setGoing] = useState<string>();
+  /** Trying again can take the button away, so the focus waits beside it. */
+  const underVideo = useRef<HTMLDivElement>(null);
+  const again = (act: () => void) => () => { act(); underVideo.current?.focus(); };
   /** The control that opened the panel, as the view it opens. */
   const opener = useRef(view);
   const wasOpen = useRef(false);
@@ -136,8 +145,6 @@ function Film({ game, timeline, start, busy, hide, onHide, onEnded }: GameProps 
     setTime(second);
     if (video.current) video.current.currentTime = second;
   };
-  /** A later round picked while it is hidden, until the player says whether to show the rounds before it. */
-  const [going, setGoing] = useState<string>();
   const seek = (second: number) => {
     setGoing(undefined);
     move(cut ? Math.min(second, cut.second) : second);
@@ -244,10 +251,16 @@ function Film({ game, timeline, start, busy, hide, onHide, onEnded }: GameProps 
         </div>
       </div>
 
-      <div className="film-game" data-hiding={hide || undefined}>
+      <div className="film-game" ref={underVideo} tabIndex={-1} data-hiding={hide || undefined}>
+        {(unread || unsaved) && <div className="film-notice" role="alert">
+          <p>{!unread ? 'Some of your notes aren\'t saved yet.' : unsaved ? 'Your saved notes couldn\'t be opened, and some new ones aren\'t saved yet.' : 'Your saved notes couldn\'t be opened, so a review leaves them out.'}</p>
+          <button type="button" className="text-button" onClick={again(() => { if (unread) read(); saveAll(); })}>Try again</button>
+          <Why reasons={[unread?.why, unsaved?.why]} />
+        </div>}
         {below === 'gold' ? <RoundChart rounds={seen.rounds} current={asked ? undefined : round} onSeek={goTo} />
           : <SeekBar timeline={cut?.visible ?? timeline} time={time} duration={duration} cut={cut?.second} showFrames={below === 'frames'} strip={strip} lit={lines.lit} onSeek={seek} onRound={goTo} onDrag={setDragging} onTogglePlay={togglePlay} />}
-        {hide && <WhatNext round={round} asked={asked} last={!cut && index === all.length - 1} note={notes[round.stage]} unsaved={unsaved.has(round.stage)}
+        {hide && <WhatNext round={round} asked={asked} last={!cut && index === all.length - 1} note={notes[round.stage]}
+          missing={missing(round.stage)}
           onNote={(text) => write(round.stage, text)}
           onReveal={() => { save(); setFront(front + 1); }}
           onNext={() => goTo(rounds[index + 1].start)}
@@ -287,7 +300,7 @@ function Film({ game, timeline, start, busy, hide, onHide, onEnded }: GameProps 
               {timeline.lobby?.length && lobbyRound ? <Standings timeline={seen} round={lobbyRound} lines={lines} /> : null}
               {match && (cut ? <p>Your final board shows up here once you have revealed the last round.</p> : <FinalLineup match={match} />)}
             </div>}
-            {id === 'chat' && chatOpened && <ReviewChat recording={game.id} rounds={rounds} round={round} time={time} onSeek={seek} draft={review.draft} aside={review.aside} onDraft={review.write} onSent={review.sent} hiddenFrom={cut?.second} opening={review.opening} />}
+            {id === 'chat' && chatOpened && <ReviewChat recording={game.id} rounds={rounds} round={round} time={time} onSeek={seek} draft={review.draft} aside={review.aside} onDraft={review.write} onSending={review.sending} hiddenFrom={cut?.second} uncovered={uncovered} onUncover={uncover} opening={review.opening} />}
           </div>
         ))}
       </aside>

@@ -43,6 +43,8 @@ npm run kb -- notes 16.22 <url> # text of the official patch notes
 npm run kb -- me "Name#TAG"     # check RIOT_API_KEY: your PUUID and last 5 matches
 npm run kb -- crawl --max 500   # ranked matches (needs RIOT_API_KEY); --tiers diamond,emerald,platinum for lower ranks
 npm run kb -- export            # write public/data/<patch>.json for Learn, Explorer, Rank the lobby and MCP
+npm run kb -- strength          # retrain "Who wins?" only; export already does this
+npm run kb -- augments          # refresh the augment list only; export already does this
 npm run kb -- stats units       # also: stats traits, stats items <character_id>
 npm run kb -- status
 ```
@@ -90,12 +92,15 @@ in `recordings/<time>.filmstrip.json` and removes them with the recording.
 To go over a recorded game with an AI, press **Review with AI** under the video. It uses the Claude Code or Codex sign-in on this computer, not an API key ([how it works](docs/learning.md#review-a-game-in-film-room)). To do it from another app, press **Connect an AI** in the header.
 
 It needs ffmpeg on PATH (or `FFMPEG_PATH`), and `RIOT_API_KEY` in `.env` plus your Riot ID (entered in the Capture
-tab) for linking. In the app, the page reaches it through the app's own `hexline://` protocol and IPC, with no network port. `npm run capture` instead listens on 127.0.0.1:5174 only, and the Vite dev server proxies `/api` to it. It records the
+tab) for linking. In the app, the page reaches it through the app's own `hexline://` protocol and IPC, with no network port. `npm run capture` instead listens on 127.0.0.1:5174 only, and the Vite dev server proxies `/api` to it. Only one of the two can use a recordings folder at a time: the second one says so and closes. It records the
 screen and reads Riot's public API after the game: it never reads game memory, injects, or advises during play.
 
 ## What is implemented
 
-- Learn opens with [Roll budget scenarios](docs/learning.md#rolling-practice) for five lines: Ahri and Kayle at level 8, and Qiyana, Ashe and Draven rerolls. Compare your practice board with a ranked finish and replay decisions against different opponents. [Scout the lobby](docs/learning.md#practice-scouting) lets you give each rival board and bench copies, simulate sales and compare reroll timing. The first two deals are scripted until you edit rival counts. Later deals use sampled shops. The 19.2 odds lab remains available separately.
+- Learn opens with [Roll budget scenarios](docs/learning.md#rolling-practice) for seven lines: Ahri, Kayle and Vayne at level 8, and Qiyana, Jax, Ashe and Draven rerolls. Compare your practice board with a ranked finish and replay decisions against different opponents. [Scout the lobby](docs/learning.md#practice-scouting) lets you give each rival board and bench copies, simulate sales and compare reroll timing. The first two deals are scripted until you edit rival counts. Later deals use sampled shops. The 19.2 odds lab remains available separately.
+- [Positioning](docs/learning.md#positioning) lets you fix ten boards that start in trouble, or place a full board and check it against rules with reasons.
+- [Openers](docs/learning.md#openers) takes your first units and components and shows which lines they lead to.
+- [Who wins?](docs/learning.md#who-wins) compares two late boards you can edit, using a model trained on your ranked games. It shows how often it was right when that sure. Load a game you recorded to see what would have helped, or try what an augment's items would do.
 - [Line guides](docs/learning.md#line-guides) explain how to play six strong 19.2 lines, with their items, level timing, unlocks and how they finished in your ranked games. Four of them open straight into practice.
 - [Item bench](docs/learning.md#slam-or-greed) lets you slam or wait, replay the same component drop and check who supplies Shred, Sunder and anti-heal across five comps. [Board duel and Find the third](docs/learning.md#what-counts-as-evidence) include close finishes, example lineups and changes in teammate popularity. Quiz scores last for one session. Ratings and notes are stored locally.
 - Explorer: filter final boards by units (star level, held item), traits and items, with 95% intervals,
@@ -213,7 +218,7 @@ Riot's TFT policy encourages tools that help players improve over time and calls
 Consequently, Hexline follows these rules:
 
 - Capture/status only during play; coaching unlocks after `match_end`.
-- Never subscribe to or store augment data.
+- Never read, store or show augments from a live game. Practice pages may use Riot's public augment list. Overwolf's rule above would apply to those pages if Hexline were ever shipped as an Overwolf app.
 - Discard opponent board, opponent identity, all-player item bench, and all-player board snapshots while the match is live.
 - Never show "roll now," "buy this," positioning alerts, or opponent predictions in the overlay.
 - Keep the user-facing Riot legal boilerplate visible in the eventual production app.

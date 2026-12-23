@@ -35,7 +35,7 @@ describe('report facts', () => {
 describe('Match report', () => {
   let push: (snapshot: Partial<CaptureSnapshot>) => void;
   let lessons: Lesson[];
-  const [onFilm, onCapture] = [vi.fn(), vi.fn()];
+  const [onFilm, onCompare, onCapture] = [vi.fn(), vi.fn(), vi.fn()];
   const data = fixture();
   const match: LinkedMatch = {
     matchId: 'x', queueId: 1100, ranked: true, start: 0, end: 1, placement: 6, level: 9, lastRound: 28, traits: [],
@@ -57,7 +57,7 @@ describe('Match report', () => {
   });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
   const open = async (recordings: RecordingMeta[]) => {
-    const view = render(<MatchReport onSelect={() => {}} onFilm={onFilm} onCapture={onCapture} />);
+    const view = render(<MatchReport onSelect={() => {}} onFilm={onFilm} onCompare={onCompare} onCapture={onCapture} />);
     push({ recordings });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     return view;
@@ -73,6 +73,8 @@ describe('Match report', () => {
     expect(screen.getByText('90 left, 55 gold unspent, level 7 when most were 8 or higher')).toBeTruthy();
     expect(screen.getByText('Scout first.')).toBeTruthy();
     expect(screen.getByText('From other games')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'See what would have helped' }));
+    expect(onCompare).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Review 4-1 with AI' }));
     expect(onFilm).toHaveBeenLastCalledWith({ recording: 'a', second: 60, draft: "Let's go over round 4-1. " });

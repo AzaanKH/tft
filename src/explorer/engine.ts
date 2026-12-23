@@ -155,7 +155,7 @@ function copies(b: Board, unit: number, fullOnly: boolean): ExportUnit[] {
  * with the others.
  */
 export function holdersOf(boards: Board[], unit: number, fullOnly = false): Board[] {
-  return boards.filter((b) => copies(b, unit, fullOnly).length > 0);
+  return boards.filter((b) => b.units.some((u) => u[0] === unit && (!fullOnly || u[2].length === 3)));
 }
 
 /**

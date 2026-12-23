@@ -18,7 +18,7 @@ async function main() {
     },
   });
   const root = process.cwd();
-  const capture = createCapture(root, values.dir ? path.resolve(values.dir) : undefined);
+  const capture = await createCapture(root, values.dir ? path.resolve(values.dir) : undefined);
   const { service, store, chats } = capture;
 
   const log = (message: string) => console.log(`${new Date().toLocaleTimeString()}  ${message}`);

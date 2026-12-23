@@ -10,6 +10,10 @@ export function unitLabel(data: ExplorerData, index: number) {
   return unit.name;
 }
 
+/** The champion a guide means. Two units are called Akali, and every line here that plays one is a K/DA line. */
+export const unitNamed = (data: ExplorerData, name: string) =>
+  data.units.find(u => u.id === 'DA_AkaliKDA19' && name === 'Akali') ?? data.units.find(u => u.name === name);
+
 function strengthClues(data: ExplorerData, board: Board) {
   const units = board.units;
   return {
@@ -41,15 +45,13 @@ export function hardDuels(data: ExplorerData, boards: Board[]) {
 }
 
 function groupFor(study: Study, core: number[]) {
-  return (study.byUnit.get(core[0]) ?? []).filter(b => b.units.some(([unit]) => unit === core[1]));
+  return (study.byUnit.get(core[0]) ?? []).filter(b => b.units.some(u => u[0] === core[1]));
 }
 
 function traitCounts(group: Board[]) {
+  // A board lists each trait once.
   const traits = new Map<number, number>();
-  for (const b of group) {
-    for (const id of new Set(b.traits.filter(([, , tier]) => tier > 0).map(([id]) => id)))
-      traits.set(id, (traits.get(id) ?? 0) + 1);
-  }
+  for (const b of group) for (const t of b.traits) if (t[2] > 0) traits.set(t[0], (traits.get(t[0]) ?? 0) + 1);
   return traits;
 }
 

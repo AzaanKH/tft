@@ -23,9 +23,13 @@ export interface LinkedMatch {
   placement: number;
   level: number;
   lastRound: number;
-  units: { id: string; star: number; items: string[] }[];
+  units: BoardUnit[];
   traits: { id: string; units: number; tier: number }[];
+  /** The other players' last boards, best placement first. No names or ids. Missing in games linked before Hexline kept them. */
+  lobby?: { placement: number; level: number; units: BoardUnit[] }[];
 }
+
+export interface BoardUnit { id: string; star: number; items: string[] }
 
 /** One round as read from the video. Times are seconds into the video; a value that was never on screen is missing. */
 export interface RoundReading {
@@ -175,6 +179,8 @@ export interface ChatMessage {
   second?: number;
   /** The player had hidden the game from this second on, and the answer was asked to keep it that way. */
   hiddenFrom?: number;
+  /** Earlier talk that could give away what was hidden was open when the player wrote this, so this can give it away too. */
+  uncovered?: true;
   /** Moments of the video the AI opened for this answer, in seconds. */
   looked?: number[];
   /** The answer was cut short. */
@@ -186,12 +192,18 @@ export interface Chat {
   messages: ChatMessage[];
   /** The answer being written now. */
   answering?: { app: ChatAppId; text: string; doing: string; looked: number[] };
-  /** Why the last message has no full answer. */
+  /** Why the last message has no full answer, or why that is not saved. */
   problem?: string;
+  /** The last answer could not be written to disk yet. Hexline keeps trying. */
+  unsaved?: true;
 }
 
 /** What the player wrote about rounds before revealing how they went, by round ("4-3"). */
 export type RoundNotes = Record<string, string>;
+/** Stages and rounds as the game counts them, from 1. */
+export const isRound = (name: string) => /^[1-9]-[1-9]$/.test(name);
+export const areNotes = (x: unknown): x is RoundNotes =>
+  typeof x === 'object' && x !== null && !Array.isArray(x) && Object.entries(x).every(([round, text]) => isRound(round) && typeof text === 'string');
 
 /** Small pictures of a video as data URLs, each from the middle of its `every` seconds. */
 export interface Filmstrip { every: number; frames: string[] }

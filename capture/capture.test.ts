@@ -1,10 +1,10 @@
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { recordArgs, type Recording, type RecordOptions } from './ffmpeg';
 import { READER_VERSION, type Filmstrip, type Timeline } from '../src/capture/api';
-import { matchWindow, pickMatch, type LinkedMatch } from './link';
+import { matchWindow, otherBoards, pickMatch, type LinkedMatch } from './link';
 import { parseTasklist } from './process';
 import { parseRange, route, type Capture } from './routes';
 import { allowed, hostName } from './server';
@@ -47,6 +47,21 @@ describe('pickMatch', () => {
   });
   it('reads the window from gameCreation and game_length', () => {
     expect(matchWindow({ gameCreation: 1000, game_length: 60, game_datetime: 99_999 } as never)).toEqual({ start: 1000, end: 61_000 });
+  });
+});
+
+describe('otherBoards', () => {
+  it('keeps where everyone else finished and what they had, never who they are', () => {
+    const player = (puuid: string, placement: number) => ({ puuid, riotIdGameName: `name-${puuid}`, placement, level: 8, units: [{ character_id: 'U', tier: 2, itemNames: ['I'] }, { character_id: 'V', tier: 1 }] });
+    const info = (...places: number[]) => ({ participants: places.map((p) => player(`p${p}`, p)) }) as unknown as Parameters<typeof otherBoards>[0];
+    const lobby = otherBoards(info(5, 3, 1, 2, 4, 8, 7, 6), 3);
+    const units = [{ id: 'U', star: 2, items: ['I'] }, { id: 'V', star: 1, items: [] }];
+    expect(lobby).toEqual([1, 2, 4, 5, 6, 7, 8].map((placement) => ({ placement, level: 8, units })));
+    // Two in one place, one nobody has, or someone missing: better none than the wrong ones.
+    for (const places of [[1, 2, 2, 4, 5, 6, 7, 8], [1, 2, 3, 4, 5, 6, 7, 9], [1, 2, 3, 4, 5, 6, 7], [1, 2, 3, 4, 5, 6, 7, undefined as never]]) {
+      expect(otherBoards(info(...places), 1), String(places)).toBeUndefined();
+    }
+    expect(otherBoards(info(1, 2, 3, 4, 5, 6, 7, 8), 9)).toBeUndefined();
   });
 });
 
@@ -113,6 +128,7 @@ describe('CaptureService', () => {
         return { done, stop: async () => exit(0) };
       },
       remux: async (input, output) => { writeFileSync(output, 'mp4'); rmSync(input); return true; },
+      duration: async () => 90,
       thumbnail: async (_input, _at, output) => { writeFileSync(output, 'jpg'); return true; },
       filmstrip: async () => STRIP,
       meanLuma: async () => 90,
@@ -139,6 +155,12 @@ describe('CaptureService', () => {
 
   const STRIP: Filmstrip = { every: 90, frames: ['data:image/jpeg;base64,AAAA'] };
   const settle = () => new Promise((r) => setTimeout(r, 0));
+  /** Keeps the details of a recording from being written, as another program can. */
+  const block = (store: RecordingStore, id: string) => {
+    const staged = path.join(store.dir, `${id}.json.new`);
+    mkdirSync(staged);
+    return () => rmSync(staged, { recursive: true });
+  };
 
   async function replay(overrides: Partial<CaptureDeps>) {
     const t = setup(overrides, { autoRecord: false });
@@ -229,6 +251,28 @@ describe('CaptureService', () => {
     expect(t.service.state().phase).toBe('watching');
   });
 
+  it('adds the other boards to games linked before it kept them, and changes nothing when that fails', async () => {
+    const lobby = [{ placement: 1, level: 9, units: [] }];
+    let fail = true;
+    const asked: string[] = [];
+    const linker: CaptureDeps['linker'] = {
+      account: async (riotId) => ({ puuid: 'p', riotId }), find: async () => undefined,
+      lobby: async (id) => { asked.push(id); if (fail) throw new Error('Riot is down'); return lobby; },
+    };
+    const t = setup({ linker }, { puuid: 'p', autoRecord: false });
+    const base = { startedAt: 0, endedAt: 1, trigger: 'manual', encoder: 'libx264', monitor: 0, status: 'linked' } as const;
+    const old = t.store.save({ ...base, id: recordingId(0), file: 'a.mp4', match });
+    const full = t.store.save({ ...base, id: recordingId(5000), file: 'b.mp4', match: { ...match, matchId: 'NA1_2', lobby: [] } });
+    const before = JSON.stringify(t.store.list());
+    await t.service.fillLobbies();
+    expect(JSON.stringify(t.store.list())).toBe(before);
+    fail = false;
+    await t.service.fillLobbies();
+    expect(t.store.get(old.id)).toEqual({ ...old, match: { ...match, lobby } });
+    expect(t.store.get(full.id)).toEqual(full);
+    expect(asked).toEqual(['NA1_1', 'NA1_1']);
+  });
+
   it('keeps retrying until Riot publishes the match, then gives up after the window', async () => {
     const t = setup();
     t.setFound(undefined);
@@ -282,6 +326,95 @@ describe('CaptureService', () => {
     expect(rec.warning).toMatch(/stopped unexpectedly: boom/);
     expect(rec.status).toBe('linked');
     expect(t.service.state().phase).toBe('watching');
+  });
+
+  it('keeps recording games when the details of one cannot be saved, and saves those later', async () => {
+    const t = setup();
+    await t.service.init();
+    t.setGame(42);
+    await t.service.poll();
+    const release = block(t.store, t.service.recordings()[0].id);
+    t.setGame();
+    await t.service.poll();
+    expect(t.service.state().phase).toBe('watching');
+    expect(t.service.recordings()).toMatchObject([{ status: 'linked', file: expect.stringMatching(/mp4$/) }]);
+    t.advance(60_000);
+    t.setGame(43);
+    await t.service.poll();
+    expect([t.service.state().phase, t.service.recordings().length]).toEqual(['recording', 2]);
+    release();
+    t.setGame();
+    await t.service.poll();
+    await t.service.linkPending();
+    expect(new RecordingStore(t.store.dir).list().map((rec) => rec.status)).toEqual(['linked', 'linked']);
+  });
+
+  it('plays, reads and deletes a recording by the details that wait to be saved', async () => {
+    const t = setup({}, { autoRecord: false });
+    await t.service.init();
+    const { id } = await t.service.start();
+    const release = block(t.store, id);
+    await t.service.stop();
+    expect(t.store.get(id)).toMatchObject({ file: `${id}.mp4` });
+    t.service.startReading(id);
+    await vi.waitFor(() => expect(t.service.recordings()[0].read?.status).toBe('done'));
+    release();
+    await t.service.close();
+    expect(new RecordingStore(t.store.dir).get(id)).toMatchObject({ file: `${id}.mp4`, read: { status: 'done' } });
+    block(t.store, id);
+    t.store.save({ ...t.store.get(id)!, thumbnail: `${id}.jpg` });
+    expect(t.service.remove(id)).toBe(true);
+    expect([t.service.recordings(), readdirSync(t.store.dir)]).toEqual([[], [`${id}.json.new`]]);
+  });
+
+  it('neither deletes a recording nor closes while it is being saved', async () => {
+    let done = () => {};
+    const t = setup({ thumbnail: () => new Promise((resolve) => { done = () => resolve(false); }) }, { autoRecord: false });
+    await t.service.init();
+    const { id } = await t.service.start();
+    void t.service.stop();
+    await vi.waitFor(() => expect(t.service.state().phase).toBe('saving'));
+    await settle();
+    const again = t.service.stop();
+    expect(() => t.service.remove(id)).toThrow(/still being saved/);
+    let closed = false;
+    const closing = t.service.close().then(() => { closed = true; });
+    await settle();
+    expect(closed).toBe(false);
+    done();
+    await closing;
+    expect((await again)?.id).toBe(id);
+    expect(await t.service.stop()).toBeUndefined();
+    expect(t.store.get(id)!.status).not.toBe('saving');
+    expect(t.service.remove(id)).toBe(true);
+  });
+
+  it('gives a recording an earlier version recovered its length, and converts it before reading', async () => {
+    let convert = false;
+    const seen: string[] = [];
+    const t = setup({
+      remux: async (input, output) => { if (convert) { writeFileSync(output, 'mp4'); rmSync(input); } return convert; },
+      readTimeline: async (video) => { seen.push(path.extname(video)); return timeline; },
+    }, { autoRecord: false });
+    const id = recordingId(0);
+    t.store.save({ id, startedAt: 1000, endedAt: 1000, file: `${id}.mkv`, trigger: 'auto', encoder: 'libx264', monitor: 0, status: 'unmatched' });
+    writeFileSync(t.store.pathOf(`${id}.mkv`), 'video');
+    await t.service.init();
+    expect(t.store.get(id)!.endedAt).toBe(91_000);
+    convert = true;
+    t.service.startReading(id);
+    await vi.waitFor(() => expect(t.store.get(id)).toMatchObject({ file: `${id}.mp4`, read: { status: 'done' } }));
+    expect(seen).toEqual(['.mp4']);
+  });
+
+  it('finds the MP4 of a recording that was cut off before it was noted down', async () => {
+    const t = setup();
+    const id = recordingId(0);
+    t.store.save({ id, startedAt: 0, file: `${id}.mkv`, trigger: 'auto', encoder: 'libx264', monitor: 0, status: 'saving' });
+    writeFileSync(t.store.pathOf(`${id}.mp4`), 'mp4');
+    await t.service.init();
+    // Its end was never noted, and without one it could not be linked to its match.
+    expect(t.service.recordings()).toMatchObject([{ file: `${id}.mp4`, endedAt: 90_000, warning: expect.stringContaining('stopped') }]);
   });
 
   it('reads a linked game by itself and serves the timeline until the recording is deleted', async () => {

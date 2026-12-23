@@ -19,15 +19,19 @@ interface Props {
   /** Other messages the player began wait: for the rounds they could mention to be shown again, or for room in the box. */
   aside?: 'rounds' | 'room';
   onDraft: (text: string) => void;
-  onSent: (text: string) => void;
+  /** Called when a message goes out. What it returns is called once it has arrived. */
+  onSending: (text: string) => () => void;
   /** The rest of the game, from this second on, is hidden. */
   hiddenFrom?: number;
+  /** Earlier talk that can give away what is hidden is shown, because the player asked for it. */
+  uncovered: boolean;
+  onUncover: () => void;
   /** The first words of a message about this round. */
   opening: string;
 }
 
 /** Going over the game with an AI, beside its video. */
-export function ReviewChat({ recording, rounds, round, time, onSeek, draft, aside, onDraft, onSent, hiddenFrom, opening }: Props) {
+export function ReviewChat({ recording, rounds, round, time, onSeek, draft, aside, onDraft, onSending, hiddenFrom, uncovered, onUncover, opening }: Props) {
   const { chat, apps, app, lessons: saved, error, findApps, pick, send, retry, stop, clear, addLesson, removeLesson } = useChat(recording);
   const log = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
@@ -36,8 +40,7 @@ export function ReviewChat({ recording, rounds, round, time, onSeek, draft, asid
   const answering = chat?.answering;
   const messages = chat?.messages ?? [];
   // An exchange from before the rest was hidden can give it away, and so can a lesson from this game.
-  const [uncovered, setUncovered] = useState(false);
-  const spoils = hiddenFrom === undefined || uncovered ? -1 : messages.findLastIndex((m) => m.from === 'player' && (m.hiddenFrom ?? Infinity) > hiddenFrom);
+  const spoils = hiddenFrom === undefined || uncovered ? -1 : messages.findLastIndex((m) => m.from === 'player' && (m.uncovered || (m.hiddenFrom ?? Infinity) > hiddenFrom));
   const next = messages.findIndex((m, i) => i > spoils && m.from === 'player');
   const from = spoils < 0 ? 0 : next < 0 ? messages.length : next;
   const lessons = hiddenFrom === undefined || uncovered ? saved : saved.filter((l) => l.recording !== recording);
@@ -49,9 +52,10 @@ export function ReviewChat({ recording, rounds, round, time, onSeek, draft, asid
   }, [messages.length, answering?.text, answering?.doing, chat?.problem]);
 
   const ask = async (text: string) => {
-    if (!app || answering || !text.trim()) return;
+    if (!app || answering || chat?.unsaved || !text.trim()) return;
     atEnd.current = true;
-    if (await send(text, Math.round(time), hiddenFrom)) onSent(text);
+    const arrived = onSending(text);
+    if (await send(text, Math.round(time), hiddenFrom, uncovered || undefined)) arrived();
   };
 
   const lesson = (text: string) => {
@@ -103,7 +107,7 @@ export function ReviewChat({ recording, rounds, round, time, onSeek, draft, asid
         {spoils >= 0 && (
           <div className="chat-covered">
             <p>You already talked about this game, and that can give away what is still hidden.</p>
-            <button type="button" className="chat-again" onClick={() => setUncovered(true)}>Show it anyway</button>
+            <button type="button" className="chat-again" onClick={onUncover}>Show it anyway</button>
           </div>
         )}
         {messages.slice(from).map((message, i) => (message.from === 'player' ? (
@@ -144,7 +148,7 @@ export function ReviewChat({ recording, rounds, round, time, onSeek, draft, asid
       )}
       {app && (
         <form className="chat-write" onSubmit={(e) => { e.preventDefault(); void ask(draft); }}>
-          {aside && <p className="chat-small">{aside === 'room' ? 'Another message you started is kept. It comes back once this box is empty.' : 'The message you started is kept. It comes back once the rounds you had seen are revealed again.'}</p>}
+          {aside && <p className="chat-small">{aside === 'room' ? 'Another message you started is kept. It comes back once this box is empty.' : 'The message you started is kept. It comes back once everything you could see then is showing again.'}</p>}
           <textarea
             id="chat-draft"
             aria-label="Message"
@@ -166,7 +170,7 @@ export function ReviewChat({ recording, rounds, round, time, onSeek, draft, asid
             </select>
             {answering
               ? <button type="button" aria-label="Stop" title="Stop" onClick={() => void stop()}><Square size={13} fill="currentColor" /></button>
-              : <button type="submit" aria-label="Send" title="Send" disabled={!draft.trim()}><ArrowUp size={17} /></button>}
+              : <button type="submit" aria-label="Send" title="Send" disabled={!draft.trim() || chat?.unsaved}><ArrowUp size={17} /></button>}
           </div>
         </form>
       )}

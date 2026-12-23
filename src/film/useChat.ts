@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Chat, ChatApp, ChatAppId, Lesson } from '../capture/api';
 
 const POLL_MS = 400;
+/** How often to ask whether an answer has been saved by now. */
+const UNSAVED_MS = 2_000;
 const APP_KEY = 'hexline.chat.app';
 
 async function request<T>(path: string, method = 'GET', body?: object): Promise<T> {
@@ -12,6 +14,20 @@ async function request<T>(path: string, method = 'GET', body?: object): Promise<
 }
 
 const remembered = () => { try { return localStorage.getItem(APP_KEY); } catch { return null; } };
+
+/**
+ * Whether the player asked to see earlier talk that can give away what is hidden. That was about what had been said by
+ * then: whoever hides rounds again may have talked about them since.
+ */
+export function useUncovered(hiddenFrom?: number): [boolean, () => void] {
+  const [uncovered, setUncovered] = useState(false);
+  const [before, setBefore] = useState(hiddenFrom);
+  if (before !== hiddenFrom) {
+    setBefore(hiddenFrom);
+    if (hiddenFrom === undefined || hiddenFrom < (before ?? Infinity)) setUncovered(false);
+  }
+  return [uncovered && hiddenFrom !== undefined, () => setUncovered(true)];
+}
 
 /** The review conversation about one recording, the apps that can hold it, and the lessons kept from all of them. */
 export function useChat(recording: string) {
@@ -38,11 +54,11 @@ export function useChat(recording: string) {
 
   // Asking again and again works the same in the desktop app and the browser, and an answer goes on while nobody looks.
   useEffect(() => {
-    if (!chat?.answering) return;
+    if (!chat?.answering && !chat?.unsaved) return;
     let live = true;
     const timer = setTimeout(() => {
       request<Chat>(path).then((next) => { if (live) setChat(next); }, () => { if (live) setChat({ ...chat }); });
-    }, POLL_MS);
+    }, chat.answering ? POLL_MS : UNSAVED_MS);
     return () => { live = false; clearTimeout(timer); };
   }, [chat, path]);
 
@@ -55,7 +71,7 @@ export function useChat(recording: string) {
       setPicked(id);
       try { localStorage.setItem(APP_KEY, id); } catch { /* remembered until the page closes */ }
     },
-    send: (text: string, second: number, hiddenFrom?: number) => attempt(async () => setChat(await request<Chat>(path, 'POST', { app, text, second, hiddenFrom }))),
+    send: (text: string, second: number, hiddenFrom?: number, uncovered?: true) => attempt(async () => setChat(await request<Chat>(path, 'POST', { app, text, second, hiddenFrom, uncovered }))),
     retry: (hiddenFrom?: number) => attempt(async () => setChat(await request<Chat>(path, 'POST', { app, hiddenFrom }))),
     stop: () => attempt(async () => setChat(await request<Chat>(`${path}/stop`, 'POST'))),
     clear: () => attempt(async () => setChat(await request<Chat>(path, 'DELETE'))),

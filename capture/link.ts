@@ -1,9 +1,24 @@
 import { RANKED_QUEUE, type RiotClient, type RiotMatch } from '../kb/riotClient';
-import type { LinkedMatch } from '../src/capture/api';
+import type { BoardUnit, LinkedMatch } from '../src/capture/api';
 
 export type { LinkedMatch } from '../src/capture/api';
 
+const PLAYERS = 8;
+
 type MatchInfo = RiotMatch['info'];
+
+const lastBoard = (units: MatchInfo['participants'][number]['units'] = []): BoardUnit[] =>
+  units.map((u) => ({ id: u.character_id, star: u.tier, items: u.itemNames ?? [] }));
+
+/**
+ * Everyone else's last board. Who they are stays behind. The player is told apart by their placement, as the account
+ * Hexline is set to may have changed since. Nothing unless there is one board for each of the eight places.
+ */
+export function otherBoards(info: MatchInfo, placement: number): LinkedMatch['lobby'] {
+  const all = [...info.participants].sort((a, b) => a.placement - b.placement);
+  if (all.length !== PLAYERS || !all.every((p, i) => p.placement === i + 1) || !all[placement - 1]) return undefined;
+  return all.filter((p) => p.placement !== placement).map((p) => ({ placement: p.placement, level: p.level, units: lastBoard(p.units) }));
+}
 
 /**
  * When a match ran. `gameCreation` is the start; `game_datetime` is close to
@@ -53,7 +68,8 @@ export async function findMatch(client: RiotClient, puuid: string, recording: { 
     placement: me.placement,
     level: me.level,
     lastRound: me.last_round,
-    units: (me.units ?? []).map((u) => ({ id: u.character_id, star: u.tier, items: u.itemNames ?? [] })),
+    units: lastBoard(me.units),
     traits: (me.traits ?? []).filter((t) => t.tier_current > 0).map((t) => ({ id: t.name, units: t.num_units, tier: t.tier_current })),
+    lobby: otherBoards(hit.info, me.placement),
   };
 }

@@ -19,11 +19,13 @@
  * window, so that everything around it can line up with its edges.
  */
 .film {
-  --side: 208px; --top: 12px; --bar-height: 62px; --land: 190px;
-  --video: min(100vw - 2 * var(--side), (100dvh - var(--bar) - var(--top) - var(--bar-height) - var(--land)) * 16 / 9);
+  --side: 208px; --top: 12px; --bar-height: 62px; --land: 190px; --notice: 0px;
+  --video: min(100vw - 2 * var(--side), (100dvh - var(--bar) - var(--top) - var(--bar-height) - var(--land) - var(--notice)) * 16 / 9);
   display: grid; isolation: isolate; min-height: 0; padding-top: var(--top);
   grid-template: "facts video lobby" auto "bar bar bar" var(--bar-height) "seek seek seek" minmax(0, 1fr) / minmax(0, 1fr) var(--video) minmax(0, 1fr);
 }
+/* The line about notes takes its room from the video, not from the landscape. */
+.film:has(.film-notice) { --notice: 38px; }
 .film-video { grid-area: video; position: relative; z-index: -1; aspect-ratio: 16 / 9; }
 .film-video video { display: block; width: 100%; height: 100%; border-radius: 16px; background: #000; cursor: pointer; box-shadow: 0 22px 60px var(--shade); }
 /* Still showing a moment that has just been hidden. */
@@ -71,7 +73,7 @@
 /* With the panel open, its width comes off the video, and the round is one line. */
 .film[data-panel] {
   --panel: 376px; --bar-height: 48px; --facts: 44px; --land: 178px;
-  --video: min(100vw - var(--panel) - 3 * var(--gutter), (100dvh - var(--bar) - var(--top) - var(--facts) - var(--bar-height) - var(--land)) * 16 / 9);
+  --video: min(100vw - var(--panel) - 3 * var(--gutter), (100dvh - var(--bar) - var(--top) - var(--facts) - var(--bar-height) - var(--land) - var(--notice)) * 16 / 9);
   grid-template: "video panel" auto "facts panel" var(--facts) "bar panel" var(--bar-height) "seek panel" minmax(0, 1fr) / minmax(0, 1fr) var(--panel);
   column-gap: var(--gutter); padding-inline: var(--gutter); padding-bottom: 12px;
 }
@@ -142,6 +144,10 @@
 .chart-round b:not([class]) { color: var(--muted); font-weight: 450; }
 .chart-note { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
 
+/* The line about notes makes the video lower than eight full rows of the lobby. */
+@media (max-height: 780px) {
+  .film:has(.film-notice) .standings[data-short] { --row: 40px; }
+}
 @media (max-width: 1240px), (max-height: 720px) {
   .film { --side: 154px; --top: 8px; --bar-height: 50px; --land: 156px; }
   .game-bar h1 ~ time { display: none; }
@@ -152,6 +158,7 @@
   .facts dl div { gap: 6px; }
   .film-lobby { padding-left: 14px; }
   .standings[data-short] { --row: 40px; }
+  .film:has(.film-notice) .standings[data-short] { --row: 38px; }
   .standings[data-short] .face { width: 30px; }
   .film-actions .text-button, .film-actions .button--plain { padding-inline: 9px; }
   .film[data-panel] { --panel: 328px; --bar-height: 42px; --facts: 40px; --land: 140px; }

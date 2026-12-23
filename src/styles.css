@@ -102,6 +102,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .button svg { flex: none; }
 
 /* A small action inside text. */
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .text-button { display: inline-flex; align-items: center; gap: 7px; padding: 6px 0; border: 0; background: none; color: var(--accent); font-size: 14px; font-weight: 600; }
 .text-button:hover { text-decoration: underline; }
 .text-button svg { flex: none; }

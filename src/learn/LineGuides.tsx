@@ -89,7 +89,7 @@ export function LineGuides({ data, boards, id, select, practice }: {
       <div>
         <h1>{guide.title}</h1>
         <p>{guide.pace}</p>
-        {guide.practice && <button className="button button--primary" onClick={() => practice(guide.practice!)}>Practice this line <ArrowRight size={16}/></button>}
+        <button className="button button--primary" onClick={() => practice(guide.practice)}>Practice this line <ArrowRight size={16}/></button>
       </div>
       <div className="guide-team">
         <ul className="guide-core" aria-label="Core units and their items">{guide.core.map(([name, items]) => <Champion key={name} data={data} name={name} items={items}/>)}</ul>

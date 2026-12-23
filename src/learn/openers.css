@@ -1,0 +1,62 @@
+/* What you have, then the first board and the last one side by side. */
+.opener { display: grid; grid-template-columns: minmax(270px, 340px) minmax(0, 1fr); gap: clamp(28px, 4vw, 64px); }
+.practice .opener-hand > p { margin-top: 12px; color: var(--ink); font-size: 16px; }
+.opener-pool { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 4px; margin-bottom: 8px; }
+.practice .opener-pool button { padding: 5px 0 4px; border-radius: 12px; color: var(--muted); font-size: 12px; line-height: 1.1; }
+.opener-pool .hex-art { width: 68%; margin: 0 auto 4px; }
+.practice .opener-pool button:hover { background: color-mix(in oklab, var(--ink) 7%, transparent); color: var(--ink); }
+.practice .opener-pool button[aria-pressed="true"] { background: color-mix(in oklab, var(--accent) 34%, transparent); color: var(--ink); }
+.opener-parts { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; margin: 18px 0 14px; }
+.practice .opener-parts button { position: relative; aspect-ratio: 1; border-radius: 9px; background: var(--raised); font-size: 12px; opacity: .6; }
+.practice .opener-parts button:hover { opacity: 1; }
+.practice .opener-parts button:not([data-n="0"]) { opacity: 1; box-shadow: 0 0 0 2.5px var(--accent); }
+.opener-parts img { display: block; width: 100%; border-radius: 9px; }
+.opener-parts b { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 19px; height: 19px; border-radius: 99px; background: var(--accent); color: var(--dark); font-size: 13px; }
+
+.opener-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.practice .opener-list button { padding: 7px 14px; border-radius: 99px; background: color-mix(in oklab, var(--ink) 8%, transparent); color: var(--muted); font-size: 14px; font-weight: 600; }
+.practice .opener-list button:hover { color: var(--ink); background: color-mix(in oklab, var(--ink) 14%, transparent); }
+.practice .opener-list button[aria-pressed="true"] { background: var(--one); color: var(--dark); }
+.opener-list span { margin-left: 8px; font-weight: 500; }
+.opener-ends { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 clamp(20px, 2.6vw, 44px); margin-top: 26px; }
+.opener-ends > section { display: grid; grid-template-rows: subgrid; grid-row: span 4; align-content: start; }
+.practice .opener-ends section > p { margin: 8px 0 14px; color: var(--ink); }
+.opener-ends .hex-board { width: 100%; }
+.opener-ends section + section .hex { --ground: color-mix(in oklab, var(--two) 17%, var(--sky)); }
+.opener-ends .hex[data-lit="true"], .opener-ends section + section .hex[data-lit="true"] { --ground: var(--ink); }
+.practice .opener-ends .opener-ready { margin: 22px 0 0; }
+.opener-into { display: flex; flex-wrap: wrap; gap: 2px 16px; align-self: start; }
+.practice .opener-into button { padding: 3px 0 4px; border-bottom: 2.5px solid transparent; color: var(--muted); font-size: 15px; font-weight: 600; }
+.practice .opener-into button:hover { color: var(--ink); }
+.practice .opener-into button[aria-pressed="true"] { border-color: var(--two); color: var(--ink); }
+
+.opener-path { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 24px clamp(24px, 3vw, 48px); margin-top: 30px; }
+.practice .opener-path p { margin-top: 8px; color: var(--ink); }
+.opener-path ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px 18px; margin: 12px 0 0; padding: 0; list-style: none; }
+.opener-path li { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; line-height: 1.25; }
+.opener-path li b { display: block; color: var(--ink); font-weight: 620; }
+.opener-item { flex: none; display: grid; place-items: center; width: 36px; aspect-ratio: 1; border-radius: 9px; background: var(--raised); font-size: 12px; overflow: hidden; }
+.opener-item img { width: 100%; }
+.opener-more { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 16px; }
+.practice .opener-source { margin-top: 28px; font-size: 13px; }
+.opener-source a { color: var(--accent); font-weight: 600; }
+
+@media (max-width: 1240px), (max-height: 720px) {
+  .opener { grid-template-columns: 270px minmax(0, 1fr); gap: 24px; margin-top: 8px; }
+  .opener-hand h1 { font-size: 28px; }
+  .practice .opener-hand > p { margin-top: 8px; font-size: 14px; }
+  .opener-pool { gap: 3px 2px; }
+  .opener-parts { margin: 12px 0 8px; }
+  .opener-pool .hex-art { width: 60%; }
+  .practice .opener-list button { padding: 5px 11px; font-size: 13px; }
+}
+/* Two boards need about 900px, or their names collide. */
+@media (max-width: 1240px) {
+  .opener-ends { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 18px; }
+  .opener-ends > section { grid-template-rows: none; grid-row: auto; }
+  .opener-ends section + section { margin-top: 28px; }
+  .opener-ends .hex-board { width: min(100%, 560px); }
+  .opener-path { grid-template-columns: 1fr 1fr; }
+  .opener-path section:first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 860px) { .opener { grid-template-columns: minmax(0, 1fr); } }

@@ -14,10 +14,20 @@ export const comps = {
     items: [['Jeweled Gauntlet', "Guinsoo's Rageblade"], ['Gargoyle Stoneplate', 'Spirit Visage']],
     front: ['Yorick', 'Olaf', 'Swain', 'Galio', 'Locke'], back: ['Kayle', 'Bard', 'Mel'],
   },
+  vayne: {
+    name: 'Juggernaut Vayne', duo: ['Vayne', 'Zac'], early: ['Samira', 'Gragas', 'Braum'],
+    items: [["Guinsoo's Rageblade", 'Last Whisper'], ['Gargoyle Stoneplate', 'Spirit Visage']],
+    front: ['Zac', 'Yorick', 'Olaf', 'Taric', 'Pyke', 'Graves'], back: ['Vayne', 'Gnar'],
+  },
   qiyana: {
     name: 'True Damage', duo: ['Qiyana', 'Gragas'], early: [],
     items: [['Edge of Night', 'Hand Of Justice'], ['Gargoyle Stoneplate', 'Spirit Visage']],
     front: ['Gragas', 'Qiyana', 'Ekko', 'Kennen', "K'Sante"], back: ['Evelynn', 'Aurora', 'Graves'],
+  },
+  jax: {
+    name: 'Bodyguard Jax', duo: ['Jax', 'Nasus'], early: [],
+    items: [['Spear of Shojin', "Titan's Resolve"], ['Spirit Visage', "Warmog's Armor"]],
+    front: ['Nasus', 'Jax', "K'Sante", 'Leona', 'Kennen', 'Lillia', 'Vi'], back: ['Seraphine'],
   },
   ashe: {
     name: 'Beach Pop', duo: ['Ashe', 'Annie'], early: [],
@@ -39,6 +49,9 @@ export function champion(s: Run, id: Unit) {
 /** Who holds the carry items. The first copy of the 4-cost carry takes them. */
 export const fieldedCarry = (s: Run) => s.copies.carry ? 'carry' : 'holder';
 
+/** The early tank leaves for the 4-cost one's first copy, except on the line that has room for both. */
+export const fieldsTank = (s: Run) => s.line === 'ahri' || !s.copies.wall;
+
 export type Piece = { name: string; stars: number; items: string[]; role?: Unit };
 export type Formation = { front: Piece[]; back: Piece[] };
 
@@ -56,6 +69,10 @@ export function board(s: Run): Formation {
       front: [tank, carry, ally('Ekko', 2), ally('Kennen', 2), ally('Lillia', 2)],
       back: [ally('Evelynn', 2)],
     };
+    if (s.line === 'jax') return {
+      front: [tank, carry, ally("K'Sante"), ally('Kennen', 2), ally('Lillia', 2), ...(s.level >= 7 ? [ally('Leona')] : [])],
+      back: [ally('Seraphine', 2)],
+    };
     if (s.line === 'ashe') return {
       front: [tank, ally('Taric', 2), ...(s.level >= 7 ? [ally('Zac')] : [])],
       back: [carry, ally('Lulu'), ally('Syndra'), ally('Ziggs', 2)],
@@ -68,11 +85,20 @@ export function board(s: Run): Formation {
   const carry = piece(fieldedCarry(s), 0);
   if (s.line === 'kayle') {
     // Yorick replaces Renekton on the first copy.
-    const front = [piece(s.copies.wall ? 'wall' : 'tank', 1), piece('support'), ally('Olaf', 2), ally('Swain')];
+    const front = [piece(fieldsTank(s) ? 'tank' : 'wall', 1), piece('support'), ally('Olaf', 2), ally('Swain')];
     const back = [carry, ally('Bard')];
     if (s.level >= 7) front.push(ally('Locke'));
     if (s.level >= 8) back.push(ally('Mel'));
     if (s.level >= 9) front.push(ally('Smeech'));
+    return { front, back };
+  }
+  if (s.line === 'vayne') {
+    // Zac replaces Gragas on the first copy. Pyke needs 85 gold after a fight, so Braum keeps that slot.
+    const front = [piece(fieldsTank(s) ? 'tank' : 'wall', 1), piece('support'), ally('Olaf', 2), ally('Taric', 2)];
+    const back = [carry, ally('Gnar', 2)];
+    if (s.level >= 7) front.push(ally('Graves'));
+    if (s.level >= 8) front.push(ally('Yorick'));
+    if (s.level >= 9) back.push(ally('Twisted Fate'));
     return { front, back };
   }
   const flex = s.copies.wall ? piece('wall', 1) : ally('Lillia', 2);

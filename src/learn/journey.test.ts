@@ -55,6 +55,55 @@ describe('Kayle', () => {
   });
 });
 
+describe('Vayne', () => {
+  it('unlocks both 4-costs at level 7, so nothing arrives before then', () => {
+    let s = startRun('vayne');
+    expect(s).toMatchObject({ level: 6, gold: 52, hp: 83 });
+    const names = (r: Run) => [...board(r).front, ...board(r).back].map(p => p.name);
+    expect(names(s)).toEqual(['Gragas', 'Braum', 'Olaf', 'Taric', 'Samira', 'Gnar']);
+    s = take(take(s, 'hold').after, 'hold').after;
+    expect(s).toMatchObject({ level: 7, copies: { carry: 0, wall: 0 } });
+    // Vayne needs five star levels of Rock or Trickshot. Zac needs five different Beach Pop or Juggernaut champions.
+    const field = [...board(s).front, ...board(s).back];
+    expect(field.filter(p => ['Olaf', 'Gnar', 'Samira'].includes(p.name)).reduce((n, p) => n + p.stars, 0)).toBeGreaterThanOrEqual(5);
+    expect(names(s).filter(n => ['Gragas', 'Braum', 'Olaf', 'Taric', 'Graves'].includes(n))).toHaveLength(5);
+    const hit = names({ ...s, level: 9, copies: { ...s.copies, carry: 1, wall: 1 } });
+    expect(hit).toEqual(expect.arrayContaining(['Vayne', 'Zac', 'Twisted Fate']));
+    expect(hit).not.toContain('Samira');
+    expect(hit).not.toContain('Gragas');
+  });
+});
+
+describe('a tank that has left the board', () => {
+  it.each(['kayle', 'vayne'] as const)('no longer softens fights on the %s line', line => {
+    const s: Run = { ...startRun(line), turn: 3, level: 8 };
+    const at = (tank: number, wall: number) => pressure({ ...s, copies: { ...s.copies, tank, wall } });
+    expect(at(3, 0)).toBeLessThan(at(2, 0));
+    expect(at(3, 1)).toBe(at(2, 1));
+  });
+});
+
+describe('a run that is over', () => {
+  it('is told in the past, with nothing left to buy or roll for', () => {
+    const plans: Plan['id'][][] = [['hold', 'level', 'light'], ['deep', 'level', 'hold'], ['light', 'level', 'hold'], ['all', 'deep', 'level', 'hold'], ['level', 'hold']];
+    let ended = 0;
+    for (const line of lineIds) for (const fragile of [true, false]) for (const deal of [0, 1, 2, 3]) for (const rivals of [undefined, [{ carry: 8, star: 20 }], [{ star: 9, guard: 9 }], [{ star: 5 }]]) for (const wanted of plans) {
+      let s: Run = { ...startRun(line, fragile, deal), ...(rivals && { rivals }) };
+      const history = [];
+      while (!finished(s)) {
+        const options = choices(s);
+        const next = playTurn(s, wanted.map(id => options.find(p => p.id === id)).find(Boolean) ?? options[0]);
+        history.push(next);
+        s = next.after;
+      }
+      ended++;
+      expect(`${lesson(history.at(-1)!)} ${recap(history)}`, `${line} ${fragile} ${deal} ${wanted}`)
+        .not.toMatch(/keep rolling|can still|you can now|you can start|waiting buys|gold you save now|before the next decision|next chunk|matters more than interest|can you afford|would you spend|your backup|riskier|would hitting|buy you time to/i);
+    }
+    expect(ended).toBe(lineIds.length * 2 * 4 * 4 * plans.length);
+  });
+});
+
 describe('roll scenarios', () => {
   it('isolates the purchase price, lost interest and scripted HP saved by 4-2', () => {
     const s = startRun('ahri');
@@ -154,7 +203,7 @@ describe('roll scenarios', () => {
   });
 
   it('estimates pace from current copies without using scripted outcomes or advancing the run', () => {
-    for (const line of ['qiyana', 'ashe', 'draven'] as const) {
+    for (const line of lineIds.filter(id => lines[id].cost)) {
       const s = startRun(line);
       const result = samplePace(s)!;
       expect(result.deadline).toBe(tempoGoal(s)!.both);

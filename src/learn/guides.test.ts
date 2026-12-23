@@ -36,7 +36,6 @@ describe('line guides', () => {
     const craftable = new Set(parts.flatMap(a => parts.map(b => combine(a, b))));
     for (const g of guides) {
       for (const [name, items] of g.core) expect(items.filter(i => !craftable.has(i)), name).toEqual([]);
-      if (!g.practice) continue;
       expect(guideFor(g.practice)).toBe(g);
       expect(g.core[0][0]).toBe(comps[g.practice].duo[0]);
       expect(g.core.map(([name]) => name)).toContain(comps[g.practice].duo[1]);

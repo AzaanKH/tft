@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { existsSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { READER_VERSION, type CaptureState, type Encoder, type Filmstrip, type LinkedMatch, type Phase, type TestResult, type Timeline } from '../src/capture/api';
 import type { Recording, RecordOptions } from './ffmpeg';
@@ -20,12 +20,16 @@ export interface CaptureSettings {
 export interface Linker {
   account(riotId: string): Promise<{ puuid: string; riotId: string }>;
   find(puuid: string, recording: { start: number; end: number }): Promise<LinkedMatch | undefined>;
+  /** The other players' last boards, for games linked before Hexline kept them. */
+  lobby?(matchId: string, placement: number): Promise<LinkedMatch['lobby']>;
 }
 
 export interface CaptureDeps {
   findGame(): Promise<number | undefined>;
   record(options: RecordOptions): Recording;
   remux(input: string, output: string): Promise<boolean>;
+  /** Length in seconds, for a recording that was cut off before its end was noted. */
+  duration(video: string): Promise<number | undefined>;
   thumbnail(input: string, atSeconds: number, output: string): Promise<boolean>;
   filmstrip(input: string, seconds: number, signal: AbortSignal): Promise<Filmstrip | undefined>;
   meanLuma(image: string): Promise<number | undefined>;
@@ -59,7 +63,7 @@ export class CaptureService extends EventEmitter {
   private settings: CaptureSettings = { autoRecord: true, monitor: 0 };
   private phase: Phase = 'starting';
   private gameRunning = false;
-  private current?: { meta: RecordingMeta; recording: Recording; stopping: boolean };
+  private current?: { meta: RecordingMeta; recording: Recording; stopping?: Promise<RecordingMeta> };
   private test?: TestResult;
   private ffmpeg?: string;
   private polling = false;
@@ -68,6 +72,10 @@ export class CaptureService extends EventEmitter {
   private strips = new Map<string, { abort: AbortController; job: Promise<Filmstrip | undefined> }>();
   private testing = false;
   private readonly inFlight = new Set<string>();
+  /** Recordings whose files are being worked on. */
+  private readonly finishing = new Map<string, Promise<void>>();
+  /** Until the recording that was stopped is ready. */
+  private stopping?: Promise<RecordingMeta>;
   private timers: NodeJS.Timeout[] = [];
   private readonly now: () => number;
 
@@ -90,8 +98,11 @@ export class CaptureService extends EventEmitter {
     }
     for (const meta of this.store.list()) {
       if (meta.status === 'recording' || meta.status === 'saving') {
-        meta.endedAt ??= meta.startedAt;
         await this.finalize(meta, 'Hexline stopped while this was recording.');
+      } else if (meta.endedAt === meta.startedAt && existsSync(this.store.pathOf(meta.file))) {
+        // Recovered by an earlier version, which left it without a length. No match fits in that.
+        await this.noteEnd(meta);
+        this.store.save(meta);
       }
     }
     this.phase = this.settings.autoRecord ? 'watching' : 'paused';
@@ -100,10 +111,13 @@ export class CaptureService extends EventEmitter {
 
   /** Starts the process watcher and the linker. */
   run(): void {
-    this.timers.push(setInterval(() => void this.poll(), POLL_MS));
-    this.timers.push(setInterval(() => void this.linkPending().then(() => this.readPending()), LINK_EVERY_MS));
-    void this.poll();
-    void this.linkPending().then(() => this.readPending());
+    // Whatever goes wrong in one round, the next one tries again.
+    const poll = () => void this.poll().catch(() => {});
+    const link = () => void this.linkPending().then(() => this.readPending()).catch(() => {});
+    this.timers.push(setInterval(poll, POLL_MS), setInterval(link, LINK_EVERY_MS));
+    poll();
+    link();
+    void this.fillLobbies().catch(() => {});
   }
 
   async close(): Promise<void> {
@@ -111,7 +125,9 @@ export class CaptureService extends EventEmitter {
     this.timers = [];
     this.reading?.abort.abort();
     this.cancelStrips();
-    if (this.current) await this.stop();
+    await this.stop();
+    await Promise.allSettled(this.finishing.values());
+    for (let i = 0; i < 12 && !this.store.flush(); i += 1) await new Promise((resolve) => setTimeout(resolve, 250));
   }
 
   state(): CaptureState {
@@ -136,6 +152,7 @@ export class CaptureService extends EventEmitter {
     if (this.polling) return;
     this.polling = true;
     try {
+      this.store.flush();
       const running = (await this.deps.findGame()) !== undefined;
       if (running) this.cancelStrips();
       if (running !== this.gameRunning) {
@@ -162,7 +179,7 @@ export class CaptureService extends EventEmitter {
     };
     this.cancelStrips();
     const recording = this.deps.record({ encoder, monitor: this.settings.monitor, output: this.store.pathOf(meta.file) });
-    this.current = { meta, recording, stopping: false };
+    this.current = { meta, recording };
     this.phase = 'recording';
     this.store.save(meta);
     this.changed();
@@ -178,33 +195,64 @@ export class CaptureService extends EventEmitter {
   }
 
   async stop(): Promise<RecordingMeta | undefined> {
-    const current = this.current;
-    if (!current || current.stopping) return current?.meta;
-    current.stopping = true;
-    await current.recording.stop();
-    this.current = undefined;
-    current.meta.endedAt = this.now();
-    await this.finalize(current.meta);
-    return current.meta;
+    const { current } = this;
+    if (!current) return this.stopping;
+    return current.stopping ??= this.stopping = (async () => {
+      await current.recording.stop();
+      this.current = undefined;
+      current.meta.endedAt = this.now();
+      await this.finalize(current.meta);
+      return current.meta;
+    })().finally(() => { this.stopping = undefined; });
   }
 
   /** Remux to MP4, take a thumbnail, and queue the link. */
   private async finalize(meta: RecordingMeta, note?: string): Promise<void> {
     this.phase = 'saving';
+    try { await this.hold(meta.id, this.finish(meta, note)); }
+    finally {
+      this.phase = this.settings.autoRecord ? 'watching' : 'paused';
+      this.changed();
+    }
+    if (meta.status === 'linking') void this.link(meta.id).catch(() => {});
+  }
+
+  /** Nothing is deleted, and Hexline does not close, while this goes on. */
+  private async hold(id: string, work: Promise<void>): Promise<void> {
+    this.finishing.set(id, work);
+    try { await work; }
+    finally { this.finishing.delete(id); }
+  }
+
+  /** Makes the MP4 of a recording that does not have one yet. */
+  private async convert(meta: RecordingMeta): Promise<void> {
+    if (!meta.file.endsWith('.mkv')) return;
+    const mkv = this.store.pathOf(meta.file);
+    const mp4 = meta.file.replace(/\.mkv$/, '.mp4');
+    // Hexline can have stopped after making the MP4 and before noting it down.
+    if (existsSync(mkv) ? await this.deps.remux(mkv, this.store.pathOf(mp4)) : existsSync(this.store.pathOf(mp4))) meta.file = mp4;
+  }
+
+  private async noteEnd(meta: RecordingMeta): Promise<void> {
+    if (meta.endedAt && meta.endedAt > meta.startedAt) return;
+    const video = this.store.pathOf(meta.file);
+    const length = await this.deps.duration(video);
+    // Without a length, the last time it was written to is when it stopped.
+    meta.endedAt = length ? meta.startedAt + length * 1000 : Math.max(meta.startedAt, statSync(video).mtimeMs);
+  }
+
+  private async finish(meta: RecordingMeta, note?: string): Promise<void> {
     meta.status = 'saving';
     this.store.save(meta);
     this.changed();
-    const mkv = this.store.pathOf(meta.file);
-    if (meta.file.endsWith('.mkv') && existsSync(mkv)) {
-      const mp4 = meta.file.replace(/\.mkv$/, '.mp4');
-      if (await this.deps.remux(mkv, this.store.pathOf(mp4))) meta.file = mp4;
-    }
+    await this.convert(meta);
     const video = this.store.pathOf(meta.file);
     if (!existsSync(video)) {
       meta.status = 'failed';
       meta.note = note ?? 'No video was written.';
     } else {
-      const seconds = ((meta.endedAt ?? meta.startedAt) - meta.startedAt) / 1000;
+      await this.noteEnd(meta);
+      const seconds = (meta.endedAt! - meta.startedAt) / 1000;
       const thumb = `${meta.id}.jpg`;
       // Two minutes in is past the loading screen; short clips use their middle.
       if (await this.deps.thumbnail(video, Math.min(120, seconds / 2), this.store.pathOf(thumb))) meta.thumbnail = thumb;
@@ -213,9 +261,6 @@ export class CaptureService extends EventEmitter {
       meta.warning = note;
     }
     this.store.save(meta);
-    this.phase = this.settings.autoRecord ? 'watching' : 'paused';
-    this.changed();
-    if (meta.status === 'linking') void this.link(meta.id);
   }
 
   /** Retries every recording still waiting for its match; gives up after the link window. */
@@ -224,10 +269,25 @@ export class CaptureService extends EventEmitter {
     this.linking = true;
     try {
       for (const meta of this.store.list()) {
-        if (meta.status === 'linking') await this.link(meta.id);
+        // Whatever keeps one from being read or saved, the next round tries again.
+        if (meta.status === 'linking') await this.link(meta.id).catch(() => {});
       }
     } finally {
       this.linking = false;
+    }
+  }
+
+  /** Fetches the other boards of games that lack them. A failure changes nothing: it is tried again on the next start. */
+  async fillLobbies(): Promise<void> {
+    const { linker } = this.deps;
+    if (!linker?.lobby) return;
+    for (const { id, match } of this.store.list()) {
+      if (!match || match.lobby) continue;
+      try {
+        const lobby = await linker.lobby(match.matchId, match.placement);
+        const latest = this.store.get(id);
+        if (lobby && latest?.match) this.changed(this.store.save({ ...latest, match: { ...latest.match, lobby } }));
+      } catch { return; }
     }
   }
 
@@ -279,7 +339,7 @@ export class CaptureService extends EventEmitter {
     // Riot can take a while to answer: the recording may have been read or deleted meanwhile.
     const latest = this.store.get(id);
     if (!latest) return undefined;
-    meta.read = latest.read;
+    Object.assign(meta, { read: latest.read, file: latest.file });
     this.changed(this.store.save(meta));
     return meta;
   }
@@ -311,7 +371,7 @@ export class CaptureService extends EventEmitter {
     const seconds = elapsed > 0 ? elapsed : this.store.timeline(meta.id)?.rounds.at(-1)?.end;
     if (!seconds) return;
     const strip = await this.deps.filmstrip(this.store.pathOf(meta.file), seconds, signal);
-    if (!strip?.frames.length || signal.aborted || !this.store.get(meta.id)) return;
+    if (!strip?.frames.length || signal.aborted || !this.store.has(meta.id)) return;
     this.store.saveFilmstrip(meta.id, strip);
     return strip;
   }
@@ -321,7 +381,7 @@ export class CaptureService extends EventEmitter {
     if (this.reading || this.current || this.gameRunning) return;
     const next = this.store.list().find((meta) => meta.status === 'linked'
       && (!meta.read || (meta.read.status === 'done' && meta.read.version !== READER_VERSION)));
-    if (next) void this.read(next.id, false);
+    if (next) void this.read(next.id, false).catch(() => {});
   }
 
   /** Starts reading one recording by hand, linked or not, and again if it was read before. */
@@ -330,7 +390,7 @@ export class CaptureService extends EventEmitter {
     if (this.current?.meta.id === id) throw new Error('Stop the recording before reading it.');
     // A recording stopped by hand can be of the game still being played, and reviews are for finished ones.
     if (this.gameRunning) throw new Error('Reading starts once the game is closed.');
-    void this.read(id, true);
+    void this.read(id, true).catch(() => {});
     return { started: true };
   }
 
@@ -342,19 +402,26 @@ export class CaptureService extends EventEmitter {
     this.changed();
     let result: RecordingMeta['read'];
     try {
+      if (meta.file.endsWith('.mkv')) {
+        // One that was cut off cannot be read before it is converted.
+        await this.hold(id, this.convert(meta));
+        const latest = this.store.get(id);
+        if (latest) this.store.save({ ...latest, file: meta.file });
+      }
       const timeline = await this.deps.readTimeline(this.store.pathOf(meta.file), (progress) => {
         reading.progress = progress;
         this.changed();
       }, reading.abort.signal);
-      if (this.store.get(id)) this.store.saveTimeline(id, timeline);
+      if (this.store.has(id)) this.store.saveTimeline(id, timeline);
       result = { status: 'done', version: READER_VERSION };
     } catch (error) {
       if (!reading.abort.signal.aborted) result = { status: 'failed', note: error instanceof Error ? error.message : String(error) };
     }
     this.reading = undefined;
-    const latest = this.store.get(id);
-    if (latest && result) this.store.save({ ...latest, read: result });
-    this.changed();
+    try {
+      const latest = this.store.get(id);
+      if (latest && result) this.store.save({ ...latest, read: result });
+    } finally { this.changed(); }
   }
 
   async updateSettings(update: Partial<Pick<CaptureSettings, 'riotId' | 'autoRecord' | 'monitor'>>): Promise<CaptureState> {
@@ -418,6 +485,7 @@ export class CaptureService extends EventEmitter {
 
   remove(id: string): boolean {
     if (this.current?.meta.id === id) throw new Error('Stop the recording before deleting it.');
+    if (this.finishing.has(id)) throw new Error('This recording is still being saved. Try again in a moment.');
     if (this.reading?.id === id) this.reading.abort.abort();
     this.strips.get(id)?.abort.abort();
     const removed = this.store.remove(id);

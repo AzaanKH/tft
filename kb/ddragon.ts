@@ -39,6 +39,13 @@ export async function fetchDdragon(version = 'latest'): Promise<DdragonData> {
   return { version: resolved, champions, traits, items };
 }
 
+/** Every augment in the live set, with Riot's own text. */
+export async function fetchAugments(version: string): Promise<{ id: string; name: string; description?: string; image?: { full: string } }[]> {
+  const response = await fetch(`${BASE}/cdn/${version}/data/en_US/tft-augments.json`);
+  if (!response.ok) throw new Error(`Data Dragon ${version} tft-augments: HTTP ${response.status}`);
+  return Object.values(((await response.json()) as { data: Record<string, { id: string; name: string; description?: string; image?: { full: string } }> }).data);
+}
+
 /** Set ids carry the set number as a standalone run of digits: DA_Sett19, DA_19_Ahri. */
 export function inSet(id: string, setNumber: number): boolean {
   return new RegExp(`(?<!\\d)${setNumber}(?!\\d)`).test(id);

@@ -2,8 +2,9 @@ import path from 'node:path';
 import { clientFromEnv } from '../kb/riotClient';
 import { createApps } from './apps';
 import { createChats } from './chat';
-import { ffmpegVersion, filmstrip, meanLuma, probeEncoder, remuxToMp4, startRecording, thumbnail } from './ffmpeg';
-import { findMatch } from './link';
+import { claim } from './claim';
+import { duration, ffmpegVersion, filmstrip, meanLuma, probeEncoder, remuxToMp4, startRecording, thumbnail } from './ffmpeg';
+import { findMatch, otherBoards } from './link';
 import { findGame } from './process';
 import { readTimeline } from './reader/read';
 import type { Capture } from './routes';
@@ -14,8 +15,10 @@ import { RecordingStore } from './store';
  * The capture service wired to the real ffmpeg, process list and Riot API.
  * Paths are absolute from `root` (the project folder), because the desktop
  * app can start at Windows sign-in with some other working directory.
+ * Fails when another Hexline has the recordings folder.
  */
-export function createCapture(root: string, recordingsDir = path.join(root, 'recordings')): Capture {
+export async function createCapture(root: string, recordingsDir = path.join(root, 'recordings')): Promise<Capture> {
+  await claim(recordingsDir);
   try {
     process.loadEnvFile(path.join(root, '.env'));
   } catch { /* linking reports the missing key */ }
@@ -31,6 +34,7 @@ export function createCapture(root: string, recordingsDir = path.join(root, 'rec
         return { puuid: account.puuid, riotId: `${account.gameName}#${account.tagLine}` };
       },
       find: (puuid, recording) => findMatch(client, puuid, recording),
+      lobby: async (matchId, placement) => otherBoards((await client.match(matchId)).info, placement),
     };
   } catch (error) {
     linkerProblem = error instanceof Error ? error.message : String(error);
@@ -41,6 +45,7 @@ export function createCapture(root: string, recordingsDir = path.join(root, 'rec
     findGame: () => findGame(),
     record: startRecording,
     remux: remuxToMp4,
+    duration,
     thumbnail,
     filmstrip,
     meanLuma,

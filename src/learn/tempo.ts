@@ -1,14 +1,15 @@
-import { blocked, choices, finished, full, lines, playTurn, stage, type Run } from './journey';
+import { blocked, choices, finished, full, playTurn, stage, type Line, type Run } from './journey';
 
 // Coaching checkpoints, not observed hit times. Each one includes that round's paid shops.
-const goals = {
+const goals: Partial<Record<Line, { first: string; both: string }>> = {
   qiyana: { first: '4-2', both: '4-5' },
+  jax: { first: '4-2', both: '4-5' },
   ashe: { first: '4-2', both: '4-5' },
   draven: { first: '4-5', both: '5-1' },
 };
 
 export function tempoGoal(s: Run) {
-  return s.line === 'ahri' || s.line === 'kayle' ? undefined : goals[s.line];
+  return goals[s.line];
 }
 
 export function tempoHint(s: Run) {

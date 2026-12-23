@@ -1,14 +1,17 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { fetchTftData, ingest } from './cdragon';
 import { comparePatch, latestPatch, openDb } from './db';
 import { storeDiff } from './diff';
-import { fetchDdragon, ingestDdragon } from './ddragon';
+import { readAugments } from './augments';
+import { fetchAugments, fetchDdragon, ingestDdragon } from './ddragon';
 import { exportPatch, mirrorImages } from './export';
 import { ingestNotes } from './notes';
 import { clientFromEnv, crawl, RANKED_QUEUE } from './riot';
 import { itemHolderStats, sampleSize, traitStats, unitStats, type StatRow } from './stats';
+import { learnStrength } from './strength';
+import type { ExplorerData } from '../src/explorer/data';
 
 const USAGE = `Usage: npm run kb -- <command>
 
@@ -26,6 +29,12 @@ const USAGE = `Usage: npm run kb -- <command>
   stats items <character_id> [--min 20]
   export [patch] [--out public/data]
                             Write the explorer's snapshot of a patch (default: newest) for the app to load
+  strength [patch] [--out public/data]
+                            Learn what wins from an exported snapshot, for the app's "Who wins?" page.
+                            export does this too
+  augments [patch] [--out public/data]
+                            Read what each augment gives from Riot's public list, for "Who wins?".
+                            export does this too
   status                    Show what the knowledge base holds
 
   crawl tiers: challenger, grandmaster, master, diamond, emerald, platinum, gold, silver, bronze, iron`;
@@ -39,6 +48,20 @@ function table(rows: StatRow[]) {
     win: `${(row.winRate * 100).toFixed(1)}%`,
     play: `${(row.playRate * 100).toFixed(1)}%`,
   })));
+}
+
+function writeStrength(data: ExplorerData, out: string) {
+  const model = learnStrength(data);
+  writeFileSync(path.join(out, `strength-${data.patch}.json`), JSON.stringify(model));
+  console.log(`Learned from ${model.games} games. On games it hadn't seen, it picked 1st over 2nd ${(model.close * 100).toFixed(1)}% of the time.`);
+}
+
+async function writeAugments(data: ExplorerData, version: string, out: string) {
+  const list = readAugments(await fetchAugments(version), data, version);
+  const images = await mirrorImages({ ...data, units: [], traits: [], items: list.augments.map(({ id, name, image }) => ({ id, name, kind: 'augment', image })),
+    imageBase: `https://ddragon.leagueoflegends.com/cdn/${version}/img` }, path.join(out, 'img'));
+  writeFileSync(path.join(out, `augments-${data.patch}.json`), JSON.stringify(list));
+  console.log(`${list.augments.length} augments, ${list.augments.filter(a => a.gifts.length).length} give something "Who wins?" can place. ${images.failed.length} icons unavailable.`);
 }
 
 async function main() {
@@ -180,6 +203,24 @@ async function main() {
       writeFileSync(path.join(values.out, `${patch}.json`), JSON.stringify(data));
       writeFileSync(path.join(values.out, 'index.json'), JSON.stringify({ patches: [patch] }));
       console.log(`Wrote ${data.boards.length} boards from ${data.matches.length} matches to ${values.out}`);
+      try {
+        if (version) await writeAugments(data, version, values.out);
+        writeStrength(data, values.out);
+      } catch (error) {
+        console.log(`Skipped "Who wins?": ${error instanceof Error ? error.message : error}`);
+      }
+      break;
+    }
+    case 'augments': {
+      const patch = args[0] ?? requirePatch();
+      const row = db.prepare('SELECT cdragon_version FROM patches WHERE patch = ?').get(patch) as { cdragon_version: string } | undefined;
+      if (!row?.cdragon_version.startsWith('ddragon ')) throw new Error(`Run "npm run kb -- static ${patch}" first.`);
+      await writeAugments(JSON.parse(readFileSync(path.join(values.out, `${patch}.json`), 'utf8')) as ExplorerData, row.cdragon_version.slice(8), values.out);
+      break;
+    }
+    case 'strength': {
+      const patch = args[0] ?? requirePatch();
+      writeStrength(JSON.parse(readFileSync(path.join(values.out, `${patch}.json`), 'utf8')) as ExplorerData, values.out);
       break;
     }
     case 'status': {
