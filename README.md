@@ -63,15 +63,18 @@ dev server:
 npm run capture   # in a second terminal, next to npm run dev; then open the Capture tab
 ```
 
-The capture service watches for the game process (`League of Legends.exe`, which TFT runs in), records the
+The capture service records while a game is on. TFT's client (`TFTClient-Win64-Shipping.exe`) is one program for the lobby
+and the games, so Hexline also follows the log it writes (`%LOCALAPPDATA%\TFT\Saved\Logs\TFT.log`): a game's map is loaded
+from a server, the lobby's is not. If the log says nothing for a minute, TFT being open counts as a game. It only reads the log, and keeps
+nothing from it. If you stop a recording by hand, the rest of that game is not recorded. It records the
 screen with ffmpeg's Desktop Duplication grabber and the first hardware encoder that works (NVENC, AMF, Quick Sync,
 else x264), and saves `recordings/<time>.mp4` with a `.json` sidecar. After the game it polls Riot's match API for
 the TFT match that overlaps the recording (Riot publishes it once the whole lobby finishes) and stores its id,
 placement, level and final board. Recordings are about 1.8 GB per 35-minute game at 1440p.
 
 Once a recording is linked, Hexline reads it into Film room's timeline: round starts, gold, level and your health, plus the
-health and level of the other seven players, one look per second. This runs by itself while the game is closed (about 1–2 minutes for a 28-minute 1440p game) and stops if
-you open the game. Games read by an older version of the reader are read again once. **Read video** in the Capture tab does the same by hand, also for unlinked recordings. The result is
+health and level of the other seven players, one look per second. This runs by itself between games (about 1–2 minutes for a 28-minute 1440p game) and stops when
+a game starts. Games read by an older version of the reader are read again once. **Read video** in the Capture tab does the same by hand, also for unlinked recordings. The result is
 saved as `recordings/<time>.timeline.json`.
 
 The reader (`capture/reader/`) compares HUD digits with templates taken from a real Set 19 recording at 2560×1440. It
@@ -86,7 +89,7 @@ The header opens the six sections and, in the desktop app, is also the window's 
 
 In **Film room**, the health landscape along the bottom is the seek bar: drag it, or focus it and use the arrow keys, Page Up and Page Down for the next and previous round, and Space to play. **Frames** adds small pictures above it. Opening a game requests
 a preview for every 90 seconds of it from ffmpeg through `GET /api/recordings/<id>/filmstrip`. The timeline works while they load
-and if they are unavailable. Preview generation stops when a game opens or a recording starts. Hexline keeps the previews
+and if they are unavailable. Preview generation stops when a game starts or a recording starts. Hexline keeps the previews
 in `recordings/<time>.filmstrip.json` and removes them with the recording.
 
 To go over a recorded game with an AI, press **Review with AI** under the video. It uses the Claude Code or Codex sign-in on this computer, not an API key ([how it works](docs/learning.md#review-a-game-in-film-room)). To do it from another app, press **Connect an AI** in the header.

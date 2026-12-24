@@ -59,7 +59,7 @@ function Online({ snapshot, call, data, onOpenFilm }: { snapshot: CaptureSnapsho
   const { state, recordings } = snapshot;
   const empty = state.current ? 'This recording shows up here once it is saved.'
     : state.phase !== 'starting' && !isReady(state) ? 'No recordings yet. Your games show up here once the setup above works.'
-      : state.settings.autoRecord ? 'No recordings yet. Start a TFT game: it records by itself and shows up here when the game closes.'
+      : state.settings.autoRecord ? 'No recordings yet. Start a TFT game: it records by itself and shows up here when the game is over.'
         : 'No recordings yet. Turn on automatic recording and play a game, or press Record now.';
   const [error, setError] = useState<string>();
   const act = async (run: () => Promise<unknown>) => {
@@ -108,7 +108,7 @@ function Console({ state, act, call }: { state: CaptureState; act: Act; call: Ca
   if (recording) {
     title = 'Recording';
     detail = state.current?.trigger === 'auto'
-      ? 'It stops by itself when the game closes.'
+      ? 'It stops by itself when the game ends.'
       : 'Recording by hand: it keeps going until you stop it.';
   } else if (state.phase === 'saving') {
     title = 'Saving the last game';
@@ -119,9 +119,12 @@ function Console({ state, act, call }: { state: CaptureState; act: Act; call: Ca
   } else if (!ready) {
     title = 'Not ready to record';
     detail = 'Fix the setup below first.';
+  } else if (state.settings.autoRecord && state.skipping) {
+    title = 'Not recording this game';
+    detail = 'You stopped it by hand. Your next game records by itself.';
   } else if (state.settings.autoRecord) {
-    title = state.gameRunning ? 'Game open' : 'Waiting for a game';
-    detail = `Recording starts when the game loads and stops when it closes. ${inDesktopApp() ? 'Closing this window keeps Hexline recording from the tray.' : 'Keep the capture service running while you play.'}`;
+    title = state.gameRunning ? 'In a game' : 'Waiting for a game';
+    detail = `Recording starts when a game loads and stops when you leave it. ${inDesktopApp() ? 'Closing this window keeps Hexline recording from the tray.' : 'Keep the capture service running while you play.'}`;
   } else {
     title = 'Automatic recording is off';
     detail = 'Games are not recorded unless you start a recording by hand.';

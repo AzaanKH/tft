@@ -102,7 +102,7 @@ export interface RecordingMeta {
   endedAt?: number;
   encoder: Encoder;
   monitor: number;
-  /** Started because the game process appeared (and stops when it exits), or by hand. */
+  /** Started because a game started (and stops when it ends), or by hand. */
   trigger: 'auto' | 'manual';
   status: RecordingStatus;
   bytes?: number;
@@ -129,7 +129,10 @@ export interface TestResult {
 
 export interface CaptureState {
   phase: Phase;
+  /** A game is being played. TFT being open is not enough. */
   gameRunning: boolean;
+  /** Recording was stopped by hand during this game: the rest of it is not recorded. */
+  skipping?: boolean;
   current?: RecordingMeta;
   /** The recording being read now, and how far along it is (0 to 1). */
   reading?: { id: string; progress: number };

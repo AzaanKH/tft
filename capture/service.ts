@@ -9,7 +9,7 @@ export interface CaptureSettings {
   /** Riot ID as Name#TAG, and the PUUID it resolved to. */
   riotId?: string;
   puuid?: string;
-  /** Start recording when the game process appears. */
+  /** Start recording when a game starts. */
   autoRecord: boolean;
   /** Monitor index for Desktop Duplication: 0 is the primary display. */
   monitor: number;
@@ -25,6 +25,7 @@ export interface Linker {
 }
 
 export interface CaptureDeps {
+  /** Defined while a game is being played. TFT being open is not enough: its lobby is the same program. */
   findGame(): Promise<number | undefined>;
   record(options: RecordOptions): Recording;
   remux(input: string, output: string): Promise<boolean>;
@@ -48,21 +49,29 @@ export const LINK_WINDOW_MS = 60 * 60_000;
 export const LINK_EVERY_MS = 60_000;
 export const POLL_MS = 3_000;
 const TEST_SECONDS = 3;
+/** A recording that ends by itself this soon would do so again right away. */
+const TOO_SHORT_MS = 30_000;
+const RETRY_MS = 60_000;
 
 /**
  * Records the game while it runs and links each recording to its Riot match.
  *
- *   watching ──game starts──▶ recording ──game exits──▶ saving ──▶ watching
+ *   watching ──game starts──▶ recording ──game ends───▶ saving ──▶ watching
  *                                                         └─▶ recording: linking ──▶ linked | unmatched
  *
  * Linking runs per recording in the background, so the next game can start
  * recording while the last one waits for Riot. A linked recording is then read
- * into a timeline, one at a time and only while the game is closed.
+ * into a timeline, one at a time and never during a game.
  */
 export class CaptureService extends EventEmitter {
   private settings: CaptureSettings = { autoRecord: true, monitor: 0 };
   private phase: Phase = 'starting';
   private gameRunning = false;
+  /** Recording was stopped by hand during this game. */
+  private skipping = false;
+  /** Automatic recordings of this game that ended right after they started, and when to try again. */
+  private failures = 0;
+  private retryAt = 0;
   private current?: { meta: RecordingMeta; recording: Recording; stopping?: Promise<RecordingMeta> };
   private test?: TestResult;
   private ffmpeg?: string;
@@ -135,6 +144,7 @@ export class CaptureService extends EventEmitter {
     return {
       phase: this.phase,
       gameRunning: this.gameRunning,
+      skipping: this.skipping,
       current: this.current?.meta,
       reading: this.reading && { id: this.reading.id, progress: this.reading.progress },
       settings: { ...settings, linked: Boolean(puuid) },
@@ -147,7 +157,7 @@ export class CaptureService extends EventEmitter {
     return this.store.list();
   }
 
-  /** One look at the process list: start when the game appears, stop an automatic recording when it exits. */
+  /** One look at the game: start when it starts, stop an automatic recording when it ends. */
   async poll(): Promise<void> {
     if (this.polling) return;
     this.polling = true;
@@ -157,11 +167,13 @@ export class CaptureService extends EventEmitter {
       if (running) this.cancelStrips();
       if (running !== this.gameRunning) {
         this.gameRunning = running;
+        if (!running) { this.skipping = false; this.failures = 0; this.retryAt = 0; }
         this.changed();
       }
-      // Decoding video competes with the game; an automatic read starts over once the game closes.
+      // Decoding video competes with the game; an automatic read starts over once the game is over.
       if (running && this.reading && !this.reading.byHand) this.reading.abort.abort();
-      if (running && !this.current && this.settings.autoRecord && this.phase === 'watching') await this.start('auto');
+      if (running && !this.current && this.settings.autoRecord && this.phase === 'watching'
+        && !this.skipping && this.now() >= this.retryAt) await this.start('auto');
       if (!running && this.current?.meta.trigger === 'auto') await this.stop();
     } finally {
       this.polling = false;
@@ -188,6 +200,7 @@ export class CaptureService extends EventEmitter {
       if (this.current?.meta === meta && !this.current.stopping) {
         this.current = undefined;
         meta.endedAt = this.now();
+        if (trigger === 'auto' && meta.endedAt - startedAt < TOO_SHORT_MS) this.retryAt = meta.endedAt + RETRY_MS * 2 ** this.failures++;
         await this.finalize(meta, `Recording stopped unexpectedly: ${lastLine(stderr) || 'ffmpeg exited'}`);
       }
     });
@@ -197,6 +210,8 @@ export class CaptureService extends EventEmitter {
   async stop(): Promise<RecordingMeta | undefined> {
     const { current } = this;
     if (!current) return this.stopping;
+    // Stopped by hand, or it would not be running: without this, the next look at the game would start another one.
+    this.skipping = this.gameRunning;
     return current.stopping ??= this.stopping = (async () => {
       await current.recording.stop();
       this.current = undefined;
@@ -389,7 +404,7 @@ export class CaptureService extends EventEmitter {
     if (this.reading) throw new Error('Another recording is being read. Try again when it finishes.');
     if (this.current?.meta.id === id) throw new Error('Stop the recording before reading it.');
     // A recording stopped by hand can be of the game still being played, and reviews are for finished ones.
-    if (this.gameRunning) throw new Error('Reading starts once the game is closed.');
+    if (this.gameRunning) throw new Error('Reading starts once your game is over.');
     void this.read(id, true).catch(() => {});
     return { started: true };
   }
@@ -444,6 +459,7 @@ export class CaptureService extends EventEmitter {
     }
     if (update.autoRecord !== undefined) {
       this.settings.autoRecord = Boolean(update.autoRecord);
+      if (this.settings.autoRecord) this.skipping = false;
       if (this.phase === 'watching' || this.phase === 'paused') this.phase = this.settings.autoRecord ? 'watching' : 'paused';
     }
     this.persist();

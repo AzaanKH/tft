@@ -138,7 +138,7 @@ async function start() {
     if (state.phase === 'starting') return { icon: 'off', label: 'Starting' };
     if (!state.checks.ffmpeg || !state.checks.encoder) return { icon: 'off', label: 'Not ready: open Hexline to finish setup' };
     if (!state.settings.autoRecord) return { icon: 'off', label: 'Automatic recording is off' };
-    return { icon: 'idle', label: state.gameRunning ? 'Game open' : 'Waiting for a game' };
+    return { icon: 'idle', label: state.skipping ? 'Not recording this game' : state.gameRunning ? 'In a game' : 'Waiting for a game' };
   };
 
   let lastIcon: IconState | undefined;

@@ -5,20 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { recordArgs, type Recording, type RecordOptions } from './ffmpeg';
 import { READER_VERSION, type Filmstrip, type Timeline } from '../src/capture/api';
 import { matchWindow, otherBoards, pickMatch, type LinkedMatch } from './link';
-import { parseTasklist } from './process';
 import { parseRange, route, type Capture } from './routes';
 import { allowed, hostName } from './server';
 import { CaptureService, LINK_WINDOW_MS, type CaptureDeps } from './service';
 import { recordingId, RecordingStore } from './store';
-
-describe('parseTasklist', () => {
-  it('finds the game and ignores the no-match message', () => {
-    const csv = '"League of Legends.exe","21044","Console","1","1,402,112 K"\r\n';
-    expect(parseTasklist(csv)).toBe(21044);
-    expect(parseTasklist('INFO: No tasks are running which match the specified criteria.\r\n')).toBeUndefined();
-    expect(parseTasklist('"LeagueClient.exe","100","Console","1","90 K"')).toBeUndefined();
-  });
-});
 
 describe('recordArgs', () => {
   it('feeds GPU frames straight to NVENC and downloads them for x264', () => {
@@ -303,6 +293,49 @@ describe('CaptureService', () => {
     expect(t.service.state().phase).toBe('recording');
   });
 
+  it('leaves the rest of a game alone once you stop recording it, and records the next one', async () => {
+    const t = setup();
+    await t.service.init();
+    t.setGame(42);
+    await t.service.poll();
+    await t.service.stop();
+    await t.service.poll();
+    expect(t.recorded).toHaveLength(1);
+    expect(t.service.state()).toMatchObject({ phase: 'watching', gameRunning: true, skipping: true });
+    t.setGame();
+    await t.service.poll();
+    expect(t.service.state().skipping).toBe(false);
+    // TFT stays open between games: the next one is in the same program.
+    t.advance(60_000);
+    t.setGame(42);
+    await t.service.poll();
+    expect(t.recorded).toHaveLength(2);
+    // Turning automatic recording on says you do want this one.
+    await t.service.stop();
+    await t.service.updateSettings({ autoRecord: true });
+    t.advance(60_000);
+    await t.service.poll();
+    expect(t.recorded).toHaveLength(3);
+  });
+
+  it('waits longer each time before it tries again when recording keeps failing', async () => {
+    const t = setup();
+    await t.service.init();
+    t.setGame(42);
+    for (let i = 0; i < 60; i++) {
+      await t.service.poll();
+      if (t.service.state().phase === 'recording') { t.crash(); await settle(); await settle(); }
+      t.advance(30_000);
+    }
+    // Half an hour of a game, looked at every 30 seconds.
+    expect(t.recorded).toHaveLength(5);
+    t.setGame();
+    await t.service.poll();
+    t.setGame(42);
+    await t.service.poll();
+    expect(t.recorded).toHaveLength(6);
+  });
+
   it('keeps the video and explains when there is no Riot ID', async () => {
     const t = setup({}, {});
     await t.service.init();
@@ -439,7 +472,7 @@ describe('CaptureService', () => {
     await t.service.poll();
     await t.service.stop();
     const [{ id }] = t.service.recordings();
-    expect(() => t.service.startReading(id)).toThrow('once the game is closed');
+    expect(() => t.service.startReading(id)).toThrow('once your game is over');
     t.setGame(undefined);
     await t.service.poll();
     t.service.startReading(id);

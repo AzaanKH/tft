@@ -5,7 +5,7 @@ import { createChats } from './chat';
 import { claim } from './claim';
 import { duration, ffmpegVersion, filmstrip, meanLuma, probeEncoder, remuxToMp4, startRecording, thumbnail } from './ffmpeg';
 import { findMatch, otherBoards } from './link';
-import { findGame } from './process';
+import { createGameFinder } from './process';
 import { readTimeline } from './reader/read';
 import type { Capture } from './routes';
 import { CaptureService, type Linker } from './service';
@@ -42,7 +42,7 @@ export async function createCapture(root: string, recordingsDir = path.join(root
 
   const store = new RecordingStore(recordingsDir);
   const service = new CaptureService(store, {
-    findGame: () => findGame(),
+    findGame: createGameFinder(),
     record: startRecording,
     remux: remuxToMp4,
     duration,

@@ -51,6 +51,14 @@ describe('Capture tab', () => {
     expect(screen.getByText(/it records by itself/)).toBeTruthy();
   });
 
+  it('says that the rest of a game is left alone after a stop by hand', () => {
+    render(<CaptureView onOpenFilm={onOpenFilm} />);
+    FakeSource.last!.push(snapshot({ gameRunning: true, skipping: true }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Not recording this game');
+    FakeSource.last!.push(snapshot({ gameRunning: true }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('In a game');
+  });
+
   it('shows a live recording and stops it', async () => {
     render(<CaptureView onOpenFilm={onOpenFilm} />);
     FakeSource.last!.push(snapshot({
@@ -58,7 +66,7 @@ describe('Capture tab', () => {
       current: { id: 'x', file: 'x.mkv', startedAt: Date.now() - 65_000, encoder: 'h264_nvenc', monitor: 0, trigger: 'auto', status: 'recording' },
     }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^Recording1:0\d$/);
-    expect(screen.getByText('It stops by itself when the game closes.')).toBeTruthy();
+    expect(screen.getByText('It stops by itself when the game ends.')).toBeTruthy();
     expect(screen.getByText('This recording shows up here once it is saved.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Stop recording/ }));
     await act(async () => {});
