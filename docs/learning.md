@@ -220,6 +220,17 @@ Below the question, **Your board in** the round you are watching lists every uni
 
 **What waited on your item bench** shows which items sat out two fights or more, as lines along the rounds from 2-1 on. Click one to watch the fight where it began. Two of the same item can't be told apart, so a line says that there always was one of them. **Units** in Film room lists the item bench of the round you are on. Waiting can be right, so ask yourself what each item was waiting for.
 
+#### Compare your last games
+
+Press **Your last games** at the top of Match report once two games have been read. It puts up to ten games under each other on one line of rounds, so that you can see what keeps happening and what happened only once. The four sentences on top choose what the chart shows. Click a round to watch it, or a game to open its report. On the keyboard, Tab goes to a game and the arrow keys go along its rounds.
+
+- **Health:** what each fight cost you. Below it, each stage is compared with what the other players in the same lobbies lost on average, because later stages cost everyone more. A stage is only named when it went the same way in more than half of your games and in at least three, by five health or more each time.
+- **Items:** how many components lay on your bench going into each fight, and which items sat out two fights or more.
+- **Gold:** what you had left going into each fight, after spending. Only gold from level 8 on is counted as kept, as saving before that is for your rolls.
+- **Level:** where you were ahead of or behind the middle player still in.
+
+If one game makes up most of a count, the sentence says so. A few games can't show why something happens or what it cost you: that is a question to take to the video. In your next game, pick one of the four and try to change only that.
+
 #### Hide what happens next
 
 Press **Hide what’s next** below the video to rethink a game without knowing how it went. Smaller windows show only the crossed-out eye. Hexline remembers the choice.

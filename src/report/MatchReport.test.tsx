@@ -57,7 +57,7 @@ describe('Match report', () => {
   });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
   const open = async (recordings: RecordingMeta[]) => {
-    const view = render(<MatchReport onSelect={() => {}} onFilm={onFilm} onCompare={onCompare} onCapture={onCapture} />);
+    const view = render(<MatchReport onSelect={() => {}} onAcross={() => {}} onFilm={onFilm} onCompare={onCompare} onCapture={onCapture} />);
     push({ recordings });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     return view;
@@ -135,5 +135,83 @@ describe('Match report', () => {
     await open([]);
     fireEvent.click(screen.getByRole('button', { name: 'Open Capture' }));
     expect(onCapture).toHaveBeenCalled();
+  });
+
+  describe('your last games', () => {
+    /** Health, level and gold going into each fight. The others lose 10 in stage 4, and are level 8. */
+    const played = (fights: [stage: string, hp: number, level: number, gold: number, waiting: number][]): Timeline => ({
+      rounds: [round('3-7', 0, 100, 100), ...fights.map(([stage, hp, level], i) => ({
+        ...round(stage, 10 * (i + 1), i ? fights[i - 1][1] : 100, hp, 0, level), board: { hexes: [1], at: 10 * (i + 1) + 8 }, bench: { items: Array(fights[i][4]).fill(data.items.find((x) => x.id.includes('_Component_'))?.id ?? 'X_Component_Bow') as string[] },
+      }))],
+      gold: fights.map(([, , , gold], i) => [10 * (i + 1) + 5, gold]), hp: [],
+      lobby: Array.from({ length: 7 }, () => ({ rounds: [80, ...fights.map((_, i) => (i === fights.length - 1 ? 70 : 80))].map((hp) => ({ hp, level: 8 })) })),
+    });
+    const games: Record<string, Timeline> = {
+      a: played([['4-1', 80, 7, 60, 2], ['4-2', 60, 8, 55, 1]]),
+      b: played([['4-1', 90, 8, 20, 0], ['4-2', 70, 8, 50, 0]]),
+      c: played([['4-1', 100, 7, 70, 0], ['4-2', 75, 8, 10, 0]]),
+    };
+    const across = async (ids: string[], onAcross = vi.fn(), onSelect = vi.fn()) => {
+      vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+        const id = /recordings\/(.)\/timeline/.exec(url)?.[1];
+        return id && !games[id] ? new Response('{}', { status: 500 }) : new Response(JSON.stringify(id ? games[id] : url === '/api/lessons' ? [] : url.endsWith('index.json') ? { patches: ['19.2'] } : data));
+      }));
+      render(<MatchReport across onSelect={onSelect} onAcross={onAcross} onFilm={onFilm} onCompare={onCompare} onCapture={onCapture} />);
+      push({ recordings: ids.map((id) => game({ id, match, read: { status: 'done', version: 9 } })) });
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+      return { onAcross, onSelect };
+    };
+    const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+
+    it('says what they have in common and opens the round behind it', async () => {
+      const { onAcross, onSelect } = await across(['a', 'b', 'c']);
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Your last 3 games');
+      const found = within(screen.getByRole('group', { name: 'What to compare' })).getAllByRole('button');
+      expect(found.map((b) => b.textContent)).toEqual([
+        'Stage 4 cost you more health than the others in 3 of 3 games',
+        'A component waited on your bench in 2 of 6 fights, 2 of them in one game',
+        // 60 and 70 gold at level 7 are saved for the rolls.
+        'From level 8 on you kept 50 gold or more in 2 of 4 fights',
+        'You were behind the lobby on level in 5 of 9 fights',
+      ]);
+      const [first] = screen.getAllByRole('region', { name: /^6th with/ });
+      expect(within(first).getAllByRole('button').map((b) => b.getAttribute('aria-label')).slice(1)).toEqual(['Watch 3-7', 'Watch 4-1, 20 health lost', 'Watch 4-2, 20 health lost']);
+      fireEvent.click(found[2]);
+      expect(screen.getByText(/2 of those 2 fights cost you health/)).toBeTruthy();
+      fireEvent.click(within(first).getByRole('button', { name: 'Watch 4-2, 55 gold left' }));
+      expect(onFilm).toHaveBeenLastCalledWith({ recording: 'a', second: 28.4 });
+      fireEvent.click(within(first).getByRole('button', { name: /^Open the report/ }));
+      expect([onSelect.mock.calls, onAcross.mock.calls]).toEqual([[['a']], [[false]]]);
+    });
+
+    it('goes along a game with the arrow keys', async () => {
+      await across(['a', 'b']);
+      const cells = within(screen.getAllByRole('region', { name: /^6th with/ })[0]).getAllByRole('button').slice(1);
+      expect(cells.map((c) => c.tabIndex)).toEqual([0, -1, -1]);
+      cells[0].focus();
+      fireEvent.keyDown(cells[0], { key: 'ArrowRight' });
+      expect(document.activeElement).toBe(cells[1]);
+      fireEvent.keyDown(cells[1], { key: 'ArrowLeft' });
+      expect(document.activeElement).toBe(cells[0]);
+    });
+
+    it('claims no habit from two games, and says when one is missing', async () => {
+      await across(['a', 'b', 'x']);
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Your last 2 games');
+      expect(screen.getByText(/It takes 3 games/)).toBeTruthy();
+      expect(screen.getByRole('alert').textContent).toMatch(/1 game could not be opened/);
+      games.x = games.c;
+      press('Try again');
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+      delete games.x;
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Your last 3 games');
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('needs two games', async () => {
+      await across(['a']);
+      expect(screen.queryByRole('group', { name: 'What to report on' })).toBeNull();
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^6th/);
+    });
   });
 });

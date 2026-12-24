@@ -15,7 +15,7 @@ export interface Places {
 export interface Game { id: string; units: RosterUnit[]; rounds: RoundReading[] }
 
 /** The shared draft: nobody fights. */
-const isCarousel = (stage: string) => stage[0] !== '1' && stage.endsWith('-4');
+export const isCarousel = (stage: string) => stage[0] !== '1' && stage.endsWith('-4');
 
 /** Every champion that has a name, the one with the most fights first. */
 export function placesOf(games: Game[]): Places[] {

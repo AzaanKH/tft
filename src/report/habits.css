@@ -1,0 +1,64 @@
+.report-view { margin-bottom: 18px; }
+.habits h1 { margin: 0 0 22px; font-size: clamp(28px, 3vw, 44px); font-weight: 650; line-height: 1.1; letter-spacing: -.03em; }
+/* What was found is also how you choose what the chart shows. */
+.habits-found { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.habits-found button { display: flex; align-items: flex-start; padding: 16px 18px 18px; border: 0; border-radius: 20px; background: none; color: var(--muted); font-size: 17px; font-weight: 600; line-height: 1.32; text-align: left; text-wrap: pretty; }
+.habits-found button:hover { color: var(--ink); }
+.habits-found [aria-pressed="true"] { background: color-mix(in oklab, var(--tone) 20%, transparent); color: var(--ink); }
+.habits [data-tone="health"] { --tone: var(--two); }
+.habits [data-tone="items"] { --tone: var(--one); }
+.habits [data-tone="gold"] { --tone: var(--gold); }
+.habits [data-tone="level"] { --tone: var(--good); }
+.habits [data-tone="behind"] { --tone: var(--bad); }
+.habits [data-tone="pale"] { --tone: color-mix(in oklab, var(--gold) 28%, transparent); }
+.habits-note { max-width: 84ch; min-height: 3em; margin: 20px 0 14px; color: var(--muted); font-size: 15px; line-height: 1.5; }
+
+.habits-chart { --names: 200px; display: grid; }
+.habits-chart section, .habits-rounds { display: grid; }
+.habits-chart section { grid-template-columns: var(--names) minmax(0, 1fr); border-top: 1px solid var(--line); }
+.habits-rounds, .habits-fights { grid-template-columns: repeat(var(--rounds), minmax(0, 1fr)); }
+.habits-rounds { margin-left: var(--names); padding-bottom: 6px; color: var(--muted); font-size: 13px; }
+.habits-rounds span { width: 0; white-space: nowrap; }
+.habits-game { display: flex; align-items: center; gap: 14px; min-width: 0; padding: 0; border: 0; background: none; text-align: left; }
+.habits-game strong { min-width: 66px; font-size: 40px; font-weight: 750; font-stretch: 85%; letter-spacing: -.05em; }
+.habits-game:hover strong { color: var(--accent); }
+.habits-game small { color: var(--muted); font-size: 13px; }
+.habits-carries { display: flex; gap: 5px; }
+.habits-fights { position: relative; display: grid; height: 84px; }
+.habits-fights button { position: relative; min-width: 0; padding: 0; border: 0; border-radius: 6px; background: none; }
+.habits-fights button:hover { background: color-mix(in oklab, var(--ink) 12%, transparent); }
+.habits-fights [data-new-stage] { box-shadow: -1px 0 color-mix(in oklab, var(--line) 60%, transparent); }
+.habits-fights i { position: absolute; inset: auto 14% 0; height: calc(62px * var(--size)); border-radius: 5px 5px 0 0; background: var(--tone); font-style: normal; }
+.habits-fights b { position: absolute; bottom: 100%; left: 50%; translate: -50% -2px; font-size: 13px; font-weight: 700; }
+/* Not the same as nothing. */
+.habits-fights [data-tone="unread"] { inset: auto auto 5px 50%; width: 4px; height: 4px; translate: -50%; border-radius: 50%; background: var(--edge); }
+[data-lens="level"] .habits-fights [data-tone="unread"] { bottom: calc(50% + 5px); height: 4px; }
+/* At 80 gold a bar is 62 pixels high. */
+[data-lens="gold"] .habits-fights::before { content: ''; position: absolute; inset: auto 0 calc(62px * 50 / 80); border-top: 1px dashed color-mix(in oklab, var(--gold) 55%, transparent); pointer-events: none; }
+[data-lens="level"] .habits-fights::before { content: ''; position: absolute; inset: 50% 0 auto; border-top: 1px solid var(--line); pointer-events: none; }
+[data-lens="level"] .habits-fights i { bottom: 50%; height: calc(24px * var(--size)); }
+[data-lens="level"] .habits-fights [data-down] { inset-block: 50% auto; border-radius: 0 0 5px 5px; }
+[data-lens="level"] .habits-fights [data-down] b { top: 100%; bottom: auto; translate: -50% 0; }
+
+.habits-more { margin-top: 38px; }
+.habits-more ul { margin: 0; padding: 0; list-style: none; }
+.habits-stages { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 24px 40px; }
+.habits-stages h3 { margin: 0 0 6px; font-size: 16px; font-weight: 650; }
+.habits-stages p { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; }
+.habits-stages span { width: 48px; color: var(--muted); }
+.habits-stages i { width: calc((100% - 92px) * var(--size)); min-width: 2px; height: 12px; border-radius: 4px; background: var(--edge); }
+.habits-stages [data-who="you"] i { background: var(--two); }
+.habits-stages small { display: block; margin-top: 6px; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.habits-items { display: flex; flex-wrap: wrap; gap: 18px 36px; }
+.habits-items li { display: flex; align-items: center; gap: 12px; }
+.habits-items p { display: grid; margin: 0; color: var(--muted); font-size: 14px; }
+.habits-items b { color: var(--ink); font-size: 15px; font-weight: 600; }
+
+@media (max-width: 1100px) { .habits-found { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 860px) {
+  .habits-chart { --names: 58px; }
+  .habits-game strong { min-width: 0; font-size: 30px; }
+  .habits-carries { display: none; }
+  .habits-fights b { font-size: 12px; letter-spacing: -.04em; }
+}
+@media (max-width: 560px) { .habits-found { grid-template-columns: minmax(0, 1fr); } }

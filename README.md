@@ -146,6 +146,8 @@ screen and reads Riot's public API after the game: it never reads game memory, i
 - Match report for the same game: your finish and final board from Riot, how boards with the same main champions finish in the ranked
   data, a health chart of the whole lobby, where each of your units stood and when you moved it, the costliest rounds, the fights that cost nothing and your saved lessons. Every round opens
   in Film room. It gives no score or verdict; judging a play is left to you and the AI review
+- **Your last games** in Match report compares up to ten games on one line of rounds: health lost next to the rest of the lobby, components
+  left on the bench, gold kept from level 8 on, and level. It names a stage only if it went the same way in most of at least three games (`src/report/habits.ts`)
 - Typed GEP payload normalization and round segmentation
 - Policy gates that discard live opponent data and all augment data
 - Deterministic heuristics for common review patterns such as greedy Stage 4 losses, unused completed items, expensive losses, and clean stabilization

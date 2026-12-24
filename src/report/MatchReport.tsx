@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { MessageSquare, Play, Scale } from 'lucide-react';
 import type { Lesson, LinkedMatch, RecordingMeta, Timeline } from '../capture/api';
 import { useCapture } from '../capture/useCapture';
@@ -10,6 +10,7 @@ import { GameBar, NoGames } from '../film/GameBar';
 import { knockedOut } from '../film/timeline';
 import { useTimeline } from '../film/useTimeline';
 import { HealthMap } from './HealthMap';
+import { AcrossGames } from './AcrossGames';
 import { InTheShop } from './InTheShop';
 import { WhatWaited } from './WhatWaited';
 import { WhereTheyStood } from './WhereTheyStood';
@@ -22,6 +23,9 @@ export interface FilmStart { recording: string; second?: number; draft?: string;
 interface Props {
   recordingId?: string;
   onSelect: (id: string) => void;
+  /** Whether it shows what your games have in common instead of one of them. */
+  across?: boolean;
+  onAcross: (across: boolean) => void;
   onFilm: (start: FilmStart) => void;
   /** Opens this game's final boards in Who wins? */
   onCompare: (recording: string) => void;
@@ -29,21 +33,34 @@ interface Props {
 }
 
 /** One of your finished games on a page: how it ended, how it went, and where to look first. Facts only; judging them is what the review chat is for. */
-export function MatchReport({ recordingId, onSelect, onFilm, onCompare, onCapture }: Props) {
+export function MatchReport({ recordingId, onSelect, across, onAcross, onFilm, onCompare, onCapture }: Props) {
   const { connection } = useCapture();
   if (connection.status === 'connecting') return <p className="empty" role="status">Looking for your recordings…</p>;
   const games = connection.status === 'online' ? connection.snapshot.recordings.filter((r) => r.match || r.read?.status === 'done') : [];
   const game = games.find((r) => r.id === recordingId) ?? games[0];
   if (!game) return <NoGames offline={connection.status === 'offline'} onCapture={onCapture} />;
+  const read = games.filter((g) => g.read?.status === 'done');
+  const both = read.length > 1 && <div className="pick report-view" role="group" aria-label="What to report on">
+    <button type="button" aria-pressed={!across} onClick={() => onAcross(false)}>One game</button>
+    <button type="button" aria-pressed={across === true} onClick={() => onAcross(true)}>Your last games</button>
+  </div>;
+  if (both && across) return (
+    <main className="report">
+      <div className="report-page">
+        {both}
+        <AcrossGames games={read} onOpen={(id) => { onSelect(id); onAcross(false); }} onWatch={(recording, second) => onFilm({ recording, second })} />
+      </div>
+    </main>
+  );
   return (
     <>
       <GameBar game={game} games={games} onSelect={onSelect} />
-      <Report key={`${game.id} ${game.read?.status === 'done' && game.read.version}`} game={game} games={games.filter((g) => g.read?.status === 'done')} onFilm={onFilm} onCompare={() => onCompare(game.id)} />
+      <Report key={`${game.id} ${game.read?.status === 'done' && game.read.version}`} game={game} games={read} onFilm={onFilm} onCompare={() => onCompare(game.id)}>{both}</Report>
     </>
   );
 }
 
-function Report({ game, games, onFilm, onCompare }: { game: RecordingMeta; games: RecordingMeta[]; onFilm: (start: FilmStart) => void; onCompare: () => void }) {
+function Report({ game, games, onFilm, onCompare, children }: { children?: ReactNode; game: RecordingMeta; games: RecordingMeta[]; onFilm: (start: FilmStart) => void; onCompare: () => void }) {
   const { match } = game;
   const { timeline, error } = useTimeline(game);
   /** The video was read, and there was something to read. */
@@ -62,6 +79,7 @@ function Report({ game, games, onFilm, onCompare }: { game: RecordingMeta; games
   return (
     <main className="report">
       <div className="report-page">
+        {children}
         <header className="report-head">
           <div>
             <h1>{match ? <strong>{ordinal(match.placement)}</strong> : 'Your game'}{carries.length > 0 && <span> with {carryNames(carries, data)}</span>}</h1>

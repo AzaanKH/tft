@@ -11,7 +11,7 @@ export interface Waits {
   waits: Wait[];
 }
 
-const isComponent = (id: string) => id.includes('_Component_');
+export const isComponent = (id: string) => id.includes('_Component_');
 /** Only one champion can hold these, so they lie there whenever that one is not on the board. */
 const isBound = (id: string) => id.endsWith('_UniqueItem');
 
