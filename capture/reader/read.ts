@@ -8,6 +8,7 @@ import { BLUE_REGION, portraitBox, readHud, REGIONS, SCREEN, STRIP, type HudRead
 import { trackPlayers, type Tracked } from './players';
 import { cutItems, ITEM_BENCH, partsOf, readItemBench, type ItemsLook } from './itemBench';
 import type { ItemArt } from './items';
+import { isOpen, PANEL, readFights, type ChampionArt, type PanelLook } from './panel';
 import { cutOut, cutStrip, findUnits, LOOKS, type Second } from './roster';
 import { offersOf, readShop, SHOP } from './shop';
 import { buildTimeline } from './timeline';
@@ -57,10 +58,11 @@ const SHOPS = 10;
 /** Which of them goes with the rest of the second: see `READ_LATE`. */
 const WITH = 4;
 const ITEMS_HALF = { w: ITEM_BENCH.w / 2, h: ITEM_BENCH.h / 2 };
+const PANEL_HALF = { w: PANEL.w / 2, h: PANEL.h / 2 };
 /**
  * What ffmpeg sends for each second, all in grayscale: the strip of HUD regions, and to its right the health bars of your
  * board and bench, the names in the shop at ten moments, and the board and bench again in red, green and blue. Next to the blue, where
- * there is room, is the column of items, also in three colours.
+ * there is room, are the column of items and the list of who fought, also in three colours.
  */
 export const FRAME = { width: STRIP.width + GROUND.w, height: Math.max(STRIP.height, GROUND.h + SHOP.h * SHOPS + HALF.h * 2) };
 
@@ -73,7 +75,7 @@ export function frameFilter({ width, height }: Pick<VideoInfo, 'width' | 'height
   const shop = scale === 1 ? `crop=${w}:${h}:${x}:${y}` : `crop=${[w, h, x, y].map((v) => Math.round(v * scale)).join(':')},scale=${w}:${h}:flags=bicubic`;
   return [
     '[0:v]split[seconds][tenths]',
-    `[seconds]fps=1${resize},split=${regions.length + 3}${regions.map((_, i) => `[in${i}]`).join('')}[inbars][incolour][initems]`,
+    `[seconds]fps=1${resize},split=${regions.length + 4}${regions.map((_, i) => `[in${i}]`).join('')}[inbars][incolour][initems][inpanel]`,
     ...regions.map(([name, r], i) => `[in${i}]crop=${r.w}:${r.h}:${r.x}:${r.y},${name === BLUE_REGION ? 'format=gbrp,extractplanes=b' : 'format=gray'},pad=${STRIP.width}:${r.h}[out${i}]`),
     `${regions.map((_, i) => `[out${i}]`).join('')}vstack=inputs=${regions.length},pad=${STRIP.width}:${FRAME.height}[strip]`,
     `[inbars]crop=${GROUND.w}:${GROUND.h}:${GROUND.x}:${GROUND.y},${FIELD_FILTER}[bars]`,
@@ -83,7 +85,9 @@ export function frameFilter({ width, height }: Pick<VideoInfo, 'width' | 'height
     '[r][g]hstack[rg]',
     `[initems]crop=${ITEM_BENCH.w}:${ITEM_BENCH.h}:${ITEM_BENCH.x}:${ITEM_BENCH.y},scale=${ITEMS_HALF.w}:${ITEMS_HALF.h}:flags=area,format=gbrp,extractplanes=r+g+b[ir][ig][ib]`,
     `[ir][ig][ib]hstack=inputs=3,pad=${ITEMS_HALF.w * 3}:${HALF.h}[items]`,
-    `[b][items]hstack,pad=${GROUND.w}:${HALF.h}[blue]`,
+    `[inpanel]crop=${PANEL.w}:${PANEL.h}:${PANEL.x}:${PANEL.y},scale=${PANEL_HALF.w}:${PANEL_HALF.h}:flags=area,format=gbrp,extractplanes=r+g+b[pr][pg][pb]`,
+    `[pr][pg][pb]hstack=inputs=3,pad=${PANEL_HALF.w * 3}:${HALF.h}[panel]`,
+    `[b][items][panel]hstack=inputs=3,pad=${GROUND.w}:${HALF.h}[blue]`,
     `[bars][shop][rg][blue]vstack=inputs=4,pad=${GROUND.w}:${FRAME.height}[ground]`,
     '[strip][ground]hstack[frame]',
   ].join(';');
@@ -118,7 +122,7 @@ async function portraits(video: string, info: VideoInfo, { second, places }: Non
  * a minute for a 28-minute 1440p game, at below-normal priority so it yields
  * to anything else running.
  */
-export async function readTimeline(video: string, onProgress: (fraction: number) => void, signal: AbortSignal, art?: ItemArt[]): Promise<Timeline & { units?: ReadUnits; noUnits?: string }> {
+export async function readTimeline(video: string, onProgress: (fraction: number) => void, signal: AbortSignal, art?: ItemArt[], champions: ChampionArt[] = []): Promise<Timeline & { units?: ReadUnits; noUnits?: string }> {
   const info = await videoInfo(video);
   if (!info) throw new Error('ffmpeg could not open this video.');
   if (Math.abs(info.width / info.height - SCREEN.width / SCREEN.height) > 0.01) {
@@ -132,6 +136,7 @@ export async function readTimeline(video: string, onProgress: (fraction: number)
   const shops: [number, (string | undefined)[]][] = [];
   let card: Uint8Array | undefined;
   const items: ItemsLook[] = [];
+  const panels: PanelLook[] = [];
   await new Promise<void>((resolve, reject) => {
     // Frames nothing else depends on can be skipped: the HUD changes far slower than 30 times a second.
     const child = spawn(ffmpegPath(), [
@@ -178,8 +183,13 @@ export async function readTimeline(video: string, onProgress: (fraction: number)
           units: bars.map((bar) => ({ ...bar, rgb: cutOut(colours!, bar), strip: cutStrip(colours!, bar) })),
           ...(shop ? { shop } : {}),
         });
-        const itemPlanes = [0, 1, 2].map((i) => part(STRIP.width + HALF.w + i * ITEMS_HALF.w, under + HALF.h, ITEMS_HALF.w, ITEMS_HALF.h).data);
-        items.push(cutItems({ width: ITEMS_HALF.w, height: ITEMS_HALF.h, rgb: new Uint8Array(ITEMS_HALF.w * ITEMS_HALF.h * 3).map((_, i) => itemPlanes[i % 3][Math.floor(i / 3)]) }));
+        const beside = (x: number, { w, h }: typeof HALF) => {
+          const planes = [0, 1, 2].map((i) => part(STRIP.width + HALF.w + x + i * w, under + HALF.h, w, h).data);
+          return { width: w, height: h, rgb: new Uint8Array(w * h * 3).map((_, i) => planes[i % 3][Math.floor(i / 3)]) };
+        };
+        items.push(cutItems(beside(0, ITEMS_HALF)));
+        const panel = beside(ITEMS_HALF.w * 3, PANEL_HALF);
+        if (lobby && isOpen(panel)) panels.push({ at: second, picture: panel });
         readings.push(lobby ? { ...own, others } : own);
         if (readings.length % 10 === 0) onProgress(Math.min(1, readings.length / info.seconds));
       }
@@ -210,7 +220,8 @@ export async function readTimeline(video: string, onProgress: (fraction: number)
       await new Promise((resolve) => setImmediate(resolve));
     });
     const bought = offers.flatMap(({ cards, bought: taken }) => taken.map(([i, at]): [number, string] => [at, cards[i]]));
-    return { ...timeline, units: { units, bought } };
+    const fought = readFights(panels, timeline.rounds, champions);
+    return { ...timeline, units: { units, bought, ...(fought.length ? { fought } : {}) } };
   } catch (error) {
     signal.throwIfAborted();
     // The rounds, gold and health are worth keeping without them.

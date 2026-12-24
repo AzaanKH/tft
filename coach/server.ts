@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { still } from '../capture/ffmpeg';
-import { nameUnits } from '../capture/names';
+import { nameRecording } from '../capture/names';
 import { RecordingStore } from '../capture/store';
 import type { ExplorerData } from '../src/explorer/data';
 import type { Games } from './games';
@@ -21,21 +21,19 @@ function loadSnapshot(): ExplorerData {
 
 /** Wide enough to read items and the shop, and about the largest picture models take without shrinking it. */
 const FRAME_WIDTH = 1568;
+let snapshot: ExplorerData;
 const store = new RecordingStore(fileURLToPath(new URL('../recordings', import.meta.url)));
 const games: Games = {
   list: () => store.list(),
   timeline: (id) => store.timeline(id),
-  units: async (id) => {
-    const [read, timeline] = [store.units(id), store.timeline(id)];
-    return read && timeline && nameUnits(id, read, timeline.rounds, store.named());
-  },
+  units: (id) => nameRecording(store, id, (unit) => snapshot.units.find((u) => u.id === unit)?.name),
   // A game can be reviewed without them. The app says so when they cannot be read.
   lessons: () => { try { return store.lessons(); } catch { return []; } },
   frame: (recording, second) => still(store.pathOf(recording.file), second, `[0:v]scale=${FRAME_WIDTH}:-2[out]`),
 };
 
 try {
-  const snapshot = loadSnapshot();
+  snapshot = loadSnapshot();
   // Serves the stateless 2026-07-28 protocol, and the older handshake to clients that still open with it.
   serveStdio(() => makeCoach(snapshot, games));
 } catch (error) {

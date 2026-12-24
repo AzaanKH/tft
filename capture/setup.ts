@@ -7,6 +7,7 @@ import { duration, ffmpegVersion, filmstrip, meanLuma, probeEncoder, remuxToMp4,
 import { findMatch, otherBoards } from './link';
 import { createGameFinder } from './process';
 import { loadItems, type ItemArt } from './reader/items';
+import { loadChampions, type ChampionArt } from './reader/panel';
 import { readTimeline } from './reader/read';
 import type { Capture } from './routes';
 import { CaptureService, type Linker } from './service';
@@ -41,8 +42,10 @@ export async function createCapture(root: string, recordingsDir = path.join(root
     linkerProblem = error instanceof Error ? error.message : String(error);
   }
 
-  /** Loaded with the first reading. */
+  /** Loaded when they are first needed. */
   let items: ItemArt[] | undefined;
+  let champions: ChampionArt[] | undefined;
+  const data = path.join(root, 'public', 'data');
   const store = new RecordingStore(recordingsDir);
   const service = new CaptureService(store, {
     findGame: createGameFinder(),
@@ -54,7 +57,8 @@ export async function createCapture(root: string, recordingsDir = path.join(root
     meanLuma,
     probeEncoder: () => probeEncoder(),
     ffmpegVersion,
-    readTimeline: (video, onProgress, signal) => readTimeline(video, onProgress, signal, items ??= loadItems(path.join(root, 'public', 'data'))),
+    readTimeline: (video, onProgress, signal) => readTimeline(video, onProgress, signal, items ??= loadItems(data), champions ??= loadChampions(data)),
+    championOf: (id) => (champions ??= loadChampions(data)).find((c) => c.id === id)?.name,
     unitPicture,
     linker,
     linkerProblem,

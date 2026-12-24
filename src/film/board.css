@@ -35,6 +35,13 @@
 .units-named span:not([class]) { flex: 1; }
 .units-named b { display: block; font-size: 15px; font-weight: 600; }
 .units-named small { color: var(--muted); font-size: 13px; }
+.units-champions { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.units-champions li { display: flex; align-items: flex-start; gap: 12px; }
+.units-champions div { flex: 1; min-width: 0; }
+.units-champions b { font-size: 15px; font-weight: 600; }
+.units-champions p { display: flex; flex-wrap: wrap; gap: 2px 4px; margin: 0 0 0 -8px; }
+.units-champions button { min-height: 30px; padding: 2px 8px; border: 0; border-radius: 9px; background: none; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.units-champions button:hover, .units-champions [aria-current] { background: var(--raised); color: var(--ink); }
 .round-board { display: flex; flex-wrap: wrap; gap: 12px 14px; margin: 0; padding: 0; list-style: none; }
 .round-board + p, .round-bench + p { margin-top: 12px; }
 .round-bench { display: grid; gap: 8px; margin: 0; padding: 0; font-size: 14px; font-weight: 600; list-style: none; }

@@ -94,13 +94,24 @@ describe('units in a recording', () => {
 
   it('stop cutting a picture when a game starts', async () => {
     let stopped = false;
-    const t = await setup(undefined, { unitPicture: (_video, _shown, signal) => new Promise((resolve) => { signal.addEventListener('abort', () => { stopped = true; resolve(undefined); }); }) });
+    let cutting = false;
+    const t = await setup(undefined, { unitPicture: (_video, _shown, signal) => new Promise((resolve) => { cutting = true; signal.addEventListener('abort', () => { stopped = true; resolve(undefined); }); }) });
     const picture = t.api('GET', `${ID}/units/2-2/21`);
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await vi.waitFor(() => expect(cutting).toBe(true));
     t.setGame(1);
     await t.service.poll();
     expect((await picture).status).toBe(503);
     expect(stopped).toBe(true);
+  });
+
+  it('stop looking for a picture when a game starts before it is cut', async () => {
+    const unitPicture = vi.fn(async () => undefined);
+    const t = await setup(undefined, { unitPicture });
+    // The naming that comes before it rests now and then. The game starts in the first of these.
+    const units = vi.spyOn(t.service, 'units').mockImplementationOnce(async () => { t.setGame(1); await t.service.poll(); throw new Error('Your units show up again once your game is over.'); });
+    expect((await t.api('GET', `${ID}/units/2-2/21`)).status).toBe(503);
+    expect(units).toHaveBeenCalledTimes(1);
+    expect(unitPicture).not.toHaveBeenCalled();
   });
 
   it('say nothing about rounds that are hidden', async () => {

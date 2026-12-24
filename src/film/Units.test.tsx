@@ -88,6 +88,23 @@ describe('naming units', () => {
     expect(offered()).toEqual(['Fifth', partner.name]);
   });
 
+  it('offers nobody else when the game’s lists leave only a few', async () => {
+    await show([unit(3, ['2-1', '6-1'], { offered: ['Fifth', partner.name], only: true })], { finalUnits: [{ id: anchor.id, star: 2, items: [] }] });
+    expect(offered()).toEqual(['Fifth', partner.name]);
+    expect(screen.getByText(/listed only these/)).toBeTruthy();
+  });
+
+  it('does not ask about a summoned unit, but lets you name it', async () => {
+    await show([unit(3, ['4-1', '4-2'], { unlisted: true }), unit(9, ['4-1'], { name: anchor.name, by: 'list' })]);
+    expect(screen.getByText('1 of 18 places on your boards have a name.')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Who is this?' })).toBeNull();
+    await press(/Most likely summoned.*2 rounds/);
+    expect(screen.getByText(/needs no name/)).toBeTruthy();
+    await press('Cancel');
+    await press(new RegExp(`${anchor.name}.*4-1`));
+    expect(screen.getByRole('button', { name: 'No, someone else' })).toBeTruthy();
+  });
+
   it('lets you skip, come back, correct a name and take it back', async () => {
     const [a, b] = [unit(3, ['2-1']), unit(9, ['2-1', '2-2'], { name: anchor.name, by: 'you' })];
     const t = await show([a, b]);
@@ -99,6 +116,17 @@ describe('naming units', () => {
     expect(screen.getByRole('heading', { name: `Is this ${anchor.name}?` })).toBeTruthy();
     await press('Take the name back');
     expect(t.onSay).toHaveBeenCalledWith(b, { name: '' });
+  });
+
+  it('lists each champion once, with every time it was there', async () => {
+    const late = unit(3, ['4-1', '4-2'], { name: anchor.name, by: 'looks', from: 50 });
+    await show([late, unit(9, ['2-1'], { name: anchor.name, by: 'list' }), unit(12, ['2-1'], { name: partner.name, by: 'list' })]);
+    const rows = within(screen.getByRole('region', { name: 'Named' })).getAllByRole('listitem');
+    expect(rows).toHaveLength(2);
+    const row = rows.find((li) => li.textContent!.includes(anchor.name))!;
+    expect(within(row).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([`${anchor.name}, In 2-1`, `${anchor.name}, 2 rounds, 4-1 to 4-2, looks the same`]);
+    fireEvent.click(within(row).getAllByRole('button')[1]);
+    expect(screen.getByRole('button', { name: '2 rounds, 4-1 to 4-2. See it in the video' })).toBeTruthy();
   });
 
   it('lets you say that it is somebody else without knowing who', async () => {

@@ -201,14 +201,16 @@ Open **Film room** and press the game's name in the header to switch between rec
 
 #### Name your units
 
-The small map at the top left shows where your units stood going into the round's fight. Hexline can follow a unit through the video but can't tell which champion it is, so you name them once.
+The small map at the top left shows where your units stood going into the round's fight. After each fight the game shows a list of who fought. Hexline reads it and works out who stood where, so most units already have their name. It asks you about the ones that are left.
 
 - Press **Name your units** under the map. Hexline shows a unit cut from the video, the one with the most rounds first. Pick one of the names it offers, or type a few letters and press Enter. **Skip** goes on to the next one.
-- The names offered first are what the unit looks like, or what you bought last before it showed up. If it was there at the end, your final board counts too.
-- Every unit that looks the same gets the name too, here and in your other games. Those are marked **looks the same**. Anything unclear stays without a name. In one of the test games, 14 answers named three quarters of all places on the boards.
-- Press a name under **Named** to correct it or take it back. Everything that followed from it changes with it. If a unit that looks the same is somebody else, press **No, someone else**, also when you don't know who. The name does not come back for it, nor for units that look like it.
+- If the lists leave only a few champions, Hexline offers just those. That happens when two units always fought together. One answer often settles the other too. Otherwise the names offered first are what the unit looks like, or what you bought last before it showed up.
+- A name that comes only from a unit you named before is marked **looks the same**. Anything unclear stays without a name. In four test games, nine in ten places on the boards had a name before the first question.
+- **No champion** lists units the game shows with an unknown picture, such as summoned ones. They need no name.
+- Leave the damage list open for a moment after a fight when you can. If you click a unit or look at somebody else's board right then, that round has no list, and Hexline may have to ask more.
+- Under **Named**, each champion has the rounds it stood on your board. Press one of those to correct the name or take it back. Everything that followed from it changes with it. If a name you did not give is wrong, press **No, someone else**, also when you don't know who. The name does not come back for it, nor for units that look like it.
 - With **Hide what's next** on, the pictures, names and suggestions come only from what the video has shown so far.
-- Once in a while two units are followed as one, for example when you swap them on the same hex. Then a round can show the wrong name.
+- Once in a while two units are followed as one, for example when you swap them on the same hex. The lists catch most of that. A round without a list can still show the wrong name.
 
 Below the question, **Your board in** the round you are watching lists every unit with its stars and items, as they were going into the fight.
 

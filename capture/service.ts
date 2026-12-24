@@ -3,7 +3,7 @@ import { existsSync, readFileSync, rmSync, statSync, writeFileSync, mkdirSync } 
 import path from 'node:path';
 import { READER_VERSION, type CaptureState, type Encoder, type Filmstrip, type LinkedMatch, type Phase, type ReadUnits, type RosterUnit, type TestResult, type Timeline } from '../src/capture/api';
 import type { Recording, RecordOptions } from './ffmpeg';
-import { lookOf, nameUnits, typical } from './names';
+import { lookOf, nameRecording, readOf, settle, typical } from './names';
 import { recordingId, type RecordingMeta, type RecordingStore } from './store';
 
 export interface CaptureSettings {
@@ -38,6 +38,8 @@ export interface CaptureDeps {
   probeEncoder(): Promise<Encoder | undefined>;
   ffmpegVersion(): Promise<string | undefined>;
   readTimeline(video: string, onProgress: (fraction: number) => void, signal: AbortSignal): Promise<Timeline & { units?: ReadUnits; /** Why there are none. */ noUnits?: string }>;
+  /** The name of a champion by Riot's id. */
+  championOf?(id: string): string | undefined;
   /** A unit's picture, given where its health bar is. */
   unitPicture?(input: string, shown: { at: number; x: number; y: number }, signal: AbortSignal): Promise<Buffer | undefined>;
   /** Undefined when there is no Riot key: recordings are kept but not linked. */
@@ -444,8 +446,9 @@ export class CaptureService extends EventEmitter {
       }, reading.abort.signal);
       let missing = noUnits;
       if (this.store.has(id)) {
+        this.roster = undefined;
         this.store.saveTimeline(id, timeline);
-        try { if (units) this.store.saveUnits(id, units); }
+        try { if (units) this.store.saveUnits(id, await settle(units, timeline.rounds, () => new Promise((resolve) => setImmediate(resolve)))); }
         catch (error) { missing = `Your units could not be saved: ${error instanceof Error ? error.message : String(error)}`; }
       }
       result = { status: 'done', version: READER_VERSION, ...(missing ? { noUnits: missing } : {}) };
@@ -458,6 +461,9 @@ export class CaptureService extends EventEmitter {
       if (latest && result) this.store.save({ ...latest, read: result });
     } finally { this.changed(); }
   }
+
+  /** The last answer about units, so that their pictures need no new one. */
+  private roster?: { id: string; until?: number; units?: RosterUnit[] };
 
   /** Nothing about your units runs during a game. This asks, as the last look at the game can be seconds old. */
   private async noGame(): Promise<void> {
@@ -475,17 +481,21 @@ export class CaptureService extends EventEmitter {
       return undefined;
     }
     await this.noGame();
-    return nameUnits(id, read, timeline.rounds, this.store.named(), {
+    this.roster = undefined;
+    const units = await nameRecording(this.store, id, (unit) => this.deps.championOf?.(unit), {
       until,
       rest: () => new Promise((resolve, reject) => setImmediate(() => (this.gameRunning ? reject(new Error('Your units show up again once your game is over.')) : resolve()))),
     });
+    this.roster = { id, until, units };
+    return units;
   }
 
-  private unitAt(id: string, round: string, hex: number) {
+  private async unitAt(id: string, round: string, hex: number, until?: number) {
     const [read, timeline] = [this.store.units(id), this.store.timeline(id)];
-    const unit = read?.units.find((u) => u.rounds.some(([r, h]) => h === hex && timeline?.rounds[r]?.stage === round));
-    if (!unit) throw new Error('No unit of yours was read there.');
-    return { unit, places: new Set(unit.rounds.map(([r, h]) => `${timeline!.rounds[r].stage} ${h}`)) };
+    const { roster } = this;
+    const found = (roster?.id === id && roster.until === until ? roster.units : await this.units(id, until))?.find((u) => u.rounds.some(([r, h]) => h === hex && r === round));
+    const unit = found && read && timeline && readOf(read, timeline.rounds, ...found.rounds[0], found.rounds.length);
+    return unit && { unit, places: new Set(found.rounds.map((place) => place.join(' '))) };
   }
 
   /**
@@ -494,9 +504,12 @@ export class CaptureService extends EventEmitter {
    */
   async nameUnit(id: string, round: string, hex: number, { name, not }: { name?: string; not?: string }): Promise<void> {
     await this.noGame();
-    const { unit, places } = this.unitAt(id, round, hex);
+    const at = await this.unitAt(id, round, hex);
+    if (!at) throw new Error('No unit of yours was read there.');
+    const { unit, places } = at;
     const kept = this.store.named().filter((n) => n.recording !== id || !places.has(`${n.round} ${n.hex}`) || (n.not && n.name !== name && n.name !== not));
     const said = { recording: id, round, hex, pictures: lookOf(unit) };
+    this.roster = undefined;
     this.store.saveNamed([...kept, ...(name ? [{ name, ...said }] : not ? [{ name: not, not: true as const, ...said }] : [])]);
   }
 
@@ -508,9 +521,14 @@ export class CaptureService extends EventEmitter {
     this.pictures.add(abort);
     try {
       await this.noGame();
-      const shown = typical(this.unitAt(id, round, hex).unit, until);
+      const at = await this.unitAt(id, round, hex, until);
+      const shown = at && typical(at.unit, until);
       const jpeg = shown && !abort.signal.aborted ? await this.deps.unitPicture?.(this.store.pathOf(meta.file), shown, abort.signal) : undefined;
       return jpeg && `data:image/jpeg;base64,${jpeg.toString('base64')}`;
+    } catch (error) {
+      // A game that starts while the units are being named stops that too.
+      if (this.gameRunning) return undefined;
+      throw error;
     } finally { this.pictures.delete(abort); }
   }
 

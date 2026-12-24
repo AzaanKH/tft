@@ -86,14 +86,25 @@ export interface ReadUnit {
   rounds: [round: number, hex: number][];
   /** What it had in each of those rounds, in the same order. */
   held?: Held[];
-  /** Small pictures to recognise it by, 24×24 in red, green and blue. `x` and `y` are where its health bar was on a 2560×1440 screen. */
+  /** How different it looked from the round before, 0 to 1. From 0.75 on it can be somebody else. */
+  apart?: number[];
+  /** What it looked like going into each fight, 24×24 in red, green and blue. `x` and `y` are where its health bar was on a 2560×1440 screen. */
   pictures: { at: number; x: number; y: number; rgb: string; /** It looked the same a second earlier and later. */ steady?: true }[];
 }
+
+/** What the names of units start with that the game lists with a picture of no known champion, such as summoned ones. */
+export const UNKNOWN = '#';
+/** A unit in the game's own list of who fought. */
+export type FoughtUnit = [name: string, stars?: number];
 
 export interface ReadUnits {
   units: ReadUnit[];
   /** Every champion you were seen buying, in order. */
   bought: [second: number, name: string][];
+  /** Who the game said fought for you, after each fight it was seen in. */
+  fought?: { at: number; units: FoughtUnit[] }[];
+  /** The units whose name follows from those lists alone, where they first stood and for how many rounds. Other games are named with their pictures. */
+  settled?: [name: string, round: string, hex: number, rounds: number][];
   /** The timeline they were read with. Units from an earlier reading would point at other rounds. */
   of?: string;
 }
@@ -112,12 +123,16 @@ export interface NamedUnit {
 
 /** One of your units in a recorded game. */
 export interface RosterUnit {
-  /** Missing when it looks like nobody you have named, or like two of them. */
+  /** Missing when it cannot be told. */
   name?: string;
-  /** You named it, or it looks like one you named. */
-  by?: 'you' | 'looks';
-  /** Without a name: who it could be, likeliest first, from what it looks like and what you had bought by then. */
+  /** You named it, it follows from the game's lists of who fought, or it looks like one you named. */
+  by?: 'you' | 'list' | 'looks';
+  /** Without a name: who it could be, likeliest first. */
   offered?: string[];
+  /** It has to be one of those offered: the game's lists leave nobody else. */
+  only?: true;
+  /** The game lists it with a picture of no known champion. Most often it was summoned. */
+  unlisted?: true;
   rounds: [round: string, hex: number][];
   /** What it had in each of those rounds, in the same order. */
   held?: Held[];
@@ -177,7 +192,7 @@ export interface LobbyRound {
 }
 
 /** Goes up when the reader learns to read more, so that games read before are read again. */
-export const READER_VERSION = 8;
+export const READER_VERSION = 9;
 
 export type RecordingStatus =
   | 'recording'

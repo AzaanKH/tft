@@ -64,13 +64,7 @@ const SETTLED = 2;
 const PLANNING = 22;
 /** From one second to the next, a unit that stays where it is changes its pose by less than this. */
 const STILL = 0.55;
-/** How many pictures are kept of a unit, spread over the time it was there. */
-const KEPT = 6;
-
-const spread = <T,>(list: T[], count: number) => (list.length <= count ? list
-  : Array.from({ length: count }, (_, i) => list[Math.round((i * (list.length - 1)) / (count - 1))]));
-
-/** Items and stars are read from this many seconds, the newest first, as something can be in the way. */
+/** Everything about a unit going into a fight is read from this many seconds, the newest first, as something can be in the way. */
 export const LOOKS = 4;
 
 /** The units on your boards, each followed for as long as it can be told that it is the same one, and what they held. */
@@ -121,18 +115,25 @@ export async function findUnits(rounds: RoundReading[], seconds: Second[], art: 
     }
   }
   const held = new Map<string, ReturnType<typeof readHeld>>();
+  const faces = new Map<string, Unit['pictures']>();
   for (const [i, { board }] of rounds.entries()) {
     for (const hex of board?.hexes ?? []) {
       await rest();
       const bars = Array.from({ length: LOOKS }, (_, ago) => seconds[board!.at - ago]?.units.find((u) => slotAt(u) === undefined && hexAt(u) === hex));
       const look = bars.flatMap((u) => (u?.strip ? [{ strip: u.strip, bar: u }] : []));
       if (look.length) held.set(`${i} ${hex}`, readHeld(look, art));
+      faces.set(`${i} ${hex}`, bars.flatMap((u, ago) => (u ? [{ at: board!.at - ago, place: hex, x: u.x, y: u.y, picture: prepare(u.rgb) }] : [])));
     }
   }
-  return [...boards].map(([unit, rounds]): ReadUnit => ({
-    from: unit.seen[0].at, rounds, held: rounds.map(([round, hex]) => held.get(`${round} ${hex}`) ?? { items: [] }),
-    pictures: spread(unit.pictures, KEPT).map((p) => ({
-      at: p.at, x: p.x, y: p.y, rgb: Buffer.from(p.picture.rgb).toString('base64'), ...(steady(p) ? { steady: true as const } : {}),
-    })),
-  }));
+  return [...boards].map(([unit, rounds]): ReadUnit => {
+    const looks = rounds.map(([round, hex]) => faces.get(`${round} ${hex}`) ?? []);
+    return {
+      from: unit.seen[0].at, rounds, held: rounds.map(([round, hex]) => held.get(`${round} ${hex}`) ?? { items: [] }),
+      apart: looks.map((now, i) => (i ? Math.round(Math.min(1, ...now.flatMap((a) => looks[i - 1].map((b) => difference(a.picture, b.picture)))) * 100) / 100 : 0)),
+      pictures: looks.flatMap((all) => {
+        const best = all.find(steady) ?? all[0];
+        return best ? [{ at: best.at, x: best.x, y: best.y, rgb: Buffer.from(best.picture.rgb).toString('base64'), ...(steady(best) ? { steady: true as const } : {}) }] : [];
+      }),
+    };
+  });
 }

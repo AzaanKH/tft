@@ -86,10 +86,16 @@ Your units are found by the green health bars over their heads (`board.ts`). A r
 has no board when the count does not add up: with fewer units than your level, or fewer extra ones than the rounds around it,
 something like the name over your Little Legend covers one of them.
 
-A bar does not say which champion is under it, so you do. `units.ts` follows each unit from round to round by its hex and a 24×24 picture, also when the
-fight is in another arena, and `shop.ts` reads the names on the shop cards ten times a second, as you can roll several times in one, to see what you were offered and what you bought. In Film room you name a unit once, and
-`capture/names.ts` gives the name to every unit that looks the same, in all your games. It leaves out anything that is not clear. On four games
-it followed 658 of 662 places, one or two in a hundred of them under the wrong unit. The names are in `recordings/named-units.json`. If the units of a game can't be read or saved, the rest of the reading is kept and **Units** says why. A capital P has never been in a
+A bar does not say which champion is under it, but after each fight the game lists who fought, with a portrait and stars. `panel.ts` reads
+that list by comparing it with the champion pictures from the export, and only while your own name is above it. The list does not say where
+anyone stood. `units.ts` follows each unit from round to round by its hex and a 24×24 picture, also when the
+fight is in another arena, and `shop.ts` reads the names on the shop cards ten times a second, as you can roll several times in one, to see what you were offered and what you bought. `fought.ts` puts the two
+together: a unit that stood on your board from 2-5 to 4-2 has to be in every list of that time with the same stars, and everyone else has to fit in too.
+Where the lists don't add up, it says nothing. If a few champions are left, `names.ts` picks the one it looks like, from this game and your last eight, if that is clear.
+Film room asks you about the rest, and your answers always count first. They are in `recordings/named-units.json`.
+
+On four games this named 595 of 658 places without an answer. None of the names was different from the 35 answers that could be compared, and none looked wrong in
+the pictures of the other three games. A game where the list never shows still depends on your answers. If the units of a game can't be read or saved, the rest of the reading is kept and **Units** says why. A capital P has never been in a
 shop so far, so it reads Pyke as `?yke`. New sets need no change here, unless the font does.
 
 `items.ts` reads the icons under each health bar by comparing them with the item pictures `npm run kb -- export` fetched, and the stars from the

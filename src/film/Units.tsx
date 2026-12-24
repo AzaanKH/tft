@@ -12,6 +12,9 @@ const plain = (name: string) => name.toLowerCase().replace(/[^a-z]/g, '');
 /** "3 rounds, 2-5 to 4-2" */
 const when = ({ rounds }: RosterUnit) => (rounds.length === 1 ? `In ${rounds[0][0]}` : `${rounds.length} rounds, ${rounds[0][0]} to ${rounds.at(-1)![0]}`);
 
+/** "2-5 to 4-2" */
+const span = ({ rounds }: RosterUnit) => (rounds.length === 1 ? rounds[0][0] : `${rounds[0][0]} to ${rounds.at(-1)![0]}`);
+
 /** A champion's portrait, if the patch data knows it. The name is always beside it. */
 function Portrait({ name, data, size }: { name: string; data?: ExplorerData; size: number }) {
   const index = data?.units.findIndex((u) => u.name === name) ?? -1;
@@ -54,6 +57,7 @@ function Ask({ recording, until, data, saving, unit, final, focus, onSay, onSeek
   const offered = useMemo(() => {
     const search = plain(typed);
     if (search) return champions.filter((c) => plain(c).includes(search)).sort((a, b) => Number(plain(b).startsWith(search)) - Number(plain(a).startsWith(search)));
+    if (unit.only) return unit.offered ?? [];
     // The likeliest one stays first, unless it did not make it to the end.
     const likely = unit.offered ?? [];
     return [...new Set([...likely.filter((c) => final.includes(c)), ...final, ...likely])];
@@ -71,20 +75,22 @@ function Ask({ recording, until, data, saving, unit, final, focus, onSay, onSeek
       {offered.length > 0 && <div className="unit-names" role="group" aria-label={typedName ? 'Champions found' : 'Champions it could be'}>
         {offered.slice(0, SHOWN).map((c) => <button key={c} type="button" disabled={saving} onClick={() => void say({ name: c })}><Portrait name={c} data={data} size={34} />{c}</button>)}
       </div>}
+      {!typedName && unit.only && <p>After the fights the game listed only these for it.</p>}
+      {unit.unlisted && <p>The game lists it with a picture of no champion Hexline knows. It was most likely summoned, and then it needs no name.</p>}
       {typedName && !offered.length && <p>No champion has this name in the current patch. Press Enter to use it anyway.</p>}
       <div className="unit-actions">
         {name && <button type="button" className="button" disabled={saving} onClick={() => void say({ name })}><Check size={16} />Yes</button>}
-        {name && by === 'looks' && <button type="button" className="button button--plain" disabled={saving} onClick={() => void say({ not: name })}>No, someone else</button>}
+        {name && by !== 'you' && <button type="button" className="button button--plain" disabled={saving} onClick={() => void say({ not: name })}>No, someone else</button>}
         {by === 'you' && <button type="button" className="text-button" disabled={saving} onClick={() => void say({ name: '' })}>Take the name back</button>}
-        <button type="button" className="text-button" onClick={onSkip}>{name ? 'Cancel' : 'Skip'}</button>
+        <button type="button" className="text-button" onClick={onSkip}>{name || unit.unlisted ? 'Cancel' : 'Skip'}</button>
       </div>
     </section>
   );
 }
 
 /**
- * Who your units are. Hexline can follow a unit through the video but not tell which champion it is, so it asks, the one
- * with the most rounds first. Units that look the same get the name too, here and in every other game.
+ * Who your units are. After a fight the game lists who fought, which names most of them. Hexline asks about the rest, the one
+ * with the most rounds first. Each answer can settle others, here and in your other games.
  */
 export function Units({ units, spots, finalUnits, problem, onAgain, onSeek, children, ...shared }: Shared & {
   units: RosterUnit[]; /** How many units stood on all boards together, followed or not. */ spots: number;
@@ -96,8 +102,10 @@ export function Units({ units, spots, finalUnits, problem, onAgain, onSeek, chil
   const [skipped, setSkipped] = useState<string[]>([]);
   const [picked, setPicked] = useState<string>();
   const [moved, setMoved] = useState(false);
-  const nameless = useMemo(() => units.filter((u) => !u.name).sort((a, b) => b.rounds.length - a.rounds.length || a.from - b.from), [units]);
+  const nameless = useMemo(() => units.filter((u) => !u.name && !u.unlisted).sort((a, b) => b.rounds.length - a.rounds.length || a.from - b.from), [units]);
   const asked = units.find((u) => unitKey(u) === picked) ?? nameless.find((u) => !skipped.includes(unitKey(u)));
+  const unlisted = units.filter((u) => u.unlisted);
+  const places = spots - unlisted.reduce((sum, u) => sum + u.rounds.length, 0);
   const known = units.reduce((sum, u) => sum + (u.name ? u.rounds.length : 0), 0);
   const final = useMemo(() => {
     // One that made it to the end is on the final board, which Riot names.
@@ -106,28 +114,43 @@ export function Units({ units, spots, finalUnits, problem, onAgain, onSeek, chil
     const beside = new Set(units.filter((u) => u !== asked && u.rounds.some(([round]) => round === last)).map((u) => u.name));
     return finalUnits?.flatMap(({ id }) => data?.units.find((u) => u.id === id)?.name ?? []).filter((name) => !beside.has(name)) ?? [];
   }, [units, asked, finalUnits, data]);
+  /** A champion can come and go, and two copies can fight together. */
+  const named = useMemo(() => {
+    const all = new Map<string, RosterUnit[]>();
+    for (const u of [...units].sort((a, b) => a.from - b.from)) if (u.name) all.set(u.name, [...all.get(u.name) ?? [], u]);
+    return [...all].sort(([a], [b]) => a.localeCompare(b));
+  }, [units]);
   const goOn = (to?: string) => { setPicked(to); setMoved(true); };
 
   return (
     <div className="units">
-      {spots > 0 && <p className="units-share"><span style={{ width: `${(known / spots) * 100}%` }} /></p>}
-      <p className="units-count" role="status">{spots > 0 && `${known} of ${spots} places on your boards have a name.`}</p>
+      {places > 0 && <p className="units-share"><span style={{ width: `${(known / places) * 100}%` }} /></p>}
+      <p className="units-count" role="status">{places > 0 && `${known} of ${places} places on your boards have a name.`}</p>
       {problem && <p role="alert">{problem} <button type="button" className="text-button" onClick={onAgain}>Try again</button></p>}
       {asked ? <Ask key={unitKey(asked)} {...shared} unit={asked} final={final} focus={moved} onSeek={onSeek}
-        onDone={() => goOn()} onSkip={() => { if (!asked.name) setSkipped([...skipped, unitKey(asked)]); goOn(); }} />
+        onDone={() => goOn()} onSkip={() => { if (!asked.name && !asked.unlisted) setSkipped([...skipped, unitKey(asked)]); goOn(); }} />
         : (units.length > 0 || !problem) && <p>{nameless.length ? <>You skipped {nameless.length === 1 ? 'one unit' : `${nameless.length} units`}. <button type="button" className="text-button" onClick={() => { setSkipped([]); goOn(); }}>Go through them again</button></>
           : units.length ? 'Every unit that could be followed has a name.' : shared.until === undefined ? 'No units could be followed in this video.' : 'Your units show up here once a round they fought in is no longer hidden.'}</p>}
       {children}
       {known > 0 && <section aria-labelledby="units-named">
         <h2 id="units-named">Named</h2>
-        <ul className="units-named">
-          {units.filter((u) => u.name).sort((a, b) => a.name!.localeCompare(b.name!) || a.from - b.from).map((u) => (
-            <li key={unitKey(u)}><button type="button" aria-current={u === asked || undefined} onClick={() => goOn(unitKey(u))}>
-              <Portrait name={u.name!} data={data} size={34} />
-              <span><b>{u.name}</b><small>{when(u)}</small></span>
-              {u.by === 'looks' && <small>looks the same</small>}
-            </button></li>
+        <ul className="units-champions">
+          {named.map(([name, all]) => (
+            <li key={name}>
+              <Portrait name={name} data={data} size={34} />
+              <div><b>{name}</b><p>{all.map((u) => (
+                <button key={unitKey(u)} type="button" aria-label={`${name}, ${when(u)}${u.by === 'looks' ? ', looks the same' : ''}`} aria-current={u === asked || undefined} onClick={() => goOn(unitKey(u))}>
+                  {span(u)}{u.by === 'looks' && <small> looks the same</small>}
+                </button>
+              ))}</p></div>
+            </li>
           ))}
+        </ul>
+      </section>}
+      {unlisted.length > 0 && <section aria-labelledby="units-unlisted">
+        <h2 id="units-unlisted">No champion</h2>
+        <ul className="units-named">
+          {unlisted.map((u) => <li key={unitKey(u)}><button type="button" aria-current={u === asked || undefined} onClick={() => goOn(unitKey(u))}><span><b>Most likely summoned</b><small>{when(u)}</small></span></button></li>)}
         </ul>
       </section>}
     </div>

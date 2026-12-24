@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NamedUnit, ReadUnit, ReadUnits, RoundReading } from '../src/capture/api';
-import { lookOf, nameUnits, typical } from './names';
+import { lookOf, nameUnits, settle, typical } from './names';
 import { PICTURE } from './reader/units';
 
 type Colour = [number, number, number];
@@ -86,6 +86,59 @@ describe('nameUnits', () => {
     for (let i = 0; i < like.length; i += 1) if (Math.floor(i / 72) > 9 && Math.floor(i / 72) < 21) like[i] = i % 3 === 0 ? 235 : 160;
     const offered = (await names({ units, bought }, [answer('Gwen', '2-1', 0, like.toString('base64'), 'b')]))[1];
     expect([offered.name, offered.offered]).toEqual([undefined, ['Gwen', 'Olaf', 'Zoe']]);
+  });
+});
+
+describe('with the game’s lists of who fought', () => {
+  const boards = rounds.map((r) => ({ ...r, board: { ...r.board!, hexes: [3, 21] } }));
+  const seen = (rgb: string, ...at: [number, number][]): ReadUnit => ({
+    from: at[0][0] * 40 + 5, rounds: at, held: at.map(() => ({ stars: 1, items: [] })), apart: at.map(() => 0), pictures: at.map(([round]) => ({ at: round * 40 + 30, x: 0, y: 0, rgb })),
+  });
+  const fought = (...lists: string[][]) => lists.map((units, i) => ({ at: i * 40 + 38, units: units.map((name): [string, number] => [name, 1]) }));
+  const go = (units: ReadUnit[], lists: string[][], named: NamedUnit[] = [], more = {}) => nameUnits('a', { units, bought: [], fought: fought(...lists) }, boards, named, more);
+  const pair = [seen(red(), [0, 3], [1, 3]), seen(blue(), [0, 21], [1, 21])];
+
+  it('needs no answer where the lists leave one champion', async () => {
+    const units = [seen(red(), [0, 3], [1, 3]), seen(blue(), [0, 21]), seen(gold(), [1, 21])];
+    expect((await go(units, [['Annie', 'Vi'], ['Annie', 'Jinx']])).map((u) => [u.name, u.by])).toEqual([['Annie', 'list'], ['Vi', 'list'], ['Jinx', 'list']]);
+  });
+
+  it('asks only for those that are left, and one answer settles the other', async () => {
+    const lists = [['Annie', 'Vi'], ['Annie', 'Vi']];
+    expect((await go(pair, lists)).map((u) => [u.name, u.only, u.offered])).toEqual([[undefined, true, ['Annie', 'Vi']], [undefined, true, ['Annie', 'Vi']]]);
+    expect((await go(pair, lists, [answer('Vi', '2-1', 3, red())])).map((u) => [u.name, u.by])).toEqual([['Vi', 'you'], ['Annie', 'list']]);
+    // What it looks like in another game does as well.
+    expect((await go(pair, lists, [answer('Vi', '2-1', 3, red(1), 'b'), answer('Annie', '2-1', 3, blue(1), 'b')])).map((u) => u.name)).toEqual(['Vi', 'Annie']);
+  });
+
+  it('believes you more than a list, and then says nothing about the rest of that board', async () => {
+    const [mine, other] = await go(pair, [['Annie', 'Vi'], ['Annie', 'Vi']], [answer('Zoe', '2-1', 3, red())]);
+    expect([mine.name, mine.by, other.name]).toEqual(['Zoe', 'you', undefined]);
+  });
+
+  it('takes one unit apart that was two, and gives each its own name', async () => {
+    const mixed = [seen(red(), [0, 3], [1, 3]), seen(blue(), [0, 21], [1, 21])];
+    mixed[0].apart = [0, 0.9];
+    const found = await go(mixed, [['Annie', 'Vi'], ['Jinx', 'Vi']]);
+    expect(found.map((u) => [u.name, u.rounds])).toEqual([['Annie', [['2-1', 3]]], ['Jinx', [['2-2', 3]]], ['Vi', [['2-1', 21], ['2-2', 21]]]]);
+  });
+
+  it('does not ask about a unit the game shows with a picture of nobody', async () => {
+    const units = [seen(red(), [0, 3], [1, 3]), seen(blue(), [0, 21]), seen(gold(), [1, 21])];
+    expect((await go(units, [['#1', 'Vi'], ['#1', 'Jinx']])).map((u) => [u.name, u.unlisted])).toEqual([[undefined, true], ['Vi', undefined], ['Jinx', undefined]]);
+  });
+
+  it('uses no list from after the moment you hid, and not the last board', async () => {
+    const units = [seen(red(), [0, 3], [1, 3]), seen(blue(), [0, 21]), seen(gold(), [1, 21])];
+    const lists = [['Annie', 'Vi'], ['Annie', 'Jinx']];
+    const final = [{ name: 'Annie', stars: 1, items: [] }, { name: 'Jinx', stars: 1, items: [] }];
+    expect((await go(units, lists, [], { until: 39, final })).map((u) => [u.name, u.offered])).toEqual([[undefined, ['Annie', 'Vi']], [undefined, ['Annie', 'Vi']]]);
+    expect((await go(units, lists, [], { until: 31, final }))[0].offered).toEqual([]);
+  });
+
+  it('keeps what a game settles by itself for the others', async () => {
+    const units = [seen(red(), [0, 3], [1, 3]), seen(blue(), [0, 21]), seen(gold(), [1, 21])];
+    expect((await settle({ units, bought: [], fought: fought(['Annie', 'Vi'], ['Annie', 'Jinx']) }, boards)).settled).toEqual([['Annie', '2-1', 3, 2], ['Vi', '2-1', 21, 1], ['Jinx', '2-2', 21, 1]]);
   });
 });
 
