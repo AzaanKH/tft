@@ -93,7 +93,8 @@ export function registerGames(server: McpServer, games: Games, data: ExplorerDat
       source: {
         scope: 'Read from the player’s own screen recording, one look per second, after the game. Seconds count from the start of the video.',
         yourBoard: 'The hexes your units stood on going into the fight, 1 to 7 from the left as the player sees it, with the champion, stars and items where they are known. The names come from the player, who named some units; the others were recognised by looking the same, which can be wrong. Stars and items were read from the icons at the health bar. For anything missing, use view_recording at “seenAt”.',
-        notRead: 'Items on the bench, shops, augments and the other boards: use view_recording to see them. A missing value could not be read. “Possible opponent” is who the game said the player could fight in that round, with their health after it. An empty comparison with the lobby means someone’s value was missing.',
+        itemBench: 'What lay on the player’s item bench going into the fight, read from its icons. “more” counts things that could not be named: consumables, or items that something covered. Missing means it was not read, not that it was empty.',
+        notRead: 'Shops, augments and the other boards: use view_recording to see them. A missing value could not be read. “Possible opponent” is who the game said the player could fight in that round, with their health after it. An empty comparison with the lobby means someone’s value was missing.',
         patch: `Not recorded. The ranked data on this server is from ${data.patch}; check with the player before comparing.`,
       },
       recording: recording.id,
@@ -106,6 +107,7 @@ export function registerGames(server: McpServer, games: Games, data: ExplorerDat
         level: r.levelEnd ?? null,
         health: [r.hpStart ?? null, r.hpEnd ?? null],
         ...(r.board ? { yourBoard: { ...rowsOf(r.board.hexes, (hex) => standing.get(`${r.stage} ${hex}`)), seenAt: r.board.at + READ_LATE } } : {}),
+        ...(r.bench ? { itemBench: { items: r.bench.items.map(itemName), ...(r.bench.other ? { more: r.bench.other } : {}) } } : {}),
         ...(knockedOut(r) ? { knockedOut: true } : {}),
         ...(timeline.lobby ? {
           placeByHealth: placeByHealth(timeline, i) ?? null,

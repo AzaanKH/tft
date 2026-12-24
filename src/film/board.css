@@ -36,6 +36,8 @@
 .units-named b { display: block; font-size: 15px; font-weight: 600; }
 .units-named small { color: var(--muted); font-size: 13px; }
 .round-board { display: flex; flex-wrap: wrap; gap: 12px 14px; margin: 0; padding: 0; list-style: none; }
-.round-board + p { margin-top: 12px; }
+.round-board + p, .round-bench + p { margin-top: 12px; }
+.round-bench { display: grid; gap: 8px; margin: 0; padding: 0; font-size: 14px; font-weight: 600; list-style: none; }
+.round-bench li { display: flex; align-items: center; gap: 10px; }
 @media (max-width: 860px) { .your-board { margin: 0; } }
 @media (prefers-reduced-motion: reduce) { .units-share span { transition: none; } }

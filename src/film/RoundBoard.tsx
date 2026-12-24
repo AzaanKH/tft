@@ -2,6 +2,25 @@ import type { RosterUnit, RoundReading } from '../capture/api';
 import type { ExplorerData } from '../explorer/data';
 import { ItemIcon, UnitIcon } from '../explorer/parts';
 
+/** What lay on your item bench going into one round's fight. */
+export function RoundBench({ round: { stage, bench }, data }: { round: RoundReading; data?: ExplorerData }) {
+  if (!bench || !data) return null;
+  const { items, other = 0 } = bench;
+  return (
+    <section aria-labelledby="round-bench">
+      <h2 id="round-bench">Your item bench in {stage}</h2>
+      {items.length > 0 && <ul className="round-bench">
+        {items.map((id, i) => {
+          const item = data.items.findIndex((x) => x.id === id);
+          return <li key={i}>{item >= 0 && <span aria-hidden="true"><ItemIcon data={data} item={item} size={30} /></span>}{data.items[item]?.name ?? id}</li>;
+        })}
+      </ul>}
+      {!items.length && !other && <p>No items were left.</p>}
+      {other > 0 && <p>{items.length ? '' : 'No item could be made out. '}{other === 1 ? 'One more thing lay there: a consumable, or an item that was covered.' : `${other} more things lay there: consumables, or items that were covered.`}</p>}
+    </section>
+  );
+}
+
 /** Your units going into one round's fight, with the stars and items that could be read. */
 export function RoundBoard({ round: { stage, board }, units, data }: { round: RoundReading; units: RosterUnit[]; data?: ExplorerData }) {
   const here = units.flatMap((unit) => unit.rounds.flatMap(([round, hex], i) => (round === stage && unit.held ? [{ name: unit.name, hex, held: unit.held[i] }] : [])));

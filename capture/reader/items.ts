@@ -12,9 +12,10 @@ export const STRIP_BOX = { x: -66, y: -8, w: 120, h: 60 };
 const HALF = 2;
 
 /** Pictures are compared as this many cells each way, with brightness and contrast taken out. */
-const CELLS = 12;
+export const CELLS = 12;
 
-function cells(picture: Picture, x: number, y: number, w: number, h: number, columns = CELLS, rows = CELLS): Float32Array {
+/** The mean colour of every cell of a part of a picture. */
+export function averages(picture: Picture, x: number, y: number, w: number, h: number, columns: number, rows: number): Float32Array {
   const { width, height, rgb } = picture;
   const out = new Float32Array(columns * rows * 3);
   for (let row = 0; row < rows; row += 1) {
@@ -33,17 +34,19 @@ function cells(picture: Picture, x: number, y: number, w: number, h: number, col
       if (area) for (let c = 0; c < 3; c += 1) out[at + c] /= area;
     }
   }
-  return level(out);
+  return out;
 }
 
-function level(values: Float32Array): Float32Array {
+const cells = (picture: Picture, x: number, y: number, w: number, h: number, columns = CELLS, rows = CELLS) => level(averages(picture, x, y, w, h, columns, rows));
+
+export function level(values: Float32Array): Float32Array {
   const mean = values.reduce((a, b) => a + b, 0) / values.length;
   const size = Math.sqrt(values.reduce((a, b) => a + (b - mean) ** 2, 0)) || 1;
   return values.map((v) => (v - mean) / size);
 }
 
 /** 1 for the same picture, around 0 for unrelated ones. */
-function likeness(a: Float32Array, b: Float32Array): number {
+export function likeness(a: Float32Array, b: Float32Array): number {
   let sum = 0;
   for (let i = 0; i < a.length; i += 1) sum += a[i] * b[i];
   return sum;
@@ -53,7 +56,7 @@ function likeness(a: Float32Array, b: Float32Array): number {
 export interface ItemArt { id: string; cells: Float32Array }
 
 /** The frame around an icon differs between the game and Riot's files. */
-const FRAME = 0.06;
+export const FRAME = 0.06;
 
 /** The item icons of the newest patch `npm run kb -- export` has fetched. Without them, items are not read. */
 export function loadItems(dir: string): ItemArt[] {

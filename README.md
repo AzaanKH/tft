@@ -96,6 +96,9 @@ shop so far, so it reads Pyke as `?yke`. New sets need no change here, unless th
 emblem beside it. Run the export after a patch with new items, then restart Hexline. A place that is partly covered is marked as unsure instead of guessed.
 On the last boards of four games it matched Riot's list for all 37 units, stars and items included.
 
+`itemBench.ts` reads the ten places of your item bench the same way, going into each fight. When the cursor or a Discord face covers part of an
+icon, it compares the part that is left. There are no pictures of consumables, so those are only counted, as is an item it can't make out.
+
 Opponents are told apart by their portraits, not their names, because the scoreboard re-sorts by health. Their digits are half
 the size of yours, so they are only read from recordings at least 1440 pixels high; smaller ones leave the lobby out.
 

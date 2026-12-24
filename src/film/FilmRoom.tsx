@@ -12,7 +12,7 @@ import { FinalLineup, GameBar, NoGames } from './GameBar';
 import { cutAt, findRound, laterRounds } from './hidden';
 import { useLit } from './Landscape';
 import { ReviewChat } from './ReviewChat';
-import { RoundBoard } from './RoundBoard';
+import { RoundBench, RoundBoard } from './RoundBoard';
 import { RoundChart } from './RoundChart';
 import { RoundFacts } from './RoundFacts';
 import { SeekBar, useFrames } from './SeekBar';
@@ -328,6 +328,7 @@ function Film({ game, timeline, start, busy, hide, onHide, onEnded }: GameProps 
               finalUnits={cut ? undefined : match?.units} saving={roster.saving} problem={roster.problem} onAgain={roster.again} onSay={roster.say}
               onSeek={(stage) => { const at = seen.rounds.find((r) => r.stage === stage)?.board?.at; if (at !== undefined) seek(at + READ_LATE); }}>
               {units && <RoundBoard round={round} units={units} data={data} />}
+              <RoundBench round={round} data={data} />
             </Units>}
             {id === 'chat' && chatOpened && <ReviewChat recording={game.id} rounds={rounds} round={round} time={time} onSeek={seek} draft={review.draft} aside={review.aside} onDraft={review.write} onSending={review.sending} hiddenFrom={cut?.second} uncovered={uncovered} onUncover={uncover} opening={review.opening} />}
           </div>

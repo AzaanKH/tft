@@ -71,7 +71,7 @@ const spread = <T,>(list: T[], count: number) => (list.length <= count ? list
   : Array.from({ length: count }, (_, i) => list[Math.round((i * (list.length - 1)) / (count - 1))]));
 
 /** Items and stars are read from this many seconds, the newest first, as something can be in the way. */
-const LOOKS = 4;
+export const LOOKS = 4;
 
 /** The units on your boards, each followed for as long as it can be told that it is the same one, what they held, and what you bought. */
 export async function findUnits(rounds: RoundReading[], seconds: Second[], art: ItemArt[] = [], rest: () => Promise<void> = async () => {}): Promise<ReadUnits> {

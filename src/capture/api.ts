@@ -46,6 +46,16 @@ export interface RoundReading {
   levelEnd?: number;
   /** Your board going into the fight. Missing for carousels, in games read before version 6, and when something covered a unit. */
   board?: Board;
+  /** What lay on your item bench going into the fight. Missing where `board` is, and in games read before version 7. */
+  bench?: Benched;
+}
+
+/** The items you had not given to anyone. */
+export interface Benched {
+  /** Item ids, in the order they lay there. */
+  items: string[];
+  /** How many more things lay there: consumables, or items that something covered. Item removers are not counted. */
+  other?: number;
 }
 
 /** The hexes your units stood on, 0 to 27: seven to a row, front row first, left to right as you see them. Which unit is on which is not known. */
@@ -149,7 +159,7 @@ export interface LobbyRound {
 }
 
 /** Goes up when the reader learns to read more, so that games read before are read again. */
-export const READER_VERSION = 6;
+export const READER_VERSION = 7;
 
 export type RecordingStatus =
   | 'recording'

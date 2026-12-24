@@ -102,3 +102,21 @@
 .stood-none { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; }
 .stood-none p { max-width: 56ch; margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
 @media (max-width: 760px) { .stood-map { grid-template-columns: minmax(0, 1fr); } }
+
+.waited { margin-top: 38px; }
+.waited > p { max-width: 68ch; margin: 0 0 14px; color: var(--muted); font-size: 15px; line-height: 1.5; }
+.waited > p strong { color: var(--ink); }
+.waited-chart { --names: 200px; max-width: 980px; }
+.waited-stages, .waited-line { display: grid; grid-template-columns: repeat(var(--rounds), minmax(0, 1fr)); }
+.waited-stages { margin-left: calc(var(--names) + 8px); padding-bottom: 6px; color: var(--muted); font-size: 13px; }
+.waited-stages span, .waited-line i { grid-column: var(--from) / var(--to); }
+.waited-stages span { white-space: nowrap; }
+.waited ul { margin: 0; padding: 0; list-style: none; }
+.waited button { display: grid; grid-template-columns: var(--names) minmax(0, 1fr); align-items: center; width: 100%; min-height: 42px; padding: 4px 8px; border: 0; border-radius: 10px; background: none; text-align: left; }
+.waited button:hover { background: color-mix(in oklab, var(--raised) 60%, transparent); }
+.waited-item { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.2; }
+.waited-line i { overflow: hidden; padding: 3px 10px; white-space: nowrap; border-radius: 99px; background: var(--accent); color: var(--dark); font-size: 13px; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .waited-chart { --names: 40px; }
+  .waited-item > span:last-child { display: none; }
+}

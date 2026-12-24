@@ -6,8 +6,9 @@ import { FIELD_FILTER, findBars, GROUND, readField } from './board';
 import type { Gray } from './glyphs';
 import { BLUE_REGION, portraitBox, readHud, REGIONS, SCREEN, STRIP, type HudReading } from './hud';
 import { trackPlayers, type Tracked } from './players';
+import { cutItems, ITEM_BENCH, partsOf, readItemBench, type ItemsLook } from './itemBench';
 import type { ItemArt } from './items';
-import { cutOut, cutStrip, findUnits, type Second } from './roster';
+import { cutOut, cutStrip, findUnits, LOOKS, type Second } from './roster';
 import { readShop, SHOP } from './shop';
 import { buildTimeline } from './timeline';
 
@@ -51,9 +52,11 @@ const toScreen = ({ width, height }: Pick<VideoInfo, 'width' | 'height'>) =>
 
 /** Half the size is plenty for the colours of a unit. */
 const HALF = { w: GROUND.w / 2, h: GROUND.h / 2 };
+const ITEMS_HALF = { w: ITEM_BENCH.w / 2, h: ITEM_BENCH.h / 2 };
 /**
  * What ffmpeg sends for each second, all in grayscale: the strip of HUD regions, and to its right the health bars of your
- * board and bench, the names in the shop, and the board and bench again in red, green and blue.
+ * board and bench, the names in the shop, and the board and bench again in red, green and blue. Next to the blue, where
+ * there is room, is the column of items, also in three colours.
  */
 export const FRAME = { width: STRIP.width + GROUND.w, height: Math.max(STRIP.height, GROUND.h + SHOP.h + HALF.h * 2) };
 
@@ -62,14 +65,16 @@ export function frameFilter({ width, height }: Pick<VideoInfo, 'width' | 'height
   const regions = Object.entries(REGIONS);
   const resize = toScreen({ width, height });
   return [
-    `[0:v]fps=1${resize},split=${regions.length + 3}${regions.map((_, i) => `[in${i}]`).join('')}[inbars][inshop][incolour]`,
+    `[0:v]fps=1${resize},split=${regions.length + 4}${regions.map((_, i) => `[in${i}]`).join('')}[inbars][inshop][incolour][initems]`,
     ...regions.map(([name, r], i) => `[in${i}]crop=${r.w}:${r.h}:${r.x}:${r.y},${name === BLUE_REGION ? 'format=gbrp,extractplanes=b' : 'format=gray'},pad=${STRIP.width}:${r.h}[out${i}]`),
     `${regions.map((_, i) => `[out${i}]`).join('')}vstack=inputs=${regions.length},pad=${STRIP.width}:${FRAME.height}[strip]`,
     `[inbars]crop=${GROUND.w}:${GROUND.h}:${GROUND.x}:${GROUND.y},${FIELD_FILTER}[bars]`,
     `[inshop]crop=${SHOP.w}:${SHOP.h}:${SHOP.x}:${SHOP.y},format=gray,pad=${GROUND.w}:${SHOP.h}[shop]`,
     `[incolour]crop=${GROUND.w}:${GROUND.h}:${GROUND.x}:${GROUND.y},scale=${HALF.w}:${HALF.h}:flags=area,format=gbrp,extractplanes=r+g+b[r][g][b]`,
     '[r][g]hstack[rg]',
-    `[b]pad=${GROUND.w}:${HALF.h}[blue]`,
+    `[initems]crop=${ITEM_BENCH.w}:${ITEM_BENCH.h}:${ITEM_BENCH.x}:${ITEM_BENCH.y},scale=${ITEMS_HALF.w}:${ITEMS_HALF.h}:flags=area,format=gbrp,extractplanes=r+g+b[ir][ig][ib]`,
+    `[ir][ig][ib]hstack=inputs=3,pad=${ITEMS_HALF.w * 3}:${HALF.h}[items]`,
+    `[b][items]hstack,pad=${GROUND.w}:${HALF.h}[blue]`,
     `[bars][shop][rg][blue]vstack=inputs=4,pad=${GROUND.w}:${FRAME.height}[ground]`,
     '[strip][ground]hstack[frame]',
   ].join(';');
@@ -108,6 +113,7 @@ export async function readTimeline(video: string, onProgress: (fraction: number)
   const lobby = showsLobby(info);
   const readings: HudReading[] = [];
   const seconds: Second[] = [];
+  const items: ItemsLook[] = [];
   await new Promise<void>((resolve, reject) => {
     // Frames nothing else depends on can be skipped: the HUD changes far slower than 30 times a second.
     const child = spawn(ffmpegPath(), [
@@ -144,6 +150,8 @@ export async function readTimeline(video: string, onProgress: (fraction: number)
           // Smaller names than on a 1440p screen cannot be read.
           ...(lobby ? { shop: readShop(part(STRIP.width, GROUND.h, SHOP.w, SHOP.h)) } : {}),
         });
+        const itemPlanes = [0, 1, 2].map((i) => part(STRIP.width + HALF.w + i * ITEMS_HALF.w, under + HALF.h, ITEMS_HALF.w, ITEMS_HALF.h).data);
+        items.push(cutItems({ width: ITEMS_HALF.w, height: ITEMS_HALF.h, rgb: new Uint8Array(ITEMS_HALF.w * ITEMS_HALF.h * 3).map((_, i) => itemPlanes[i % 3][Math.floor(i / 3)]) }));
         readings.push(lobby ? { ...own, others } : own);
         if (readings.length % 10 === 0) onProgress(Math.min(1, readings.length / info.seconds));
       }
@@ -157,6 +165,13 @@ export async function readTimeline(video: string, onProgress: (fraction: number)
   const tracked = trackPlayers(readings);
   const timeline = buildTimeline(readings, tracked);
   if (!timeline.rounds.length) throw new Error('No TFT round counter was found in this video.');
+  const parts = partsOf(art ?? []);
+  for (const round of timeline.rounds) {
+    if (!round.board) continue;
+    const { at } = round.board;
+    round.bench = readItemBench(items.slice(Math.max(0, at - LOOKS + 1), at + 1).reverse(), parts);
+    await new Promise((resolve) => setImmediate(resolve));
+  }
   if (tracked.clearest) timeline.portraits = await portraits(video, info, tracked.clearest, signal);
   // This takes seconds, and the window must not freeze meanwhile.
   try {
