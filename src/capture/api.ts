@@ -44,6 +44,75 @@ export interface RoundReading {
   hpEnd?: number;
   levelStart?: number;
   levelEnd?: number;
+  /** Your board going into the fight. Missing for carousels, in games read before version 6, and when something covered a unit. */
+  board?: Board;
+}
+
+/** The hexes your units stood on, 0 to 27: seven to a row, front row first, left to right as you see them. Which unit is on which is not known. */
+export interface Board {
+  hexes: number[];
+  /** The second of the video it was read in. */
+  at: number;
+}
+
+/** What was read in a second is on screen this much later: the reader gets the last frame that rounds to it. */
+export const READ_LATE = 0.4;
+
+/** What a unit goes into a fight with. */
+export interface Held {
+  /** Missing when it could not be read. */
+  stars?: number;
+  /** Item ids. */
+  items: string[];
+  /** Something covered one of the places for items, so there may be more. */
+  unsure?: true;
+}
+
+/** A unit of yours, followed over the rounds it was on your board. Which champion it is comes from the names you gave: see `RosterUnit`. */
+export interface ReadUnit {
+  /** The second it was first seen. */
+  from: number;
+  /** Where it stood going into each fight: a place in `Timeline.rounds` and a hex. */
+  rounds: [round: number, hex: number][];
+  /** What it had in each of those rounds, in the same order. */
+  held?: Held[];
+  /** Small pictures to recognise it by, 24×24 in red, green and blue. `x` and `y` are where its health bar was on a 2560×1440 screen. */
+  pictures: { at: number; x: number; y: number; rgb: string; /** It looked the same a second earlier and later. */ steady?: true }[];
+}
+
+export interface ReadUnits {
+  units: ReadUnit[];
+  /** Every champion you were seen buying, in order. */
+  bought: [second: number, name: string][];
+  /** The timeline they were read with. Units from an earlier reading would point at other rounds. */
+  of?: string;
+}
+
+/** A unit you said the name of. It is also what units in other games are compared with. */
+export interface NamedUnit {
+  name: string;
+  /** You said that it is somebody else, without saying who. */
+  not?: true;
+  recording: string;
+  /** Where it stood going into a fight: that finds it again when the recording has been read anew. */
+  round: string;
+  hex: number;
+  pictures: string[];
+}
+
+/** One of your units in a recorded game. */
+export interface RosterUnit {
+  /** Missing when it looks like nobody you have named, or like two of them. */
+  name?: string;
+  /** You named it, or it looks like one you named. */
+  by?: 'you' | 'looks';
+  /** Without a name: who it could be, likeliest first, from what it looks like and what you had bought by then. */
+  offered?: string[];
+  rounds: [round: string, hex: number][];
+  /** What it had in each of those rounds, in the same order. */
+  held?: Held[];
+  /** The second it was first seen. */
+  from: number;
 }
 
 /** From this second on, the value is this; null means it was off screen (carousel, a card over the shop bar). */
@@ -80,7 +149,7 @@ export interface LobbyRound {
 }
 
 /** Goes up when the reader learns to read more, so that games read before are read again. */
-export const READER_VERSION = 5;
+export const READER_VERSION = 6;
 
 export type RecordingStatus =
   | 'recording'
@@ -111,7 +180,7 @@ export interface RecordingMeta {
   /** Where linking stands, or why it failed or is unmatched, in words for the user. */
   note?: string;
   /** Whether the video has been read into a timeline. Missing: not tried yet. */
-  read?: { status: 'done'; version?: number } | { status: 'failed'; note: string };
+  read?: { status: 'done'; version?: number; /** Why your units are missing although the rest was read. */ noUnits?: string } | { status: 'failed'; note: string };
   /** A problem with the recording itself, e.g. it stopped early. Kept after linking. */
   warning?: string;
 }

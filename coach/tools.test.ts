@@ -75,7 +75,7 @@ describe('local coach protocol', () => {
 const timeline: Timeline = {
   rounds: [
     { stage: '3-2', start: 100, end: 160, goldStart: 60, goldEnd: 52, hpStart: 50, hpEnd: 38, levelStart: 5, levelEnd: 5 },
-    { stage: '3-3', start: 160, end: 220, goldStart: 60, goldEnd: 10, hpStart: 38, hpEnd: 38, levelStart: 5, levelEnd: 7 },
+    { stage: '3-3', start: 160, end: 220, goldStart: 60, goldEnd: 10, hpStart: 38, hpEnd: 38, levelStart: 5, levelEnd: 7, board: { hexes: [0, 3, 27], at: 190 } },
     { stage: '3-5', start: 220, end: 280, hpStart: 38, hpEnd: -2 },
   ],
   gold: [[100, 60], [110, 52], [160, 60], [170, 40], [175, null], [180, 42], [185, 10]],
@@ -150,6 +150,7 @@ describe('recorded games', () => {
     const { client, call } = await connect({
       list: () => [recording('live'), recording('new', { status: 'done', version: 2 }), recording('old', { status: 'done' })],
       timeline: () => timeline,
+      units: async () => [{ name: 'Annie', by: 'you', rounds: [['3-3', 3]], held: [{ stars: 2, items: ['it1'] }], from: 100 }, { rounds: [['3-3', 27]], held: [{ items: [], unsure: true }], from: 100 }],
       lessons: () => [{ id: '1', text: 'Remove items at the start of planning.', recording: 'old' }, { id: '2', text: 'Scout first.', recording: 'new' }],
       frame: async ({ id }, second) => { asked.push([id, second]); return second === 105 ? undefined : Buffer.from('jpeg'); },
     });
@@ -167,6 +168,7 @@ describe('recorded games', () => {
     expect(review.recording).toBe('new');
     expect(review.lessons).toEqual([{ lesson: 'Remove items at the start of planning.' }, { lesson: 'Scout first.', from: 'this game' }]);
     expect(review.finalBoard.units).toEqual([{ name: 'Anchor', stars: 2, items: ['Item 1', 'unlisted'] }]);
+    expect(review.rounds.map((r: { yourBoard?: object }) => r.yourBoard)).toEqual([undefined, { frontRow: [1, '4 Annie (2-star, with Item 1)'], secondRow: [], thirdRow: [], backRow: ['7 unnamed unit (maybe more items)'], seenAt: 190.4 }, undefined]);
     expect(review.rounds[1]).toMatchObject({ round: '3-3', gold: [60, 10], placeByHealth: 2, lobbyMiddleLevel: 6, opponents: ['80 HP, level 6, possible opponent', ...Array(6).fill('out')] });
     expect(review.rounds[2]).toMatchObject({ level: null, knockedOut: true });
     // Neither pictures nor account details belong in the text.

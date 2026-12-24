@@ -10,11 +10,12 @@ import { GameBar, NoGames } from '../film/GameBar';
 import { knockedOut } from '../film/timeline';
 import { useTimeline } from '../film/useTimeline';
 import { HealthMap } from './HealthMap';
+import { WhereTheyStood } from './WhereTheyStood';
 import { carriers, carryNames, costliest, displayName, fightsHeld, listed, type CostlyRound } from './report';
 import './report.css';
 
 /** Where to open Film room: a moment of a game and, for the review chat, the start of a message. */
-export interface FilmStart { recording: string; second?: number; draft?: string }
+export interface FilmStart { recording: string; second?: number; draft?: string; /** Opens on naming your units. */ naming?: true }
 
 interface Props {
   recordingId?: string;
@@ -35,12 +36,12 @@ export function MatchReport({ recordingId, onSelect, onFilm, onCompare, onCaptur
   return (
     <>
       <GameBar game={game} games={games} onSelect={onSelect} />
-      <Report key={`${game.id} ${game.read?.status === 'done' && game.read.version}`} game={game} onFilm={onFilm} onCompare={() => onCompare(game.id)} />
+      <Report key={`${game.id} ${game.read?.status === 'done' && game.read.version}`} game={game} games={games.filter((g) => g.read?.status === 'done')} onFilm={onFilm} onCompare={() => onCompare(game.id)} />
     </>
   );
 }
 
-function Report({ game, onFilm, onCompare }: { game: RecordingMeta; onFilm: (start: FilmStart) => void; onCompare: () => void }) {
+function Report({ game, games, onFilm, onCompare }: { game: RecordingMeta; games: RecordingMeta[]; onFilm: (start: FilmStart) => void; onCompare: () => void }) {
   const { match } = game;
   const { timeline, error } = useTimeline(game);
   /** The video was read, and there was something to read. */
@@ -52,6 +53,7 @@ function Report({ game, onFilm, onCompare }: { game: RecordingMeta; onFilm: (sta
   const out = timeline?.rounds.find(knockedOut);
   const open = (second?: number, draft?: string) => onFilm({ recording: game.id, second, draft });
   const [selected, setSelected] = useState<number>();
+  const names = useMemo(() => carries.map((id) => data?.units.find((u) => u.id === id)?.name ?? displayName(id)), [carries.join(), data]);
 
   const index = (list: { id: string }[], id: string) => list.findIndex((x) => x.id === id);
 
@@ -83,6 +85,7 @@ function Report({ game, onFilm, onCompare }: { game: RecordingMeta; onFilm: (sta
                 : 'The rounds show up here once Hexline has read the video. Capture shows how far it is.'
         }</p>}
         {match && explorer.status !== 'loading' && <FinalBoard match={match} data={data} carries={carries} onCompare={onCompare} />}
+        {read && <WhereTheyStood game={game} games={games} first={names} data={data} onWatch={open} onName={() => onFilm({ recording: game.id, naming: true })} />}
         {read && <div className="report-columns">
           <Costly rounds={costly} onWatch={open} />
           <Held timeline={read} onAsk={(draft) => open(undefined, draft)} />

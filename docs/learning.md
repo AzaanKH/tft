@@ -199,6 +199,21 @@ Open **Film room** and press the game's name in the header to switch between rec
 - **Events** opens on the rounds where you lost health, and keeps the knockout. **All rounds** adds the rest and your level increases. Gold and health beside an event are the last values read that round. A round with no health loss could be a carousel or a fight.
 - Press **Lobby after** a round for the full standings with what the round cost each player, and your final board and traits if the game is linked.
 
+#### Name your units
+
+The small map at the top left shows where your units stood going into the round's fight. Hexline can follow a unit through the video but can't tell which champion it is, so you name them once.
+
+- Press **Name your units** under the map. Hexline shows a unit cut from the video, the one with the most rounds first. Pick one of the names it offers, or type a few letters and press Enter. **Skip** goes on to the next one.
+- The names offered first are what the unit looks like, or what you bought last before it showed up. If it was there at the end, your final board counts too.
+- Every unit that looks the same gets the name too, here and in your other games. Those are marked **looks the same**. Anything unclear stays without a name. In one of the test games, 14 answers named three quarters of all places on the boards.
+- Press a name under **Named** to correct it or take it back. Everything that followed from it changes with it. If a unit that looks the same is somebody else, press **No, someone else**, also when you don't know who. The name does not come back for it, nor for units that look like it.
+- With **Hide what's next** on, the pictures, names and suggestions come only from what the video has shown so far.
+- Once in a while two units are followed as one, for example when you swap them on the same hex. Then a round can show the wrong name.
+
+Below the question, **Your board in** the round you are watching lists every unit with its stars and items, as they were going into the fight.
+
+**Where your units stood** in Match report counts the hexes each named unit started your fights on, in this game or all of them, lists the rounds in which you moved it, and says from which round it had each item and star level. It says what you did, not whether it was right. Use it next to [Positioning](#positioning), or ask in the review chat: the AI gets the names too.
+
 #### Hide what happens next
 
 Press **Hide what’s next** below the video to rethink a game without knowing how it went. Smaller windows show only the crossed-out eye. Hexline remembers the choice.
@@ -227,7 +242,7 @@ For each answer Hexline starts the app's own command (`claude -p` or `codex exec
 2. Press **Connect an AI** in the header, connect the app you use, and start a new chat in it. For an app that is not listed, see below.
 3. Press **Copy request** in Film room at the round you want to talk about and paste it, or ask “Go through my latest recorded TFT game with me.” Clients that show MCP prompts also list `review_my_game`.
 
-`review_recording` gives the model gold, level and health by round, the lobby around you, who you could fight each round, and moments worth a look: the largest health losses, stretches behind the lobby's middle level, rounds that cost health with 50 or more gold left, and the largest spends. These are facts, not verdicts. The model is told to look at the frames, ask what you were thinking, and say when it relies on its own TFT knowledge, which may be wrong for the patch. Correct it when it is.
+`review_recording` gives the model gold, level and health by round, where your units stood with the names you gave them, the lobby around you, who you could fight each round, and moments worth a look: the largest health losses, stretches behind the lobby's middle level, rounds that cost health with 50 or more gold left, and the largest spends. These are facts, not verdicts. The model is told to look at the frames, ask what you were thinking, and say when it relies on its own TFT knowledge, which may be wrong for the patch. Correct it when it is.
 
 ### What Connect an AI changes
 

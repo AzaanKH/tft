@@ -162,6 +162,8 @@
   .standings[data-short] .face { width: 30px; }
   .film-actions .text-button, .film-actions .button--plain { padding-inline: 9px; }
   .film[data-panel] { --panel: 328px; --bar-height: 42px; --facts: 40px; --land: 140px; }
+  .film-tabs > div:has(:nth-child(4)) { gap: 11px; padding-left: 4px; }
+  .film-tabs > div:has(:nth-child(4)) button { font-size: 14px; letter-spacing: -.01em; }
   .film[data-panel] .facts, .film[data-panel] .facts dl { column-gap: 16px; }
   .film[data-panel] .controls-time { min-width: 58px; padding-inline: 4px; }
   .film[data-panel] .controls-time span { display: none; }

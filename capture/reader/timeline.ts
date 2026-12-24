@@ -1,4 +1,5 @@
 import type { Change, LobbyPlayer, LobbyRound, RoundReading, Timeline } from '../../src/capture/api';
+import { findBoards, type Look } from './board';
 import type { HudReading, ScoreboardRow } from './hud';
 import { trackPlayers, type Tracked } from './players';
 
@@ -88,7 +89,10 @@ function followPlayer(rows: (ScoreboardRow | undefined)[], rounds: RoundReading[
  */
 export function buildTimeline(readings: HudReading[], tracked: Tracked = trackPlayers(readings)): Timeline {
   const { rounds, end } = findRounds(readings);
-  const read = rounds.map((round): RoundReading => {
+  let level: number | undefined;
+  const looks = readings.map((r): Look => ({ hexes: r.field, level: level = r.level ?? level }));
+  const boards = findBoards(rounds, looks);
+  const read = rounds.map((round, i): RoundReading => {
     const seen = readings.slice(round.start, round.end);
     const first = (key: 'gold' | 'hp' | 'level') => seen.find((r) => r[key] !== undefined)?.[key];
     const last = (key: 'gold' | 'hp' | 'level') => seen.findLast((r) => r[key] !== undefined)?.[key];
@@ -97,6 +101,7 @@ export function buildTimeline(readings: HudReading[], tracked: Tracked = trackPl
       goldStart: first('gold'), goldEnd: last('gold'),
       hpStart: first('hp'), hpEnd: last('hp'),
       levelStart: first('level'), levelEnd: last('level'),
+      ...(boards[i] ? { board: boards[i] } : {}),
     };
   });
   const start = rounds[0]?.start ?? 0;

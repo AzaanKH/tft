@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { readHud, STRIP, type HudReading, type ScoreboardRow } from './hud';
-import { parseInfo, showsLobby, stripFilter } from './read';
+import { parseInfo, showsLobby, frameFilter } from './read';
 import { buildTimeline } from './timeline';
 
 type Expected = Omit<HudReading, 'others'> & { others?: string };
@@ -161,8 +161,8 @@ describe('video', () => {
   });
 
   it('scales other sizes to the one the regions are written for', () => {
-    expect(stripFilter({ width: 1920, height: 1080 })).toContain('fps=1,scale=2560:1440');
-    expect(stripFilter({ width: 2560, height: 1440 })).not.toContain('scale');
+    expect(frameFilter({ width: 1920, height: 1080 })).toContain('fps=1,scale=2560:1440');
+    expect(frameFilter({ width: 2560, height: 1440 })).not.toContain('scale=2560');
   });
 
   it('reads the other players only where their digits are large enough', () => {
@@ -170,6 +170,6 @@ describe('video', () => {
   });
 
   it('takes the scoreboard from the blue channel, where streak flames vanish', () => {
-    expect(stripFilter({ width: 2560, height: 1440 }).match(/extractplanes=b/g)).toHaveLength(1);
+    expect(frameFilter({ width: 2560, height: 1440 }).match(/extractplanes=b/g)).toHaveLength(1);
   });
 });

@@ -73,14 +73,28 @@ the TFT match that overlaps the recording (Riot publishes it once the whole lobb
 placement, level and final board. Recordings are about 1.8 GB per 35-minute game at 1440p.
 
 Once a recording is linked, Hexline reads it into Film room's timeline: round starts, gold, level and your health, plus the
-health and level of the other seven players, one look per second. This runs by itself between games (about 1–2 minutes for a 28-minute 1440p game) and stops when
+health and level of the other seven players, the hexes your units stood on going into each fight, the units themselves and what you bought, one look per second. This runs by itself between games (about 1–2 minutes for a 28-minute 1440p game) and stops when
 a game starts. Games read by an older version of the reader are read again once. **Read video** in the Capture tab does the same by hand, also for unlinked recordings. The result is
-saved as `recordings/<time>.timeline.json`.
+saved as `recordings/<time>.timeline.json`, with small pictures of your units in `<time>.units.json`.
 
 The reader (`capture/reader/`) compares HUD digits with templates taken from a real Set 19 recording at 2560×1440. It
 needs a 16:9 screen. 1080p was checked with a downscaled copy of that recording; at 900p some values go missing. A value
 that is off screen, such as gold during carousel, is left blank rather than guessed. If a TFT patch moves or restyles the
 HUD, update `hud.ts` and `templates.ts`.
+
+Your units are found by the green health bars over their heads (`board.ts`). A round
+has no board when the count does not add up: with fewer units than your level, or fewer extra ones than the rounds around it,
+something like the name over your Little Legend covers one of them.
+
+A bar does not say which champion is under it, so you do. `units.ts` follows each unit from round to round by its hex and a 24×24 picture, also when the
+fight is in another arena, and `shop.ts` reads the names on the shop cards to see what you bought. In Film room you name a unit once, and
+`capture/names.ts` gives the name to every unit that looks the same, in all your games. It leaves out anything that is not clear. On four games
+it followed 658 of 662 places, one or two in a hundred of them under the wrong unit. The names are in `recordings/named-units.json`. If the units of a game can't be read or saved, the rest of the reading is kept and **Units** says why. A capital P has never been in a
+shop so far, so it reads Pyke as `?yke`. New sets need no change here, unless the font does.
+
+`items.ts` reads the icons under each health bar by comparing them with the item pictures `npm run kb -- export` fetched, and the stars from the
+emblem beside it. Run the export after a patch with new items, then restart Hexline. A place that is partly covered is marked as unsure instead of guessed.
+On the last boards of four games it matched Riot's list for all 37 units, stars and items included.
 
 Opponents are told apart by their portraits, not their names, because the scoreboard re-sorts by health. Their digits are half
 the size of yours, so they are only read from recordings at least 1440 pixels high; smaller ones leave the lobby out.
@@ -119,8 +133,9 @@ screen and reads Riot's public API after the game: it never reads game memory, i
 - Film room plays recorded games above the whole lobby's health. **Events** lists the rounds that cost health, or all of them,
   **Lobby** the standings and your final board, and **Gold** the gold and health of every round.
 - **Hide what’s next** stops a recorded game at each round, asks what you would do and shows how the round went once you press Reveal
+- **Units** in Film room asks who your units are and puts their portraits on the map of your board
 - Match report for the same game: your finish and final board from Riot, how boards with the same main champions finish in the ranked
-  data, a health chart of the whole lobby, the costliest rounds, the fights that cost nothing and your saved lessons. Every round opens
+  data, a health chart of the whole lobby, where each of your units stood and when you moved it, the costliest rounds, the fights that cost nothing and your saved lessons. Every round opens
   in Film room. It gives no score or verdict; judging a play is left to you and the AI review
 - Typed GEP payload normalization and round segmentation
 - Policy gates that discard live opponent data and all augment data

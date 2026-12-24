@@ -12,6 +12,8 @@ export interface HudReading {
   place?: number;
   /** The other seven players, top of the scoreboard first. Missing when the scoreboard is not on screen. */
   others?: ScoreboardRow[];
+  /** The hexes your units stand on. Missing while one of them is between two. */
+  field?: number[];
 }
 
 export interface ScoreboardRow {

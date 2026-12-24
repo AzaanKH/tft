@@ -5,7 +5,7 @@ import { cutAt, findRound, laterRounds, openingFor } from './hidden';
 const timeline: Timeline = {
   rounds: [
     { stage: '4-2', start: 100, end: 160, goldStart: 86, goldEnd: 115, hpStart: 35, hpEnd: 20, levelStart: 7, levelEnd: 7 },
-    { stage: '4-3', start: 160, end: 230, goldStart: 125, goldEnd: 30, hpStart: 20, hpEnd: 12, levelStart: 7, levelEnd: 8 },
+    { stage: '4-3', start: 160, end: 230, goldStart: 125, goldEnd: 30, hpStart: 20, hpEnd: 12, levelStart: 7, levelEnd: 8, board: { hexes: [3, 21], at: 190 } },
     { stage: '4-5', start: 260, end: 330, goldStart: 5, goldEnd: 14, hpStart: 3, hpEnd: 3, levelStart: 9, levelEnd: 9 },
   ],
   gold: [[100, null], [110, 86], [160, 125], [162, 60], [260, null], [300, 5]],

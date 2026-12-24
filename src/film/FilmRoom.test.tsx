@@ -1,16 +1,17 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CaptureSnapshot, RecordingMeta, Timeline } from '../capture/api';
+import type { CaptureSnapshot, RecordingMeta, RosterUnit, Timeline } from '../capture/api';
 import { fixture } from '../learn/fixture';
 import { FilmRoom } from './FilmRoom';
 import { groundPath, healthPath, roomyLabels } from './Landscape';
 import { leveledTo, placeByHealth, roundAt, standings } from './timeline';
 import { boxes } from './useDraft';
+import { YourBoard } from './YourBoard';
 
 const timeline: Timeline = {
   rounds: [
-    { stage: '2-3', start: 10, end: 50, goldStart: 23, goldEnd: 23, hpStart: 96, hpEnd: 90, levelStart: 4, levelEnd: 4 },
+    { stage: '2-3', start: 10, end: 50, goldStart: 23, goldEnd: 23, hpStart: 96, hpEnd: 90, levelStart: 4, levelEnd: 4, board: { hexes: [1, 4, 21, 27], at: 40 } },
     { stage: '2-4', start: 50, end: 90, hpStart: 90, hpEnd: 90 },
     { stage: '4-3', start: 90, end: 150, goldStart: 125, goldEnd: 30, hpStart: 90, hpEnd: 90, levelStart: 7, levelEnd: 8 },
     { stage: '5-3', start: 150, end: 200, goldStart: 62, goldEnd: 3, hpStart: 4, hpEnd: -11, levelStart: 8, levelEnd: 9 },
@@ -42,6 +43,31 @@ const withLobby: Timeline = {
     { rounds: [{ hp: 90, level: 4 }, { hp: 90, level: 4 }, { hp: 20, level: 8 }, { hp: 0, level: 8 }] },
   ],
 };
+
+describe('your board', () => {
+  it('names the filled hexes from your left, and shows them in the video', () => {
+    const onSeek = vi.fn();
+    const { container } = render(<YourBoard round={timeline.rounds[0]} onSeek={onSeek} onName={() => {}} />);
+    const board = screen.getByRole('button', { name: 'Your board in 2-3, 4 units: front row 2 and 5, back row 1 and 7. See it in the video' });
+    expect([...container.querySelectorAll('polygon')].flatMap((p, i) => (p.hasAttribute('data-filled') ? [i] : []))).toEqual([1, 4, 21, 27]);
+    fireEvent.click(board);
+    expect(onSeek).toHaveBeenCalledWith(40.4);
+  });
+  it('shows who stood where once units have names, and asks for the rest', () => {
+    const [data, onName] = [fixture(), vi.fn()];
+    data.units[0].image = 'anchor.png';
+    data.imageBase = 'img';
+    const units: RosterUnit[] = [{ name: data.units[0].name, by: 'you', rounds: [['2-3', 4], ['2-4', 1]], from: 0 }, { rounds: [['2-3', 27]], from: 0 }];
+    const { container } = render(<YourBoard round={timeline.rounds[0]} units={units} data={data} onSeek={() => {}} onName={onName} />);
+    expect(screen.getByRole('button', { name: `Your board in 2-3, 4 units: front row 2 and 5 ${data.units[0].name}, back row 1 and 7. See it in the video` })).toBeTruthy();
+    expect([...container.querySelectorAll('image')].map((i) => i.getAttribute('href'))).toEqual(['img/anchor.png']);
+    fireEvent.click(screen.getByRole('button', { name: 'Name your units' }));
+    expect(onName).toHaveBeenCalled();
+  });
+  it('is left out where it could not be read', () => {
+    expect(render(<YourBoard round={timeline.rounds[1]} onSeek={vi.fn()} onName={() => {}} />).container.innerHTML).toBe('');
+  });
+});
 
 /** The rest of the lobby, knocked out early. */
 const five = Array.from({ length: 5 }, () => ({ rounds: timeline.rounds.map(() => ({ hp: 0, level: 3 })) }));
@@ -107,6 +133,7 @@ describe('Film room', () => {
       close() {}
     });
     vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    Element.prototype.scrollIntoView = () => {};
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(timeline))));
   });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -310,6 +337,41 @@ describe('Film room', () => {
     expect(slider.value).toBe('150');
   });
 
+  it('asks who your units are, and only about rounds that are not hidden', async () => {
+    const units: RosterUnit[] = [{ rounds: [['2-3', 4]], from: 12 }, { rounds: [['4-3', 9], ['5-3', 9]], from: 95 }];
+    const posted: unknown[] = [];
+    let name = '';
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') { posted.push([url, JSON.parse(String(init.body))]); name = 'Annie'; }
+      // The service leaves out what is hidden, and is told what that is.
+      const [, until] = /\/units(?:\/until\/(\d+))?$/.exec(url) ?? [];
+      return new Response(JSON.stringify(url.endsWith('/timeline') ? timeline : /\/units(\/until\/\d+)?$/.test(url)
+        ? [{ ...units[0], ...(name ? { name, by: 'you' } : {}) }, ...(until ? [] : [units[1]])] : url.includes('/units/') ? { picture: 'data:,' } : {}));
+    }));
+    room();
+    push({ recordings: [recording({ status: 'done' })] });
+    await act(async () => {});
+    pick('4-3');
+    press('Hide what happens next');
+    await act(async () => {});
+    press('Events');
+    fireEvent.click(screen.getByRole('tab', { name: 'Units' }));
+    await act(async () => {});
+    // The other unit first stood on the board in the round that is hidden.
+    expect(screen.getByRole('button', { name: 'In 2-3. See it in the video' })).toBeTruthy();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Annie' } });
+    fireEvent.submit(screen.getByRole('searchbox'));
+    await act(async () => {});
+    expect(posted).toEqual([['/api/recordings/a/units/until/91', { round: '2-3', hex: 4, name: 'Annie' }]]);
+    // No picture, name or suggestion was asked for that could know more.
+    const asked = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
+    expect(asked.slice(asked.findIndex((url) => url.includes('until'))).filter((url) => url.includes('/units') && !url.endsWith('/until/91'))).toEqual([]);
+    expect(screen.getByText('Every unit that could be followed has a name.')).toBeTruthy();
+    press('Hide what happens next');
+    await act(async () => {});
+    expect(screen.getByRole('button', { name: '2 rounds, 4-3 to 5-3. See it in the video' })).toBeTruthy();
+  });
+
   it('opens the review beside the video with a message about the round, and keeps it while looking at the rounds', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(
       url.endsWith('/timeline') ? timeline : url.endsWith('/apps') ? [{ id: 'codex' }] : url.endsWith('/lessons') ? [] : { messages: [] },
@@ -317,7 +379,7 @@ describe('Film room', () => {
     room();
     push({ recordings: [recording({ status: 'done' })] });
     await act(async () => {});
-    expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url)).filter((url) => url.startsWith('/api'))).toEqual(['/api/recordings/a/timeline', '/api/recordings/a/filmstrip', '/api/recordings/a/notes']);
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url)).filter((url) => url.startsWith('/api'))).toEqual(['/api/recordings/a/timeline', '/api/recordings/a/filmstrip', '/api/recordings/a/units', '/api/recordings/a/notes']);
     pick('4-3');
     press('Review with AI');
     await act(async () => {});

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EyeOff, X } from 'lucide-react';
-import type { RecordingMeta, Timeline } from '../capture/api';
+import { READ_LATE, type RecordingMeta, type Timeline } from '../capture/api';
 import { useCapture } from '../capture/useCapture';
 import { CopyButton } from '../CopyButton';
+import { useExplorerData } from '../explorer/useExplorerData';
 import { ordinal } from '../explorer/parts';
 import type { FilmStart } from '../report/MatchReport';
 import { Controls, useFullscreen } from './Controls';
@@ -11,6 +12,7 @@ import { FinalLineup, GameBar, NoGames } from './GameBar';
 import { cutAt, findRound, laterRounds } from './hidden';
 import { useLit } from './Landscape';
 import { ReviewChat } from './ReviewChat';
+import { RoundBoard } from './RoundBoard';
 import { RoundChart } from './RoundChart';
 import { RoundFacts } from './RoundFacts';
 import { SeekBar, useFrames } from './SeekBar';
@@ -20,9 +22,12 @@ import { useUncovered } from './useChat';
 import { useDraft } from './useDraft';
 import { useNotes } from './useNotes';
 import { useTimeline } from './useTimeline';
+import { Units } from './Units';
+import { useUnits } from './useUnits';
 import { lastHealth, useWarmth } from './useWarmth';
 import { WhatNext } from './WhatNext';
 import { Why } from './Why';
+import { YourBoard } from './YourBoard';
 import './film.css';
 
 const HIDE_KEY = 'hexline.film.hide';
@@ -72,7 +77,7 @@ function Game(props: GameProps) {
     : <p className="empty" role={error ? 'alert' : 'status'}>{error ? `This game's timeline could not be opened: ${error}` : 'Opening the game…'}</p>;
 }
 
-type View = 'events' | 'lobby' | 'chat';
+type View = 'events' | 'lobby' | 'units' | 'chat';
 
 function Film({ game, timeline, start, busy, hide, onHide, onEnded }: GameProps & { timeline: Timeline }) {
   const { match } = game;
@@ -105,9 +110,17 @@ function Film({ game, timeline, start, busy, hide, onHide, onEnded }: GameProps 
   /** What joins or replaces the landscape under the video. */
   const [below, setBelow] = useState<'frames' | 'gold'>();
 
-  const [view, setView] = useState<View>(start?.draft ? 'chat' : 'events');
-  const [open, setOpen] = useState(Boolean(start?.draft));
+  const [view, setView] = useState<View>(start?.draft ? 'chat' : start?.naming ? 'units' : 'events');
+  const [open, setOpen] = useState(Boolean(start?.draft || start?.naming));
   const [allRounds, setAllRounds] = useState(false);
+  const explorer = useExplorerData();
+  const data = explorer.status === 'ready' ? explorer.data : undefined;
+  const roster = useUnits(game.id, cut?.second);
+  /** Only as they stood in the rounds that may be shown. */
+  const units = useMemo(() => {
+    const shown = new Set(seen.rounds.map((r) => r.stage));
+    return roster.units?.map((u) => ({ ...u, rounds: u.rounds.filter(([stage]) => shown.has(stage)) })).filter((u) => u.rounds.length);
+  }, [roster.units, seen.rounds]);
   // Opening the chat looks for the player's AI apps, so not before it is wanted.
   const [chatOpened, setChatOpened] = useState(Boolean(start?.draft));
   const { notes, unsaved, missing, unread, read, write, save, saveAll } = useNotes(game.id);
@@ -203,7 +216,17 @@ function Film({ game, timeline, start, busy, hide, onHide, onEnded }: GameProps 
 
   const tabs: [View, string][] = [['events', 'Events']];
   if (timeline.lobby?.length || match) tabs.push(['lobby', 'Lobby']);
+  if (units || roster.problem) tabs.push(['units', 'Units']);
   tabs.push(['chat', 'Review with AI']);
+  /** Your units come after the page does, and not every game has them. */
+  const tab = tabs.some(([id]) => id === view) ? view : 'events';
+  const awaited = useRef(start?.naming);
+  useEffect(() => {
+    // Asked for from the report, before there was a tab to go to.
+    if (!awaited.current || tab !== 'units') return;
+    awaited.current = undefined;
+    document.getElementById('film-tab-units')?.focus();
+  }, [tab]);
   const toggle = (what: 'frames' | 'gold', label: string) => (
     <button type="button" className="button button--plain" aria-pressed={below === what} onClick={() => setBelow(below === what ? undefined : what)}>{label}</button>
   );
@@ -218,6 +241,7 @@ function Film({ game, timeline, start, busy, hide, onHide, onEnded }: GameProps 
 
   return (
     <main className="film" data-panel={open || undefined}>
+      <YourBoard round={round} units={units} data={data} onSeek={seek} onName={() => show('units')} />
       <RoundFacts round={round} asked={asked} finish={match && ordinal(match.placement)} />
       <section className="film-video" aria-label="Recording">
         <video ref={video} data-covered={covered || undefined} src={`/api/recordings/${game.id}/video`} preload="metadata" controls={fullscreen && !cut} onClick={fullscreen && !cut ? undefined : togglePlay}
@@ -278,28 +302,33 @@ function Film({ game, timeline, start, busy, hide, onHide, onEnded }: GameProps 
         <div className="film-tabs">
           <div role="tablist" aria-label="Game review" onKeyDown={(e) => {
             if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-            const index = tabs.findIndex(([id]) => id === view);
+            const index = tabs.findIndex(([id]) => id === tab);
             const next = tabs[(index + (e.key === 'ArrowLeft' ? -1 : 1) + tabs.length) % tabs.length][0];
             show(next);
             document.getElementById(`film-tab-${next}`)?.focus();
           }}>
             {tabs.map(([id, label]) => (
               <button key={id} type="button" role="tab" id={`film-tab-${id}`} aria-controls={`film-panel-${id}`}
-                aria-selected={view === id} tabIndex={view === id ? 0 : -1} onClick={() => show(id)}>{label}</button>
+                aria-selected={tab === id} tabIndex={tab === id ? 0 : -1} onClick={() => show(id)}>{label}</button>
             ))}
           </div>
           <button type="button" aria-label="Close panel" title="Close" onClick={() => setOpen(false)}><X size={18} /></button>
         </div>
         {tabs.map(([id]) => (
-          <div key={id} className="film-view" role="tabpanel" id={`film-panel-${id}`} aria-labelledby={`film-tab-${id}`} hidden={view !== id}>
-            {id === 'events' && open && view === id && <>
+          <div key={id} className="film-view" role="tabpanel" id={`film-panel-${id}`} aria-labelledby={`film-tab-${id}`} hidden={tab !== id}>
+            {id === 'events' && open && tab === id && <>
               <Events timeline={seen} current={asked ? undefined : round} sofar={Boolean(cut)} all={allRounds} onAll={setAllRounds} onSeek={seek} />
               <button type="button" className="button button--primary" onClick={discuss}>Review {round.stage} with AI</button>
             </>}
-            {id === 'lobby' && open && view === id && <div className="film-lineup">
+            {id === 'lobby' && open && tab === id && <div className="film-lineup">
               {timeline.lobby?.length && lobbyRound ? <Standings timeline={seen} round={lobbyRound} lines={lines} /> : null}
               {match && (cut ? <p>Your final board shows up here once you have revealed the last round.</p> : <FinalLineup match={match} />)}
             </div>}
+            {id === 'units' && open && tab === id && <Units recording={game.id} until={cut?.second} units={units ?? []} data={data} spots={seen.rounds.reduce((sum, r) => sum + (r.board?.hexes.length ?? 0), 0)}
+              finalUnits={cut ? undefined : match?.units} saving={roster.saving} problem={roster.problem} onAgain={roster.again} onSay={roster.say}
+              onSeek={(stage) => { const at = seen.rounds.find((r) => r.stage === stage)?.board?.at; if (at !== undefined) seek(at + READ_LATE); }}>
+              {units && <RoundBoard round={round} units={units} data={data} />}
+            </Units>}
             {id === 'chat' && chatOpened && <ReviewChat recording={game.id} rounds={rounds} round={round} time={time} onSeek={seek} draft={review.draft} aside={review.aside} onDraft={review.write} onSending={review.sending} hiddenFrom={cut?.second} uncovered={uncovered} onUncover={uncover} opening={review.opening} />}
           </div>
         ))}

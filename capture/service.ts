@@ -1,8 +1,9 @@
 import { EventEmitter } from 'node:events';
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { READER_VERSION, type CaptureState, type Encoder, type Filmstrip, type LinkedMatch, type Phase, type TestResult, type Timeline } from '../src/capture/api';
+import { READER_VERSION, type CaptureState, type Encoder, type Filmstrip, type LinkedMatch, type Phase, type ReadUnits, type RosterUnit, type TestResult, type Timeline } from '../src/capture/api';
 import type { Recording, RecordOptions } from './ffmpeg';
+import { lookOf, nameUnits, typical } from './names';
 import { recordingId, type RecordingMeta, type RecordingStore } from './store';
 
 export interface CaptureSettings {
@@ -36,7 +37,9 @@ export interface CaptureDeps {
   meanLuma(image: string): Promise<number | undefined>;
   probeEncoder(): Promise<Encoder | undefined>;
   ffmpegVersion(): Promise<string | undefined>;
-  readTimeline(video: string, onProgress: (fraction: number) => void, signal: AbortSignal): Promise<Timeline>;
+  readTimeline(video: string, onProgress: (fraction: number) => void, signal: AbortSignal): Promise<Timeline & { units?: ReadUnits; /** Why there are none. */ noUnits?: string }>;
+  /** A unit's picture, given where its health bar is. */
+  unitPicture?(input: string, shown: { at: number; x: number; y: number }, signal: AbortSignal): Promise<Buffer | undefined>;
   /** Undefined when there is no Riot key: recordings are kept but not linked. */
   linker?: Linker;
   /** Why there is no linker, for the setup checklist. */
@@ -78,6 +81,10 @@ export class CaptureService extends EventEmitter {
   private polling = false;
   private linking = false;
   private reading?: { id: string; progress: number; byHand: boolean; abort: AbortController };
+  /** A recording that was being read by hand when a game started. It is read once the game is over. */
+  private interrupted?: string;
+  /** Pictures being cut from videos. */
+  private readonly pictures = new Set<AbortController>();
   private strips = new Map<string, { abort: AbortController; job: Promise<Filmstrip | undefined> }>();
   private testing = false;
   private readonly inFlight = new Set<string>();
@@ -170,11 +177,15 @@ export class CaptureService extends EventEmitter {
         if (!running) { this.skipping = false; this.failures = 0; this.retryAt = 0; }
         this.changed();
       }
-      // Decoding video competes with the game; an automatic read starts over once the game is over.
-      if (running && this.reading && !this.reading.byHand) this.reading.abort.abort();
+      // Decoding video competes with the game; reading starts over once the game is over.
+      if (running && this.reading) {
+        if (this.reading.byHand) this.interrupted = this.reading.id;
+        this.reading.abort.abort();
+      }
       if (running && !this.current && this.settings.autoRecord && this.phase === 'watching'
         && !this.skipping && this.now() >= this.retryAt) await this.start('auto');
       if (!running && this.current?.meta.trigger === 'auto') await this.stop();
+      if (!running && this.interrupted) this.readPending();
     } finally {
       this.polling = false;
     }
@@ -361,6 +372,7 @@ export class CaptureService extends EventEmitter {
 
   private cancelStrips(): void {
     for (const { abort } of this.strips.values()) abort.abort();
+    for (const abort of this.pictures) abort.abort();
   }
 
   /** Cached frames are safe to serve even when decoding would compete with the game. */
@@ -394,6 +406,9 @@ export class CaptureService extends EventEmitter {
   /** Reads the newest linked recording not yet read by this version of the reader. Only linked ones: those are known to be TFT games. */
   private readPending(): void {
     if (this.reading || this.current || this.gameRunning) return;
+    const again = this.interrupted;
+    this.interrupted = undefined;
+    if (again && this.store.has(again)) return void this.read(again, true).catch(() => {});
     const next = this.store.list().find((meta) => meta.status === 'linked'
       && (!meta.read || (meta.read.status === 'done' && meta.read.version !== READER_VERSION)));
     if (next) void this.read(next.id, false).catch(() => {});
@@ -423,12 +438,17 @@ export class CaptureService extends EventEmitter {
         const latest = this.store.get(id);
         if (latest) this.store.save({ ...latest, file: meta.file });
       }
-      const timeline = await this.deps.readTimeline(this.store.pathOf(meta.file), (progress) => {
+      const { units, noUnits, ...timeline } = await this.deps.readTimeline(this.store.pathOf(meta.file), (progress) => {
         reading.progress = progress;
         this.changed();
       }, reading.abort.signal);
-      if (this.store.has(id)) this.store.saveTimeline(id, timeline);
-      result = { status: 'done', version: READER_VERSION };
+      let missing = noUnits;
+      if (this.store.has(id)) {
+        this.store.saveTimeline(id, timeline);
+        try { if (units) this.store.saveUnits(id, units); }
+        catch (error) { missing = `Your units could not be saved: ${error instanceof Error ? error.message : String(error)}`; }
+      }
+      result = { status: 'done', version: READER_VERSION, ...(missing ? { noUnits: missing } : {}) };
     } catch (error) {
       if (!reading.abort.signal.aborted) result = { status: 'failed', note: error instanceof Error ? error.message : String(error) };
     }
@@ -437,6 +457,61 @@ export class CaptureService extends EventEmitter {
       const latest = this.store.get(id);
       if (latest && result) this.store.save({ ...latest, read: result });
     } finally { this.changed(); }
+  }
+
+  /** Nothing about your units runs during a game. This asks, as the last look at the game can be seconds old. */
+  private async noGame(): Promise<void> {
+    if (this.gameRunning || await this.deps.findGame() !== undefined) throw new Error('Your units show up again once your game is over.');
+  }
+
+  /**
+   * Your units in a recording, with the names that are known. With `until`, only what had been seen by that second of the video.
+   * Undefined when the recording has none, such as one too small to read them from.
+   */
+  async units(id: string, until?: number): Promise<RosterUnit[] | undefined> {
+    const [read, timeline, meta] = [this.store.units(id), this.store.timeline(id), this.store.get(id)];
+    if (!read || !timeline) {
+      if (meta?.read?.status === 'done' && meta.read.noUnits) throw new Error(`${meta.read.noUnits} To try again, press Read video in Capture.`);
+      return undefined;
+    }
+    await this.noGame();
+    return nameUnits(id, read, timeline.rounds, this.store.named(), {
+      until,
+      rest: () => new Promise((resolve, reject) => setImmediate(() => (this.gameRunning ? reject(new Error('Your units show up again once your game is over.')) : resolve()))),
+    });
+  }
+
+  private unitAt(id: string, round: string, hex: number) {
+    const [read, timeline] = [this.store.units(id), this.store.timeline(id)];
+    const unit = read?.units.find((u) => u.rounds.some(([r, h]) => h === hex && timeline?.rounds[r]?.stage === round));
+    if (!unit) throw new Error('No unit of yours was read there.');
+    return { unit, places: new Set(unit.rounds.map(([r, h]) => `${timeline!.rounds[r].stage} ${h}`)) };
+  }
+
+  /**
+   * Names the unit that stood on this hex, says who it is not, or with neither takes your name for it back. Units that look
+   * the same follow, in every game.
+   */
+  async nameUnit(id: string, round: string, hex: number, { name, not }: { name?: string; not?: string }): Promise<void> {
+    await this.noGame();
+    const { unit, places } = this.unitAt(id, round, hex);
+    const kept = this.store.named().filter((n) => n.recording !== id || !places.has(`${n.round} ${n.hex}`) || (n.not && n.name !== name && n.name !== not));
+    const said = { recording: id, round, hex, pictures: lookOf(unit) };
+    this.store.saveNamed([...kept, ...(name ? [{ name, ...said }] : not ? [{ name: not, not: true as const, ...said }] : [])]);
+  }
+
+  /** What the unit on this hex looks like, from the video. Undefined during a game and when the video is gone. */
+  async unitPicture(id: string, round: string, hex: number, until?: number): Promise<string | undefined> {
+    const meta = this.store.get(id);
+    const abort = new AbortController();
+    if (!meta || this.current || this.testing) return undefined;
+    this.pictures.add(abort);
+    try {
+      await this.noGame();
+      const shown = typical(this.unitAt(id, round, hex).unit, until);
+      const jpeg = shown && !abort.signal.aborted ? await this.deps.unitPicture?.(this.store.pathOf(meta.file), shown, abort.signal) : undefined;
+      return jpeg && `data:image/jpeg;base64,${jpeg.toString('base64')}`;
+    } finally { this.pictures.delete(abort); }
   }
 
   async updateSettings(update: Partial<Pick<CaptureSettings, 'riotId' | 'autoRecord' | 'monitor'>>): Promise<CaptureState> {

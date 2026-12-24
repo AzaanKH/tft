@@ -3,9 +3,10 @@ import { clientFromEnv } from '../kb/riotClient';
 import { createApps } from './apps';
 import { createChats } from './chat';
 import { claim } from './claim';
-import { duration, ffmpegVersion, filmstrip, meanLuma, probeEncoder, remuxToMp4, startRecording, thumbnail } from './ffmpeg';
+import { duration, ffmpegVersion, filmstrip, meanLuma, probeEncoder, remuxToMp4, startRecording, thumbnail, unitPicture } from './ffmpeg';
 import { findMatch, otherBoards } from './link';
 import { createGameFinder } from './process';
+import { loadItems, type ItemArt } from './reader/items';
 import { readTimeline } from './reader/read';
 import type { Capture } from './routes';
 import { CaptureService, type Linker } from './service';
@@ -40,6 +41,8 @@ export async function createCapture(root: string, recordingsDir = path.join(root
     linkerProblem = error instanceof Error ? error.message : String(error);
   }
 
+  /** Loaded with the first reading. */
+  let items: ItemArt[] | undefined;
   const store = new RecordingStore(recordingsDir);
   const service = new CaptureService(store, {
     findGame: createGameFinder(),
@@ -51,7 +54,8 @@ export async function createCapture(root: string, recordingsDir = path.join(root
     meanLuma,
     probeEncoder: () => probeEncoder(),
     ffmpegVersion,
-    readTimeline,
+    readTimeline: (video, onProgress, signal) => readTimeline(video, onProgress, signal, items ??= loadItems(path.join(root, 'public', 'data'))),
+    unitPicture,
     linker,
     linkerProblem,
   }, path.join(root, 'data', 'capture-settings.json'));

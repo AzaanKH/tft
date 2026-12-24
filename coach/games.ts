@@ -1,7 +1,8 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import type { Lesson, RecordingMeta, Timeline } from '../src/capture/api';
+import { READ_LATE, type Lesson, type RecordingMeta, type RosterUnit, type Timeline } from '../src/capture/api';
 import type { ExplorerData } from '../src/explorer/data';
+import { colOf, rowOf } from '../src/learn/hexes';
 import { clock, knockedOut, placeByHealth, roundAt, standings } from '../src/film/timeline';
 import { findMoments, lobbyLevel } from '../src/film/moments';
 
@@ -9,6 +10,8 @@ import { findMoments, lobbyLevel } from '../src/film/moments';
 export interface Games {
   list(): RecordingMeta[];
   timeline(id: string): Timeline | undefined;
+  /** The player's units with the names the player gave them, if they were read. */
+  units?(id: string): Promise<RosterUnit[] | undefined>;
   /** What the player chose to remember from earlier reviews, oldest first. */
   lessons(): Lesson[];
   /** One frame of a recording as a JPEG, or undefined when the video cannot be opened there. */
@@ -34,6 +37,13 @@ export const reviewSteps = [
   'A fact such as spare gold, a lower level or a losing streak is a question, not a mistake: it may have been the plan. Look for what went right too.',
   'Finish with one thing to practise next game, tied to a round in this one.',
 ].join('\n- ');
+
+/** The filled hexes by row, for a model that does not count hexes well: the column, and who stands there with what. */
+const rowsOf = (hexes: number[], unitAt: (hex: number) => string | undefined) => Object.fromEntries(['frontRow', 'secondRow', 'thirdRow', 'backRow']
+  .map((name, row) => [name, hexes.filter((hex) => rowOf(hex) === row).map((hex) => {
+    const unit = unitAt(hex);
+    return unit ? `${colOf(hex) + 1} ${unit}` : colOf(hex) + 1;
+  })]));
 
 /** Tools that let a model go through a recorded game with the player who recorded it. */
 export function registerGames(server: McpServer, games: Games, data: ExplorerData) {
@@ -67,15 +77,23 @@ export function registerGames(server: McpServer, games: Games, data: ExplorerDat
   server.registerTool('review_recording', {
     description: 'Everything read from one recorded game: gold, level and health by round, the whole lobby’s health and levels, the final board, and moments worth a look. Start a review here.',
     inputSchema: z.object({ recording: recordingId }), annotations,
-  }, ({ recording: id }) => {
+  }, async ({ recording: id }) => {
     const game = open(id);
     if ('content' in game) return game;
     const { recording: { match, ...recording }, timeline } = game;
+    // A game can be reviewed without the names.
+    const units = await games.units?.(recording.id).catch(() => undefined) ?? [];
+    const standing = new Map(units.flatMap((u) => u.rounds.map(([round, hex], i) => {
+      const { stars, items = [], unsure } = u.held?.[i] ?? {};
+      const about = [stars && `${stars}-star`, items.length > 0 && `with ${items.map(itemName).join(', ')}`, unsure && 'maybe more items'].filter(Boolean).join(', ');
+      return [`${round} ${hex}`, u.name || about ? `${u.name ?? 'unnamed unit'}${about && ` (${about})`}` : undefined];
+    })));
     const lessons = games.lessons().slice(-MAX_LESSONS).map((l) => ({ lesson: l.text, ...(l.recording === recording.id ? { from: 'this game' } : {}) }));
     return text({
       source: {
         scope: 'Read from the player’s own screen recording, one look per second, after the game. Seconds count from the start of the video.',
-        notRead: 'Boards, items, shops, augments and positions: use view_recording to see them. A missing value could not be read. “Possible opponent” is who the game said the player could fight in that round, with their health after it. An empty comparison with the lobby means someone’s value was missing.',
+        yourBoard: 'The hexes your units stood on going into the fight, 1 to 7 from the left as the player sees it, with the champion, stars and items where they are known. The names come from the player, who named some units; the others were recognised by looking the same, which can be wrong. Stars and items were read from the icons at the health bar. For anything missing, use view_recording at “seenAt”.',
+        notRead: 'Items on the bench, shops, augments and the other boards: use view_recording to see them. A missing value could not be read. “Possible opponent” is who the game said the player could fight in that round, with their health after it. An empty comparison with the lobby means someone’s value was missing.',
         patch: `Not recorded. The ranked data on this server is from ${data.patch}; check with the player before comparing.`,
       },
       recording: recording.id,
@@ -87,6 +105,7 @@ export function registerGames(server: McpServer, games: Games, data: ExplorerDat
         gold: [r.goldStart ?? null, r.goldEnd ?? null],
         level: r.levelEnd ?? null,
         health: [r.hpStart ?? null, r.hpEnd ?? null],
+        ...(r.board ? { yourBoard: { ...rowsOf(r.board.hexes, (hex) => standing.get(`${r.stage} ${hex}`)), seenAt: r.board.at + READ_LATE } } : {}),
         ...(knockedOut(r) ? { knockedOut: true } : {}),
         ...(timeline.lobby ? {
           placeByHealth: placeByHealth(timeline, i) ?? null,

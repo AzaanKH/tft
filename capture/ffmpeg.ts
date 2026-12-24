@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { existsSync, rmSync } from 'node:fs';
-import type { Encoder, Filmstrip } from '../src/capture/api';
+import { READ_LATE, type Encoder, type Filmstrip } from '../src/capture/api';
 
 export { ENCODER_LABEL, type Encoder } from '../src/capture/api';
 
@@ -137,6 +137,13 @@ export function still(input: string, atSeconds: number, graph: string, signal?: 
     child.on('error', () => resolve(undefined));
     child.on('close', (code) => resolve(code === 0 && chunks.length ? Buffer.concat(chunks) : undefined));
   });
+}
+
+/** One of your units with a little of what is around it, given where its health bar is on a 2560×1440 screen. */
+export function unitPicture(input: string, { at, x, y }: { at: number; x: number; y: number }, signal?: AbortSignal): Promise<Buffer | undefined> {
+  const [w, h] = [220, 220];
+  const [left, top] = [Math.min(2560 - w, Math.max(0, x - w / 2)), Math.min(1440 - h, Math.max(0, y - 16))].map((v) => 2 * Math.round(v / 2));
+  return still(input, at + READ_LATE, `[0:v]scale=2560:1440:flags=bicubic,crop=${w}:${h}:${left}:${top}[out]`, signal);
 }
 
 const FRAME_SECONDS = 90;

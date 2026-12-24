@@ -16,6 +16,7 @@ export interface Capture {
 
 const MAX_LESSON = 300;
 const MAX_NOTE = 2_000;
+const MAX_NAME = 40;
 
 /**
  * The capture API, independent of transport: the HTTP server (browser + `npm
@@ -84,6 +85,28 @@ export async function route(
       if (method === 'GET' && parts[3] === 'timeline') {
         const timeline = store.timeline(id);
         return timeline ? ok(timeline) : { status: 404, json: { error: 'This recording has not been read yet.' } };
+      }
+      if (parts[3] === 'units') {
+        // While the rest of a game is hidden: "until", and the last second that is not. It has to be known here, or a later
+        // round could show in a picture or a suggestion.
+        const cut = parts.indexOf('until');
+        const until = cut > 0 ? Number(parts[cut + 1]) : undefined;
+        if (until !== undefined && !Number.isFinite(until)) throw new Error('No such moment.');
+        if (method === 'GET' && parts[4] && parts[4] !== 'until') {
+          const picture = await service.unitPicture(id, parts[4], Number(parts[5]), until);
+          return picture ? ok({ picture }) : { status: 503, json: { error: 'No picture of this unit right now.' } };
+        }
+        if (method === 'POST') {
+          const { round, hex, name, not } = await body();
+          if (typeof round !== 'string' || !isRound(round) || typeof hex !== 'number') throw new Error('No such unit.');
+          // An empty name takes it back. Leaving it out is a mistake, not a wish.
+          const said = [name, not].filter((x) => x !== undefined);
+          if (said.length !== 1 || typeof said[0] !== 'string' || (not !== undefined && !said[0].trim())) throw new Error('Say who the unit is, or who it is not.');
+          if (said[0].trim().length > MAX_NAME) throw new Error(`A champion's name has ${MAX_NAME} letters at most.`);
+          await service.nameUnit(id, round, hex, name === undefined ? { not: said[0].trim() } : { name: said[0].trim() });
+        }
+        const units = method === 'GET' || method === 'POST' ? await service.units(id, until) : undefined;
+        return units ? ok(units) : { status: 404, json: { error: 'The units in this recording have not been read.' } };
       }
       if (parts[3] === 'notes') {
         if (method === 'GET') return ok(store.notes(id));

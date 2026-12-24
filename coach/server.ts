@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { still } from '../capture/ffmpeg';
+import { nameUnits } from '../capture/names';
 import { RecordingStore } from '../capture/store';
 import type { ExplorerData } from '../src/explorer/data';
 import type { Games } from './games';
@@ -24,6 +25,10 @@ const store = new RecordingStore(fileURLToPath(new URL('../recordings', import.m
 const games: Games = {
   list: () => store.list(),
   timeline: (id) => store.timeline(id),
+  units: async (id) => {
+    const [read, timeline] = [store.units(id), store.timeline(id)];
+    return read && timeline && nameUnits(id, read, timeline.rounds, store.named());
+  },
   // A game can be reviewed without them. The app says so when they cannot be read.
   lessons: () => { try { return store.lessons(); } catch { return []; } },
   frame: (recording, second) => still(store.pathOf(recording.file), second, `[0:v]scale=${FRAME_WIDTH}:-2[out]`),

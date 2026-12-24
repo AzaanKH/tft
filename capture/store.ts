@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { areNotes, CHAT_APP_NAME, type ChatAppId, type ChatMessage, type Filmstrip, type Lesson, type RecordingMeta, type RoundNotes, type Timeline } from '../src/capture/api';
+import { areNotes, CHAT_APP_NAME, type ChatAppId, type ChatMessage, type Filmstrip, type Lesson, type NamedUnit, type ReadUnits, type RecordingMeta, type RoundNotes, type Timeline } from '../src/capture/api';
 
 export type { RecordingMeta, RecordingStatus } from '../src/capture/api';
 
@@ -30,8 +30,12 @@ const isMessage = (m: unknown) => isObject(m) && (m.from === 'player' || isApp(m
   maybe(m.looked, (l) => Array.isArray(l) && l.every(isSecond));
 const isChat = (x: unknown): x is SavedChat => isObject(x) && Array.isArray(x.messages) && x.messages.every(isMessage) &&
   maybe(x.session, (s) => isObject(s) && isApp(s.app) && typeof s.id === 'string');
+const areNamed = (x: unknown): x is NamedUnit[] => Array.isArray(x) && x.every((n) => isObject(n) && ['name', 'recording', 'round'].every((key) => typeof n[key] === 'string')
+  && typeof n.hex === 'number' && maybe(n.not, isTrue) && Array.isArray(n.pictures) && n.pictures.length > 0 && n.pictures.every((p) => typeof p === 'string'));
 const areLessons = (x: unknown): x is Lesson[] => Array.isArray(x) &&
   x.every((l) => isObject(l) && [l.id, l.text, l.recording].every((part) => typeof part === 'string'));
+
+const roundsOf = (timeline?: Timeline) => timeline?.rounds.map((r) => `${r.stage} ${r.start} ${r.board?.at ?? ''}`).join();
 
 /** Something else, such as a virus scanner, has the file open in a way that keeps others out. */
 const inUse = (error: unknown) => ['EBUSY', 'EPERM', 'EACCES'].includes((error as NodeJS.ErrnoException).code ?? '');
@@ -143,6 +147,29 @@ export class RecordingStore {
     }
   }
 
+  /** Along with the timeline they belong to, which has to be saved first. */
+  saveUnits(id: string, units: ReadUnits): void {
+    writeFileSync(this.pathOf(`${id}.units.json`), JSON.stringify({ ...units, of: roundsOf(this.timeline(id)) }));
+  }
+
+  /** The units followed through a recording. Missing in games read before version 6, and when the shop could not be read. */
+  units(id: string): ReadUnits | undefined {
+    if (!ID.test(id)) return undefined;
+    try {
+      const units = JSON.parse(readFileSync(this.pathOf(`${id}.units.json`), 'utf8')) as ReadUnits;
+      return units.of === roundsOf(this.timeline(id)) ? units : undefined;
+    } catch { return undefined; }
+  }
+
+  /** The units you named, oldest first. Like lessons, they outlive their recordings: later games are named from them. */
+  named(): NamedUnit[] {
+    return readOwn(path.join(this.dir, 'named-units.json'), 'The names you gave your units', areNamed) ?? [];
+  }
+
+  saveNamed(named: NamedUnit[]): void {
+    writeOwn(path.join(this.dir, 'named-units.json'), named);
+  }
+
   filmstrip(id: string): Filmstrip | undefined {
     if (!ID.test(id)) return;
     try {
@@ -215,7 +242,7 @@ export class RecordingStore {
     // Renaming it to itself fails when it cannot be deleted. Then nothing is, or the game would stay listed without its video.
     try { if (existsSync(own)) renameSync(own, own); }
     catch (error) { throw inUse(error) ? blocked(own) : error; }
-    for (const file of [meta.file, meta.file.replace(/\.\w+$/, '.mkv'), meta.thumbnail, `${id}.timeline.json`, `${id}.filmstrip.json`, `${id}.chat.json`, `${id}.notes.json`, `${id}.json`]) {
+    for (const file of [meta.file, meta.file.replace(/\.\w+$/, '.mkv'), meta.thumbnail, `${id}.timeline.json`, `${id}.units.json`, `${id}.filmstrip.json`, `${id}.chat.json`, `${id}.notes.json`, `${id}.json`]) {
       if (file) removeOwn(this.pathOf(file));
     }
     this.pending.delete(id);
