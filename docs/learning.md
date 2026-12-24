@@ -214,6 +214,8 @@ Below the question, **Your board in** the round you are watching lists every uni
 
 **Where your units stood** in Match report counts the hexes each named unit started your fights on, in this game or all of them, lists the rounds in which you moved it, and says from which round it had each item and star level. It says what you did, not whether it was right. Use it next to [Positioning](#positioning), or ask in the review chat: the AI gets the names too.
 
+**Your champions in the shop** shows every copy of your final board's champions that came up in your shops: a full dot is one you bought, a ring one you let go. The round buttons open the video at that shop. It counts the shops you had on screen, so copies from orbs, carousels or augments are not in it. Recordings under 1440p are too small to read the names in.
+
 **What waited on your item bench** shows which items sat out two fights or more, as lines along the rounds from 2-1 on. Click one to watch the fight where it began. Two of the same item can't be told apart, so a line says that there always was one of them. **Units** in Film room lists the item bench of the round you are on. Waiting can be right, so ask yourself what each item was waiting for.
 
 #### Hide what happens next

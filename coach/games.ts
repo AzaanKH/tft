@@ -5,6 +5,7 @@ import type { ExplorerData } from '../src/explorer/data';
 import { colOf, rowOf } from '../src/learn/hexes';
 import { clock, knockedOut, placeByHealth, roundAt, standings } from '../src/film/timeline';
 import { findMoments, lobbyLevel } from '../src/film/moments';
+import { boughtByRound, copiesOf, shopsByRound } from '../src/report/shops';
 
 /** The recordings on this computer. Read-only. */
 export interface Games {
@@ -88,13 +89,15 @@ export function registerGames(server: McpServer, games: Games, data: ExplorerDat
       const about = [stars && `${stars}-star`, items.length > 0 && `with ${items.map(itemName).join(', ')}`, unsure && 'maybe more items'].filter(Boolean).join(', ');
       return [`${round} ${hex}`, u.name || about ? `${u.name ?? 'unnamed unit'}${about && ` (${about})`}` : undefined];
     })));
+    const [offered, bought] = [shopsByRound(timeline), boughtByRound(timeline)];
     const lessons = games.lessons().slice(-MAX_LESSONS).map((l) => ({ lesson: l.text, ...(l.recording === recording.id ? { from: 'this game' } : {}) }));
     return text({
       source: {
         scope: 'Read from the player’s own screen recording, one look per second, after the game. Seconds count from the start of the video.',
         yourBoard: 'The hexes your units stood on going into the fight, 1 to 7 from the left as the player sees it, with the champion, stars and items where they are known. The names come from the player, who named some units; the others were recognised by looking the same, which can be wrong. Stars and items were read from the icons at the health bar. For anything missing, use view_recording at “seenAt”.',
         itemBench: 'What lay on the player’s item bench going into the fight, read from its icons. “more” counts things that could not be named: consumables, or items that something covered. Missing means it was not read, not that it was empty.',
-        notRead: 'Shops, augments and the other boards: use view_recording to see them. A missing value could not be read. “Possible opponent” is who the game said the player could fight in that round, with their health after it. An empty comparison with the lobby means someone’s value was missing.',
+        shops: 'The shops read while the player looked at them, up to ten times a second. “seen” counts the ones that came up in a round, the free one included. “bought” lists what the player took. “copiesInShops” on the final board counts how often a champion was offered and taken over the whole game. A “?” in a name is a letter Hexline does not know yet. Other copies can come from elsewhere, and letting one go can be right.',
+        notRead: 'Cards that were not taken, augments and the other boards: use view_recording to see them. A missing value could not be read. “Possible opponent” is who the game said the player could fight in that round, with their health after it. An empty comparison with the lobby means someone’s value was missing.',
         patch: `Not recorded. The ranked data on this server is from ${data.patch}; check with the player before comparing.`,
       },
       recording: recording.id,
@@ -108,6 +111,7 @@ export function registerGames(server: McpServer, games: Games, data: ExplorerDat
         health: [r.hpStart ?? null, r.hpEnd ?? null],
         ...(r.board ? { yourBoard: { ...rowsOf(r.board.hexes, (hex) => standing.get(`${r.stage} ${hex}`)), seenAt: r.board.at + READ_LATE } } : {}),
         ...(r.bench ? { itemBench: { items: r.bench.items.map(itemName), ...(r.bench.other ? { more: r.bench.other } : {}) } } : {}),
+        ...(offered.has(r.stage) || bought.has(r.stage) ? { shops: { seen: offered.get(r.stage) ?? 0, bought: bought.get(r.stage) ?? [] } } : {}),
         ...(knockedOut(r) ? { knockedOut: true } : {}),
         ...(timeline.lobby ? {
           placeByHealth: placeByHealth(timeline, i) ?? null,
@@ -117,7 +121,10 @@ export function registerGames(server: McpServer, games: Games, data: ExplorerDat
         } : {}),
       })),
       finalBoard: match && {
-        units: match.units.map((u) => ({ name: unitName(u.id), stars: u.star, items: u.items.map(itemName) })),
+        units: match.units.map((u) => {
+          const copies = copiesOf(timeline, unitName(u.id));
+          return { name: unitName(u.id), stars: u.star, items: u.items.map(itemName), ...(timeline.shops ? { copiesInShops: { offered: copies.length, taken: copies.filter((c) => c.bought).length } } : {}) };
+        }),
         traits: match.traits.map((t) => ({ name: traitName(t.id), units: t.units, tier: t.tier })),
       },
       howToReview: `- ${reviewSteps}`,

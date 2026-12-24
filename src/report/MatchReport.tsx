@@ -10,6 +10,7 @@ import { GameBar, NoGames } from '../film/GameBar';
 import { knockedOut } from '../film/timeline';
 import { useTimeline } from '../film/useTimeline';
 import { HealthMap } from './HealthMap';
+import { InTheShop } from './InTheShop';
 import { WhatWaited } from './WhatWaited';
 import { WhereTheyStood } from './WhereTheyStood';
 import { carriers, carryNames, costliest, displayName, fightsHeld, listed, type CostlyRound } from './report';
@@ -87,6 +88,7 @@ function Report({ game, games, onFilm, onCompare }: { game: RecordingMeta; games
         }</p>}
         {match && explorer.status !== 'loading' && <FinalBoard match={match} data={data} carries={carries} onCompare={onCompare} />}
         {read && <WhereTheyStood game={game} games={games} first={names} data={data} onWatch={open} onName={() => onFilm({ recording: game.id, naming: true })} />}
+        {read && match && <InTheShop timeline={read} units={match.units} data={data} onWatch={open} />}
         {read && <WhatWaited timeline={read} data={data} onWatch={open} />}
         {read && <div className="report-columns">
           <Costly rounds={costly} onWatch={open} />

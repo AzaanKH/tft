@@ -103,9 +103,18 @@
 .stood-none p { max-width: 56ch; margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
 @media (max-width: 760px) { .stood-map { grid-template-columns: minmax(0, 1fr); } }
 
-.waited { margin-top: 38px; }
-.waited > p { max-width: 68ch; margin: 0 0 14px; color: var(--muted); font-size: 15px; line-height: 1.5; }
-.waited > p strong { color: var(--ink); }
+.waited, .shops { margin-top: 38px; }
+.shops ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: 14px 48px; max-width: 1100px; margin: 0; padding: 0; list-style: none; }
+.shops li { display: flex; align-items: center; gap: 14px; min-height: 58px; }
+.shops li > div:nth-child(2) { flex: 1; min-width: 0; }
+.shops li p { margin: 0 0 5px; color: var(--muted); font-size: 14px; }
+.shops li strong { margin-right: 6px; color: var(--ink); font-size: 15px; font-weight: 600; }
+.shops-dots { display: flex; flex-wrap: wrap; gap: 5px; }
+.shops-dots i { width: 11px; height: 11px; border: 2px solid var(--accent); border-radius: 50%; }
+.shops-dots [data-bought] { background: var(--accent); }
+.shops-gone { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 50%; }
+.waited > p, .shops > p { max-width: 68ch; margin: 0 0 14px; color: var(--muted); font-size: 15px; line-height: 1.5; }
+.waited > p strong, .shops > p strong { color: var(--ink); }
 .waited-chart { --names: 200px; max-width: 980px; }
 .waited-stages, .waited-line { display: grid; grid-template-columns: repeat(var(--rounds), minmax(0, 1fr)); }
 .waited-stages { margin-left: calc(var(--names) + 8px); padding-bottom: 6px; color: var(--muted); font-size: 13px; }

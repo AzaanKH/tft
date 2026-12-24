@@ -1,3 +1,4 @@
+import { sameName, type ShopOffer } from '../../src/capture/api';
 import { CELL_H, CELL_W, distance, normalize, segment, type Box, type Gray } from './glyphs';
 import { LETTERS } from './letters';
 
@@ -70,18 +71,39 @@ function readName(image: Gray, card: number): string | undefined {
 /** The five cards, left to right. See `readName`. */
 export const readShop = (image: Gray): (string | undefined)[] => Array.from({ length: CARDS }, (_, card) => readName(image, card));
 
-/** A place in the shop that turned empty while the other cards stayed. `shops` has one entry per second; seconds without a shop are left out. */
-export function purchases(shops: ((string | undefined)[] | undefined)[]): { at: number; name: string }[] {
-  const bought: { at: number; name: string }[] = [];
-  let last: string[] | undefined;
-  for (const [at, shop] of shops.entries()) {
-    if (!shop || !shop.every((name) => name !== undefined) || isDim(shop, last)) continue;
-    const changed = last ? shop.flatMap((name, card) => (name === last![card] ? [] : [card])) : [];
-    // Anything else is a new shop.
-    if (changed.every((card) => shop[card] === '')) bought.push(...changed.map((card) => ({ at, name: last![card] })));
-    last = shop as string[];
+/** A card that was bought can light up once more, but not for longer than this. */
+const GONE = 0.5;
+
+/**
+ * The shops that were on screen, from readings in order. A card that shows another name than before is in a new shop.
+ * One that turns dark while others stay was bought.
+ */
+export function offersOf(readings: [second: number, shop: (string | undefined)[]][]): ShopOffer[] {
+  const offers: ShopOffer[] = [];
+  let now: ShopOffer | undefined;
+  const seen = new Map<string, number>();
+  for (const name of readings.flatMap(([, shop]) => shop)) if (name) seen.set(name, (seen.get(name) ?? 0) + 1);
+  // The way it was read most often is how it is written.
+  const written = new Map([...seen.keys()].map((name) => [name, [...seen.keys()].filter((other) => sameName(name, other)).reduce((a, b) => (seen.get(b)! > seen.get(a)! ? b : a), name)]));
+  for (const [at, read] of readings) {
+    const shop = read.map((name) => (name ? written.get(name) : name));
+    const left = now?.cards.filter((name, card) => name && !now!.bought.some(([c]) => c === card)).length ?? 0;
+    const hidden = shop.filter((name) => name === undefined).length;
+    // One card can be hard to read for a moment, but whatever is laid over the game hides more. All dark at once means that too, unless only one was left.
+    if (hidden > 1 || (!shop.some(Boolean) && (hidden || left !== 1))) continue;
+    if (!now || shop.some((name, card) => name && now!.cards[card] && name !== now!.cards[card])) {
+      now = { at, cards: shop.map(() => ''), bought: [] };
+      offers.push(now);
+    }
+    for (const [card, name] of shop.entries()) {
+      const bought = now.bought.findIndex(([c]) => c === card);
+      if (name) {
+        now.cards[card] = name;
+        if (bought >= 0 && at - now.bought[bought][1] > GONE) now.bought.splice(bought, 1);
+      } else if (name === '' && now.cards[card] && bought < 0) now.bought.push([card, at]);
+    }
   }
-  return bought;
+  return offers;
 }
 
 /** The whole shop goes dark when something is laid over the game, which looks like five empty places. */

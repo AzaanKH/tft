@@ -87,7 +87,7 @@ has no board when the count does not add up: with fewer units than your level, o
 something like the name over your Little Legend covers one of them.
 
 A bar does not say which champion is under it, so you do. `units.ts` follows each unit from round to round by its hex and a 24×24 picture, also when the
-fight is in another arena, and `shop.ts` reads the names on the shop cards to see what you bought. In Film room you name a unit once, and
+fight is in another arena, and `shop.ts` reads the names on the shop cards ten times a second, as you can roll several times in one, to see what you were offered and what you bought. In Film room you name a unit once, and
 `capture/names.ts` gives the name to every unit that looks the same, in all your games. It leaves out anything that is not clear. On four games
 it followed 658 of 662 places, one or two in a hundred of them under the wrong unit. The names are in `recordings/named-units.json`. If the units of a game can't be read or saved, the rest of the reading is kept and **Units** says why. A capital P has never been in a
 shop so far, so it reads Pyke as `?yke`. New sets need no change here, unless the font does.

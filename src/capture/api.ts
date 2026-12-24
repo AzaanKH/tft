@@ -135,10 +135,28 @@ export interface Timeline {
   hp: Change[];
   /** Missing in games read before version 5. */
   level?: Change[];
+  /** Every shop that was read, in order. Missing in games read before version 8 and in videos too small to read names in. */
+  shops?: ShopOffer[];
   /** The other players, in no particular order but always the same one. Missing when they could not be told apart. */
   lobby?: LobbyPlayer[];
   /** Portraits cut from the video as one JPEG data URL: yours, then `lobby` in order, left to right in equal squares. */
   portraits?: string;
+}
+
+/** A shop you were offered. */
+export interface ShopOffer {
+  /** The second it was first seen, to a tenth. */
+  at: number;
+  /** The names on its five cards. Empty where one was bought before it could be read, and with a "?" for a letter Hexline does not know. */
+  cards: string[];
+  /** Which cards you bought, and when. */
+  bought: [card: number, second: number][];
+}
+
+/** Whether two readings can be of one name: a sparkle can change a letter or close a space for a moment. No two champions are this close. */
+export function sameName(a: string, b: string): boolean {
+  const [x, y] = [a.replaceAll(' ', ''), b.replaceAll(' ', '')];
+  return x === y || (x.length > 3 && x.length === y.length && [...x].filter((letter, i) => letter !== y[i]).length === 1);
 }
 
 /** Another player's scoreboard row, followed through the game. Players have no names here: the reader only sees portraits. */
@@ -159,7 +177,7 @@ export interface LobbyRound {
 }
 
 /** Goes up when the reader learns to read more, so that games read before are read again. */
-export const READER_VERSION = 7;
+export const READER_VERSION = 8;
 
 export type RecordingStatus =
   | 'recording'

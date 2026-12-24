@@ -1,8 +1,8 @@
-import type { ReadUnit, ReadUnits, RoundReading } from '../../src/capture/api';
+import type { ReadUnit, RoundReading } from '../../src/capture/api';
 import { hexAt, slotAt, type Bar, GROUND } from './board';
 import type { Gray } from './glyphs';
 import { readHeld, STRIP_BOX, type ItemArt, type Strip } from './items';
-import { isDim, purchases } from './shop';
+import { isDim } from './shop';
 import { BENCH, difference, follow, PICTURE, prepare, type Look, type Picture, type Unit } from './units';
 
 /** Your board and bench in colour at half size: red, green and blue. */
@@ -73,8 +73,8 @@ const spread = <T,>(list: T[], count: number) => (list.length <= count ? list
 /** Items and stars are read from this many seconds, the newest first, as something can be in the way. */
 export const LOOKS = 4;
 
-/** The units on your boards, each followed for as long as it can be told that it is the same one, what they held, and what you bought. */
-export async function findUnits(rounds: RoundReading[], seconds: Second[], art: ItemArt[] = [], rest: () => Promise<void> = async () => {}): Promise<ReadUnits> {
+/** The units on your boards, each followed for as long as it can be told that it is the same one, and what they held. */
+export async function findUnits(rounds: RoundReading[], seconds: Second[], art: ItemArt[] = [], rest: () => Promise<void> = async () => {}): Promise<ReadUnit[]> {
   const looks: Look[] = [];
   let shop: Second['shop'];
   const dim = seconds.map((second) => {
@@ -129,13 +129,10 @@ export async function findUnits(rounds: RoundReading[], seconds: Second[], art: 
       if (look.length) held.set(`${i} ${hex}`, readHeld(look, art));
     }
   }
-  return {
-    bought: purchases(seconds.map((s) => s.shop)).map(({ at, name }) => [at, name]),
-    units: [...boards].map(([unit, rounds]): ReadUnit => ({
-      from: unit.seen[0].at, rounds, held: rounds.map(([round, hex]) => held.get(`${round} ${hex}`) ?? { items: [] }),
-      pictures: spread(unit.pictures, KEPT).map((p) => ({
-        at: p.at, x: p.x, y: p.y, rgb: Buffer.from(p.picture.rgb).toString('base64'), ...(steady(p) ? { steady: true as const } : {}),
-      })),
+  return [...boards].map(([unit, rounds]): ReadUnit => ({
+    from: unit.seen[0].at, rounds, held: rounds.map(([round, hex]) => held.get(`${round} ${hex}`) ?? { items: [] }),
+    pictures: spread(unit.pictures, KEPT).map((p) => ({
+      at: p.at, x: p.x, y: p.y, rgb: Buffer.from(p.picture.rgb).toString('base64'), ...(steady(p) ? { steady: true as const } : {}),
     })),
-  };
+  }));
 }

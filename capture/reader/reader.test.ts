@@ -165,6 +165,13 @@ describe('video', () => {
     expect(frameFilter({ width: 2560, height: 1440 })).not.toContain('scale=2560');
   });
 
+  it('looks at the shop ten times a second and still sends one frame a second', () => {
+    const filter = frameFilter({ width: 3840, height: 2160 });
+    // The same place in the shop, on a larger screen.
+    expect(filter).toContain('fps=10,crop=2010:54:966:2091,scale=1340:36:flags=bicubic,format=gray,tile=1x10,');
+    // These lose the frame rate, and then ffmpeg repeats every frame many times over.
+    expect(filter).not.toMatch(/setpts|settb/);
+  });
   it('reads the other players only where their digits are large enough', () => {
     expect([1080, 1440, 2160].map((height) => showsLobby({ height }))).toEqual([false, true, true]);
   });

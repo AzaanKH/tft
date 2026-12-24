@@ -37,6 +37,7 @@ export function cutAt(timeline: Timeline, index: number): Cut {
     gold: gold.filter(([t]) => t <= second),
     hp: hp.filter(([t]) => t <= second),
     level: level.filter(([t]) => t <= second),
+    ...(timeline.shops ? { shops: timeline.shops.flatMap((shop) => (shop.at > second ? [] : [{ ...shop, bought: shop.bought.filter(([, at]) => at <= second) }])) } : {}),
     ...(lobby ? { lobby: lobby.map((p) => ({ ...p, rounds: p.rounds.slice(0, index) })) } : {}),
   };
   return { second, seen, visible: { ...seen, rounds: [...seen.rounds, asked] } };

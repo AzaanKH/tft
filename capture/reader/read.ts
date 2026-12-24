@@ -9,7 +9,7 @@ import { trackPlayers, type Tracked } from './players';
 import { cutItems, ITEM_BENCH, partsOf, readItemBench, type ItemsLook } from './itemBench';
 import type { ItemArt } from './items';
 import { cutOut, cutStrip, findUnits, LOOKS, type Second } from './roster';
-import { readShop, SHOP } from './shop';
+import { offersOf, readShop, SHOP } from './shop';
 import { buildTimeline } from './timeline';
 
 export interface VideoInfo {
@@ -52,24 +52,33 @@ const toScreen = ({ width, height }: Pick<VideoInfo, 'width' | 'height'>) =>
 
 /** Half the size is plenty for the colours of a unit. */
 const HALF = { w: GROUND.w / 2, h: GROUND.h / 2 };
+/** You can roll several times a second, so the shop is looked at more often than the rest. */
+const SHOPS = 10;
+/** Which of them goes with the rest of the second: see `READ_LATE`. */
+const WITH = 4;
 const ITEMS_HALF = { w: ITEM_BENCH.w / 2, h: ITEM_BENCH.h / 2 };
 /**
  * What ffmpeg sends for each second, all in grayscale: the strip of HUD regions, and to its right the health bars of your
- * board and bench, the names in the shop, and the board and bench again in red, green and blue. Next to the blue, where
+ * board and bench, the names in the shop at ten moments, and the board and bench again in red, green and blue. Next to the blue, where
  * there is room, is the column of items, also in three colours.
  */
-export const FRAME = { width: STRIP.width + GROUND.w, height: Math.max(STRIP.height, GROUND.h + SHOP.h + HALF.h * 2) };
+export const FRAME = { width: STRIP.width + GROUND.w, height: Math.max(STRIP.height, GROUND.h + SHOP.h * SHOPS + HALF.h * 2) };
 
 /** One frame per second, cut down to those parts. */
 export function frameFilter({ width, height }: Pick<VideoInfo, 'width' | 'height'>): string {
   const regions = Object.entries(REGIONS);
   const resize = toScreen({ width, height });
+  const { x, y, w, h } = SHOP;
+  const scale = height / SCREEN.height;
+  const shop = scale === 1 ? `crop=${w}:${h}:${x}:${y}` : `crop=${[w, h, x, y].map((v) => Math.round(v * scale)).join(':')},scale=${w}:${h}:flags=bicubic`;
   return [
-    `[0:v]fps=1${resize},split=${regions.length + 4}${regions.map((_, i) => `[in${i}]`).join('')}[inbars][inshop][incolour][initems]`,
+    '[0:v]split[seconds][tenths]',
+    `[seconds]fps=1${resize},split=${regions.length + 3}${regions.map((_, i) => `[in${i}]`).join('')}[inbars][incolour][initems]`,
     ...regions.map(([name, r], i) => `[in${i}]crop=${r.w}:${r.h}:${r.x}:${r.y},${name === BLUE_REGION ? 'format=gbrp,extractplanes=b' : 'format=gray'},pad=${STRIP.width}:${r.h}[out${i}]`),
     `${regions.map((_, i) => `[out${i}]`).join('')}vstack=inputs=${regions.length},pad=${STRIP.width}:${FRAME.height}[strip]`,
     `[inbars]crop=${GROUND.w}:${GROUND.h}:${GROUND.x}:${GROUND.y},${FIELD_FILTER}[bars]`,
-    `[inshop]crop=${SHOP.w}:${SHOP.h}:${SHOP.x}:${SHOP.y},format=gray,pad=${GROUND.w}:${SHOP.h}[shop]`,
+    // Ten strips in one picture, once a second. No filter here may drop the frame rate, or ffmpeg fills in thousands of frames.
+    `[tenths]fps=${SHOPS},${shop},format=gray,tile=1x${SHOPS},pad=${GROUND.w}:${h * SHOPS}[shop]`,
     `[incolour]crop=${GROUND.w}:${GROUND.h}:${GROUND.x}:${GROUND.y},scale=${HALF.w}:${HALF.h}:flags=area,format=gbrp,extractplanes=r+g+b[r][g][b]`,
     '[r][g]hstack[rg]',
     `[initems]crop=${ITEM_BENCH.w}:${ITEM_BENCH.h}:${ITEM_BENCH.x}:${ITEM_BENCH.y},scale=${ITEMS_HALF.w}:${ITEMS_HALF.h}:flags=area,format=gbrp,extractplanes=r+g+b[ir][ig][ib]`,
@@ -78,6 +87,13 @@ export function frameFilter({ width, height }: Pick<VideoInfo, 'width' | 'height
     `[bars][shop][rg][blue]vstack=inputs=4,pad=${GROUND.w}:${FRAME.height}[ground]`,
     '[strip][ground]hstack[frame]',
   ].join(';');
+}
+
+/** Whether anything changed in the shop. Compression alone moves a pixel by less. */
+function differs(a: Uint8Array, b: Uint8Array): boolean {
+  let changed = 0;
+  for (let i = 0; i < a.length; i += 7) if (Math.abs(a[i] - b[i]) > 24 && (changed += 1) > 20) return true;
+  return false;
 }
 
 const PORTRAIT = 56;
@@ -113,6 +129,8 @@ export async function readTimeline(video: string, onProgress: (fraction: number)
   const lobby = showsLobby(info);
   const readings: HudReading[] = [];
   const seconds: Second[] = [];
+  const shops: [number, (string | undefined)[]][] = [];
+  let card: Uint8Array | undefined;
   const items: ItemsLook[] = [];
   await new Promise<void>((resolve, reject) => {
     // Frames nothing else depends on can be skipped: the HUD changes far slower than 30 times a second.
@@ -142,13 +160,23 @@ export async function readTimeline(video: string, onProgress: (fraction: number)
         const { others, ...own } = readHud(part(0, 0, STRIP.width, STRIP.height));
         const bars = findBars(part(STRIP.width, 0, GROUND.w, GROUND.h), GROUND);
         own.field = readField(bars);
-        const under = GROUND.h + SHOP.h;
+        const second = readings.length;
+        let shop: Second['shop'];
+        // Smaller names than on a 1440p screen cannot be read.
+        for (let i = 0; lobby && i < SHOPS; i += 1) {
+          const strip = part(STRIP.width, GROUND.h + i * SHOP.h, SHOP.w, SHOP.h);
+          if (!card || differs(strip.data, card)) {
+            card = strip.data;
+            shops.push([second + i / SHOPS, readShop(strip)]);
+          }
+          if (i === WITH) shop = shops.at(-1)![1];
+        }
+        const under = GROUND.h + SHOP.h * SHOPS;
         const plane = (column: number, row: number) => part(STRIP.width + column * HALF.w, under + row * HALF.h, HALF.w, HALF.h);
         const colours = bars.length ? { planes: [plane(0, 0), plane(1, 0), plane(0, 1)] as [Gray, Gray, Gray] } : undefined;
         seconds.push({
           units: bars.map((bar) => ({ ...bar, rgb: cutOut(colours!, bar), strip: cutStrip(colours!, bar) })),
-          // Smaller names than on a 1440p screen cannot be read.
-          ...(lobby ? { shop: readShop(part(STRIP.width, GROUND.h, SHOP.w, SHOP.h)) } : {}),
+          ...(shop ? { shop } : {}),
         });
         const itemPlanes = [0, 1, 2].map((i) => part(STRIP.width + HALF.w + i * ITEMS_HALF.w, under + HALF.h, ITEMS_HALF.w, ITEMS_HALF.h).data);
         items.push(cutItems({ width: ITEMS_HALF.w, height: ITEMS_HALF.h, rgb: new Uint8Array(ITEMS_HALF.w * ITEMS_HALF.h * 3).map((_, i) => itemPlanes[i % 3][Math.floor(i / 3)]) }));
@@ -165,6 +193,8 @@ export async function readTimeline(video: string, onProgress: (fraction: number)
   const tracked = trackPlayers(readings);
   const timeline = buildTimeline(readings, tracked);
   if (!timeline.rounds.length) throw new Error('No TFT round counter was found in this video.');
+  const offers = offersOf(shops);
+  if (lobby) timeline.shops = offers;
   const parts = partsOf(art ?? []);
   for (const round of timeline.rounds) {
     if (!round.board) continue;
@@ -179,7 +209,8 @@ export async function readTimeline(video: string, onProgress: (fraction: number)
       signal.throwIfAborted();
       await new Promise((resolve) => setImmediate(resolve));
     });
-    return { ...timeline, units };
+    const bought = offers.flatMap(({ cards, bought: taken }) => taken.map(([i, at]): [number, string] => [at, cards[i]]));
+    return { ...timeline, units: { units, bought } };
   } catch (error) {
     signal.throwIfAborted();
     // The rounds, gold and health are worth keeping without them.

@@ -21,6 +21,11 @@ describe('hiding what happens next', () => {
     expect(seen.rounds).toEqual([timeline.rounds[0]]);
     expect([visible.lobby![0].rounds, visible.gold.at(-1), visible.hp.at(-1)]).toEqual([[{ hp: 50, level: 7 }], [160, 125], [150, 20]]);
   });
+  it('keeps the shops so far, without what was bought later', () => {
+    const cards = ['Annie', 'Olaf', 'Zoe', 'Jax', 'Gnar'];
+    const shops = [{ at: 150, cards, bought: [[0, 155], [1, 170]] as [number, number][] }, { at: 175, cards, bought: [] }];
+    expect(cutAt({ ...timeline, shops }, 1).visible.shops).toEqual([{ at: 150, cards, bought: [[0, 155]] }]);
+  });
   it('takes no start value that was first read after the round had begun', () => {
     // Gold, level and health came back on screen after the fight of 4-5.
     expect(cutAt(timeline, 2).visible.rounds[2]).toEqual({ stage: '4-5', start: 260, end: 261, goldStart: undefined, hpStart: 12, levelStart: undefined });

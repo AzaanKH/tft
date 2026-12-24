@@ -86,6 +86,12 @@ const timeline: Timeline = {
     ...Array.from({ length: 5 }, () => ({ rounds: Array(3).fill({ hp: 0, level: 4 }) })),
   ],
   portraits: 'data:image/jpeg;base64,PORTRAITS',
+  // The first one came just before 3-3 began, and the last one once the game was over.
+  shops: [
+    { at: 157, cards: ['Anchor', 'Zoe', 'Jax', 'Gnar', 'Olaf'], bought: [[0, 165]] },
+    { at: 170, cards: ['Anchor', 'Anchor', 'Jax', 'Gnar', 'Olaf'], bought: [] },
+    { at: 278, cards: ['Anchor', 'Zoe', 'Jax', 'Gnar', 'Olaf'], bought: [] },
+  ],
 };
 
 describe('moments', () => {
@@ -167,10 +173,11 @@ describe('recorded games', () => {
     const review = reply.json();
     expect(review.recording).toBe('new');
     expect(review.lessons).toEqual([{ lesson: 'Remove items at the start of planning.' }, { lesson: 'Scout first.', from: 'this game' }]);
-    expect(review.finalBoard.units).toEqual([{ name: 'Anchor', stars: 2, items: ['Item 1', 'unlisted'] }]);
+    expect(review.finalBoard.units).toEqual([{ name: 'Anchor', stars: 2, items: ['Item 1', 'unlisted'], copiesInShops: { offered: 3, taken: 1 } }]);
     expect(review.rounds.map((r: { yourBoard?: object }) => r.yourBoard)).toEqual([undefined, { frontRow: [1, '4 Annie (2-star, with Item 1)'], secondRow: [], thirdRow: [], backRow: ['7 unnamed unit (maybe more items)'], seenAt: 190.4 }, undefined]);
     expect(review.rounds[1]).toMatchObject({ round: '3-3', gold: [60, 10], placeByHealth: 2, lobbyMiddleLevel: 6, opponents: ['80 HP, level 6, possible opponent', ...Array(6).fill('out')] });
     expect(review.rounds.map((r: { itemBench?: object }) => r.itemBench)).toEqual([undefined, { items: ['Item 1'], more: 2 }, undefined]);
+    expect(review.rounds.map((r: { shops?: object }) => r.shops)).toEqual([undefined, { seen: 2, bought: ['Anchor'] }, undefined]);
     expect(review.rounds[2]).toMatchObject({ level: null, knockedOut: true });
     // Neither pictures nor account details belong in the text.
     expect(reply.content[0].text).not.toMatch(/PORTRAITS|SECRET/);
