@@ -285,6 +285,8 @@ export interface ChatApp {
   id: ChatAppId;
   /** What to do before it can answer. Missing: it is ready. */
   problem?: string;
+  /** It does not seem to run on a plan, so answers can cost money. */
+  billed?: true;
 }
 
 export interface ChatMessage {
@@ -302,7 +304,10 @@ export interface ChatMessage {
   stopped?: true;
 }
 
-/** The review conversation about one recording. */
+/** Stands where a recording's id would for the conversation about all your games, and for lessons from it. */
+export const ALL_GAMES = 'games';
+
+/** The review conversation about one recording, or about all of them. */
 export interface Chat {
   messages: ChatMessage[];
   /** The answer being written now. */

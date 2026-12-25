@@ -1,5 +1,13 @@
 .report-view { margin-bottom: 18px; }
-.habits h1 { margin: 0 0 22px; font-size: clamp(28px, 3vw, 44px); font-weight: 650; line-height: 1.1; letter-spacing: -.03em; }
+.habits-page { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto; min-height: 0; container-type: inline-size; }
+.habits-page > .report { container-type: inline-size; }
+.habits-talk { display: flex; flex-direction: column; width: 420px; min-height: 0; margin: 4px var(--gutter) 16px 0; padding: 0 12px; border-radius: 24px; background: color-mix(in oklab, var(--sky) 72%, #000); }
+.habits-talk > header { display: flex; align-items: center; justify-content: space-between; padding: 14px 8px 6px; }
+.habits-talk > header h2 { margin: 0; font-size: 17px; font-weight: 650; }
+.habits-talk > header button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); }
+.habits-talk > header button:hover { background: var(--raised); color: var(--ink); }
+.habits > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 22px; }
+.habits h1 { margin: 0; font-size: clamp(28px, 3vw, 44px); font-weight: 650; line-height: 1.1; letter-spacing: -.03em; }
 /* What was found is also how you choose what the chart shows. */
 .habits-found { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .habits-found button { display: flex; align-items: flex-start; padding: 16px 18px 18px; border: 0; border-radius: 20px; background: none; color: var(--muted); font-size: 17px; font-weight: 600; line-height: 1.32; text-align: left; text-wrap: pretty; }
@@ -54,11 +62,13 @@
 .habits-items p { display: grid; margin: 0; color: var(--muted); font-size: 14px; }
 .habits-items b { color: var(--ink); font-size: 15px; font-weight: 600; }
 
-@media (max-width: 1100px) { .habits-found { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 860px) {
+@container (max-width: 1100px) { .habits-found { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (max-width: 860px) {
   .habits-chart { --names: 58px; }
   .habits-game strong { min-width: 0; font-size: 30px; }
   .habits-carries { display: none; }
   .habits-fights b { font-size: 12px; letter-spacing: -.04em; }
 }
-@media (max-width: 560px) { .habits-found { grid-template-columns: minmax(0, 1fr); } }
+@container (max-width: 560px) { .habits-found { grid-template-columns: minmax(0, 1fr); } }
+/* Too narrow for both: the conversation goes over the page. */
+@media (max-width: 1000px) { .habits-talk { position: absolute; z-index: 5; inset: 0; width: auto; margin: 0; border-radius: 24px 24px 0 0; } }

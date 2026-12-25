@@ -111,3 +111,42 @@ export function reached({ rounds }: Timeline, level: number): string | undefined
 
 /** Every round of these games in order, for one line of rounds they all share. */
 export const sharedRounds = (all: Fight[][]): string[] => [...new Set(all.flatMap((fights) => fights.map((f) => f.stage)))].sort();
+
+export type Lens = 'health' | 'items' | 'gold' | 'level';
+
+const isBehind = (f: Fight) => f.level !== undefined && f.lobbyLevel !== undefined && f.level < f.lobbyLevel;
+/** Full interest and more, at a level where the rolls it was saved for have begun. */
+export const isKept = (f: Fight) => (f.level ?? 0) >= ROLLS_AT && (f.gold ?? 0) >= FULL_INTEREST;
+
+/** Counts something in every game, and says so when one game is most of it. */
+function tally(all: Fight[][], known: (f: Fight) => boolean, is: (f: Fight) => boolean) {
+  const counts = all.map((fights) => fights.filter((f) => known(f) && is(f)).length);
+  const [n, most] = [counts.reduce((sum, c) => sum + c, 0), Math.max(0, ...counts)];
+  return { n, of: all.flat().filter(known).length, inOne: all.length > 1 && most > 1 && most > n / 2 ? `, ${most} of them in one game` : '' };
+}
+
+function healthTitle(stages: StageLoss[]): string {
+  if (!stages.length) return 'Your health could not be compared with the others';
+  if (stages.every((s) => s.games.length < ENOUGH)) return `It takes ${ENOUGH} games to see which stage costs you more than the others`;
+  const [more, less] = [regular(stages, costMore), regular(stages, costLess)];
+  if (more) return `Stage ${more.stage} cost you more health than the others in ${costMore(more)} of ${more.games.length} games`;
+  if (less) return `Stage ${less.stage} cost you less health than the others in ${costLess(less)} of ${less.games.length} games`;
+  return 'No stage regularly costs you more health than the others';
+}
+
+/** What a few games have in common, in words. The page and the AI both get it from here, so that they never disagree. */
+export function compareGames(played: Played[]) {
+  const fights = played.map((g) => fightsOf(g.timeline));
+  const stages = lossByStage(played);
+  const items = tally(fights, (f) => f.components !== undefined, (f) => f.components! > 0);
+  const gold = tally(fights, (f) => (f.level ?? 0) >= ROLLS_AT && f.gold !== undefined, isKept);
+  const level = tally(fights, (f) => f.level !== undefined && f.lobbyLevel !== undefined, isBehind);
+  const hurt = fights.flat().filter((f) => isKept(f) && (f.lost ?? 0) > 0).length;
+  const titles: Record<Lens, string> = {
+    health: healthTitle(stages),
+    items: items.of ? `A component waited on your bench in ${items.n} of ${items.of} fights${items.inOne}` : 'Your item bench could not be read in these games',
+    gold: gold.of ? `From level ${ROLLS_AT} on you kept ${FULL_INTEREST} gold or more in ${gold.n} of ${gold.of} fights${gold.inOne}` : `You did not reach level ${ROLLS_AT} in these games`,
+    level: level.of ? `You were behind the lobby on level in ${level.n} of ${level.of} fights${level.inOne}` : 'Your level could not be compared with the others',
+  };
+  return { fights, stages, titles, waited: oftenWaited(played), kept: gold.n, hurt };
+}

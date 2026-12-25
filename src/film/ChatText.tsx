@@ -39,7 +39,19 @@ export function blocksOf(text: string): Block[] {
   return blocks;
 }
 
-/** An answer, with every time that lies in the game made into a link. */
+/** An answer. `link` turns what can be opened in a piece of it into buttons. */
+export function Answer({ text, link, lesson }: { text: string; link: (part: string) => ReactNode; lesson: (text: string) => ReactNode }) {
+  const inline = (line: string) => line.split(/\*\*(.+?)\*\*/).map((part, i) => (i % 2 ? <strong key={i}>{link(part)}</strong> : <span key={i}>{link(part)}</span>));
+
+  return blocksOf(text).map((block, i) => {
+    if (block.kind === 'lesson') return <div key={i}>{lesson(block.text)}</div>;
+    if (block.kind === 'p') return <p key={i}>{inline(block.lines.join(' '))}</p>;
+    const List = block.kind;
+    return <List key={i}>{block.lines.map((line, j) => <li key={j}>{inline(line)}</li>)}</List>;
+  });
+}
+
+/** An answer about one game, with every time that lies in it made into a link. */
 export function ChatText({ text, range: [first, last], time, onSeek, lesson }: {
   text: string; range: [first: number, last: number]; time: number; onSeek: (second: number) => void; lesson: (text: string) => ReactNode;
 }) {
@@ -49,12 +61,5 @@ export function ChatText({ text, range: [first, last], time, onSeek, lesson }: {
     const second = minutes * 60 + seconds;
     return second >= first && second <= last ? <Moment key={i} second={second} time={time} onSeek={onSeek} /> : piece;
   });
-  const inline = (line: string) => line.split(/\*\*(.+?)\*\*/).map((part, i) => (i % 2 ? <strong key={i}>{moments(part)}</strong> : <span key={i}>{moments(part)}</span>));
-
-  return blocksOf(text).map((block, i) => {
-    if (block.kind === 'lesson') return <div key={i}>{lesson(block.text)}</div>;
-    if (block.kind === 'p') return <p key={i}>{inline(block.lines.join(' '))}</p>;
-    const List = block.kind;
-    return <List key={i}>{block.lines.map((line, j) => <li key={j}>{inline(line)}</li>)}</List>;
-  });
+  return <Answer text={text} link={moments} lesson={lesson} />;
 }

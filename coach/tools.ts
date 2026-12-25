@@ -9,7 +9,7 @@ import { registerGames, type Games } from './games';
 const instructions = [
   'Use Hexline for practice before a game or review after it ends. Never give dynamic in-game advice.',
   'Ask the learner for their reasoning first. Cite the patch, board counts and comparison group.',
-  'To go over a game the player recorded, start with review_recording and look at frames with view_recording.',
+  'To go over a game the player recorded, start with review_recording and look at frames with view_recording. For what several of their games have in common, use compare_games.',
   'Distinguish observed final boards from hypotheses. In the ranked data, shop offers, positions, health, timing and intent are unknown.',
   'For contest reviews count visible board and bench copies in one recorded planning round. Unseen holdings are unknown. Never infer mid-game counts from final boards.',
   'Contrast two choices with tradeoffs and finish with one concrete practice question.',

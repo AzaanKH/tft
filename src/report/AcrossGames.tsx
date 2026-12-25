@@ -1,25 +1,24 @@
-import { useEffect, useMemo, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { MessageSquare } from 'lucide-react';
 import { READ_LATE, type RecordingMeta, type Timeline } from '../capture/api';
 import type { ExplorerData } from '../explorer/data';
 import { ItemIcon, ordinal, UnitIcon } from '../explorer/parts';
 import { useExplorerData } from '../explorer/useExplorerData';
 import { gameDate, gameTitle } from '../film/GameBar';
-import { costLess, costMore, ENOUGH, fightsOf, FULL_INTEREST, lossByStage, oftenWaited, regular, ROLLS_AT, sharedRounds, type Fight, type Played, type StageLoss } from './habits';
+import { GamesChat, left } from './GamesChat';
+import { compareGames, costLess, costMore, FULL_INTEREST, isKept, ROLLS_AT, sharedRounds, type Fight, type Lens, type Played, type StageLoss } from './habits';
 import { carriers } from './report';
 import './habits.css';
 
 /** Older games say little about how you play now. */
 const GAMES = 10;
 const ITEMS = 6;
+const LENSES: Lens[] = ['health', 'items', 'gold', 'level'];
 
-type Lens = 'health' | 'items' | 'gold' | 'level';
 /** How a fight looks in the chart. `size` goes from 0 to 1, and below zero it hangs from the middle. */
 interface Mark { size: number; tone: Lens | 'behind' | 'pale' | 'unread'; text?: string; says: string }
 
 const many = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
-const isBehind = (f: Fight) => f.level !== undefined && f.lobbyLevel !== undefined && f.level < f.lobbyLevel;
-const isKept = (f: Fight) => (f.level ?? 0) >= ROLLS_AT && (f.gold ?? 0) >= FULL_INTEREST;
-
 const UNREAD: Mark = { size: 0, tone: 'unread', says: 'not read' };
 
 const MARK: Record<Lens, (fight: Fight, before?: Fight) => Mark | undefined> = {
@@ -33,23 +32,6 @@ const MARK: Record<Lens, (fight: Fight, before?: Fight) => Mark | undefined> = {
   },
 };
 
-/** Counts something in every game, and says so when one game is most of it. */
-function tally(all: Fight[][], known: (f: Fight) => boolean, is: (f: Fight) => boolean) {
-  const counts = all.map((fights) => fights.filter((f) => known(f) && is(f)).length);
-  const n = counts.reduce((sum, c) => sum + c, 0);
-  const most = Math.max(0, ...counts);
-  return { n, of: all.flat().filter(known).length, games: counts.filter(Boolean).length, one: all.length > 1 && most > 1 && most > n / 2 ? most : undefined };
-}
-
-function healthTitle(stages: StageLoss[]): string {
-  if (!stages.length) return 'Your health could not be compared with the others';
-  if (stages.every((s) => s.games.length < ENOUGH)) return `It takes ${ENOUGH} games to see which stage costs you more than the others`;
-  const [more, less] = [regular(stages, costMore), regular(stages, costLess)];
-  if (more) return `Stage ${more.stage} cost you more health than the others in ${costMore(more)} of ${more.games.length} games`;
-  if (less) return `Stage ${less.stage} cost you less health than the others in ${costLess(less)} of ${less.games.length} games`;
-  return 'No stage regularly costs you more health than the others';
-}
-
 async function open(id: string): Promise<Played | undefined> {
   try {
     const response = await fetch(`/api/recordings/${id}/timeline`);
@@ -59,11 +41,13 @@ async function open(id: string): Promise<Played | undefined> {
 }
 
 /** What your last games have in common, and what only one of them shows. It says what happened, not whether it was right. */
-export function AcrossGames({ games: all, onOpen, onWatch }: { /** Every game that has been read, the newest first. */ games: RecordingMeta[]; onOpen: (id: string) => void; onWatch: (recording: string, second: number) => void }) {
+export function AcrossGames({ games: all, onOpen, onWatch, children }: { children?: ReactNode; /** Every game that has been read, the newest first. */ games: RecordingMeta[]; onOpen: (id: string) => void; onWatch: (recording: string, second: number) => void }) {
   const games = all.slice(0, GAMES);
   const [played, setPlayed] = useState<Played[]>();
   const [tries, setTries] = useState(0);
-  const [lens, setLens] = useState<Lens>('health');
+  const [lens, setLens] = useState<Lens>(left.lens);
+  const [talking, setTalking] = useState(left.open);
+  const say = (open: boolean) => { left.open = open; setTalking(open); };
   const explorer = useExplorerData();
   const data = explorer.status === 'ready' ? explorer.data : undefined;
   const key = games.map((g) => `${g.id} ${g.read?.status === 'done' && g.read.version}`).join();
@@ -75,30 +59,20 @@ export function AcrossGames({ games: all, onOpen, onWatch }: { /** Every game th
 
   const found = useMemo(() => {
     if (!played?.length) return undefined;
-    const fights = played.map((g) => fightsOf(g.timeline));
-    const stages = lossByStage(played);
-    const items = tally(fights, (f) => f.components !== undefined, (f) => f.components! > 0);
-    const gold = tally(fights, (f) => (f.level ?? 0) >= ROLLS_AT && f.gold !== undefined, isKept);
-    const level = tally(fights, (f) => f.level !== undefined && f.lobbyLevel !== undefined, isBehind);
-    return { fights, stages, items, gold, level, rounds: sharedRounds(fights), waited: oftenWaited(played), hurt: fights.flat().filter((f) => isKept(f) && (f.lost ?? 0) > 0).length };
+    const compared = compareGames(played);
+    return { ...compared, rounds: sharedRounds(compared.fights) };
   }, [played]);
-  if (!played) return <p className="empty" role="status">Opening your games…</p>;
+  const page = (content: ReactNode, beside?: ReactNode) => <div className="habits-page"><main className="report"><div className="report-page">{children}{content}</div></main>{beside}</div>;
+  if (!played) return page(<p className="empty" role="status">Opening your games…</p>);
   const missing = games.length - played.length;
   const again = missing > 0 && <p role="alert">{many(missing, 'game')} could not be opened. <button type="button" className="text-button" onClick={() => setTries(tries + 1)}>Try again</button></p>;
-  if (!found) return <div className="habits">{again}</div>;
+  if (!found) return page(<div className="habits">{again}</div>);
 
-  const { fights, stages, items, gold, level, rounds, waited, hurt } = found;
-  const inOne = ({ one }: { one?: number }) => (one ? `, ${one} of them in one game` : '');
-  const titles: [Lens, string][] = [
-    ['health', healthTitle(stages)],
-    ['items', items.of ? `A component waited on your bench in ${items.n} of ${items.of} fights${inOne(items)}` : 'Your item bench could not be read in these games'],
-    ['gold', gold.of ? `From level ${ROLLS_AT} on you kept ${FULL_INTEREST} gold or more in ${gold.n} of ${gold.of} fights${inOne(gold)}` : `You did not reach level ${ROLLS_AT} in these games`],
-    ['level', level.of ? `You were behind the lobby on level in ${level.n} of ${level.of} fights${inOne(level)}` : 'Your level could not be compared with the others'],
-  ];
+  const { fights, stages, titles, rounds, waited, kept, hurt } = found;
   const notes: Record<Lens, string> = {
     health: 'Each bar is the health a fight cost you.',
     items: 'Each bar is how many components lay on your item bench going into a fight.',
-    gold: `Each bar is the gold you went into a fight with. Interest stops growing at the line, ${FULL_INTEREST}.${gold.n ? ` Bars that reach it from level ${ROLLS_AT} on are bright; before that, you save for your rolls. ${hurt || 'None'} of those ${gold.n} fights cost you health.` : ''}`,
+    gold: `Each bar is the gold you went into a fight with. Interest stops growing at the line, ${FULL_INTEREST}.${kept ? ` Bars that reach it from level ${ROLLS_AT} on are bright; before that, you save for your rolls. ${hurt || 'None'} of those ${kept} fights cost you health.` : ''}`,
     level: 'Bars go up where you were ahead of the middle player still in, and down where you were behind. The numbers are your level, where it changes.',
   };
   const unread = played.some((_, row) => fights[row].some((f) => MARK[lens](f) === UNREAD));
@@ -111,12 +85,15 @@ export function AcrossGames({ games: all, onOpen, onWatch }: { /** Every game th
     e.preventDefault();
   };
 
-  return (
+  return page(
     <div className="habits">
-      <h1>Your last {many(played.length, 'game')}</h1>
+      <header>
+        <h1>Your last {many(played.length, 'game')}</h1>
+        {played.length > 1 && !talking && <button type="button" className="button button--primary" onClick={() => say(true)}><MessageSquare size={15} /> Review with AI</button>}
+      </header>
       {again}
       <div className="habits-found" role="group" aria-label="What to compare">
-        {titles.map(([id, title]) => <button key={id} type="button" data-tone={id} aria-pressed={id === lens} onClick={() => setLens(id)}>{title}</button>)}
+        {LENSES.map((id) => <button key={id} type="button" data-tone={id} aria-pressed={id === lens} onClick={() => { left.lens = id; setLens(id); }}>{titles[id]}</button>)}
       </div>
       <p className="habits-note">{notes[lens]}{unread && ' A dot is a round that could not be read.'} Click a round to watch it.</p>
       <div className="habits-chart" data-lens={lens} style={{ '--rounds': rounds.length } as CSSProperties}>
@@ -147,7 +124,8 @@ export function AcrossGames({ games: all, onOpen, onWatch }: { /** Every game th
           <li key={id}><ItemIcon data={data} item={item} size={38} /><p><b>{data.items[item].name}</b>{many(n, 'fight')} in {many(g, 'game')}</p></li>
         ))}</ul>
       </section>}
-    </div>
+    </div>,
+    talking && played.length > 1 && <GamesChat games={games} played={played} lens={lens} data={data} onWatch={onWatch} onClose={() => say(false)} />,
   );
 }
 

@@ -229,6 +229,8 @@ Press **Your last games** at the top of Match report once two games have been re
 - **Gold:** what you had left going into each fight, after spending. Only gold from level 8 on is counted as kept, as saving before that is for your rolls.
 - **Level:** where you were ahead of or behind the middle player still in.
 
+Press **Review with AI** there to talk about it, through Claude Code or Codex like the review of a single game. The AI gets the same four sentences and every fight behind them, and can look into any of the videos. Rounds in its answers are buttons that open that game in Film room. When you come back, the conversation is where you left it. It is kept in `recordings/games.chat.json`, apart from the conversations about single games, and stays when you delete a recording. **Start over** deletes it.
+
 If one game makes up most of a count, the sentence says so. A few games can't show why something happens or what it cost you: that is a question to take to the video. In your next game, pick one of the four and try to change only that.
 
 #### Hide what happens next
@@ -242,7 +244,7 @@ Press **Hide what’s next** below the video to rethink a game without knowing h
 - **Hide again** hides a round you already revealed, and everything after it.
 - **Review with AI** and **Copy request** include what you wrote, marked as your reasoning, and ask the AI not to give away anything that is still hidden. The AI can read the whole game, so this relies on it following that request. Earlier talk about the game stays covered until you ask for it, and so does what you write while it is open. A message you were writing is put aside when you hide a round it could mention, and comes back once that round is revealed.
 
-Press **Review with AI** below the video. The chat runs through Claude Code or Codex on this computer, with the account you are signed in to there. It needs no API key, and it counts toward that plan's limits. Pick the app under the message box. If you switch, the conversation carries on in the other one.
+Press **Review with AI** below the video. The chat runs through Claude Code or Codex on this computer, with the account you are signed in to there. It needs no API key, and it counts toward that plan's limits. If the app runs on an API key or another provider instead of a plan, a line in the message box says that answers may cost money. Pick the app under the message box. If you switch, the conversation carries on in the other one.
 
 - Each message is sent with the moment the video is at, so “here” means what you are looking at.
 - Times in the answers move the video. **Looked at** lists the frames the AI opened.
@@ -251,7 +253,24 @@ Press **Review with AI** below the video. The chat runs through Claude Code or C
 - If another program is using that file when an answer is done, the answer stays on screen marked as not saved, and Hexline keeps trying. Leave Hexline open until the mark is gone.
 - Chat is closed while the game is running.
 
-For each answer Hexline starts the app's own command (`claude -p` or `codex exec`) with only the coach's read-only tools: no shell, files, web or connectors of yours. If the app reports any other tool, Hexline stops it. API keys and the Riot key are left out of what it is given.
+For each answer Hexline starts the app's own command (`claude -p` or `codex exec`) with only the coach's read-only tools: no shell, files, web or connectors of yours. If the app reports any other tool, Hexline stops it. The Riot and Overwolf keys are left out of what it is given.
+
+#### What Anthropic and OpenAI allow
+
+Checked on 24 December 2026. Both change their rules, so read them again before you share Hexline with others. This is a reading of the rules, not legal advice.
+
+- Anthropic lets a product [run Claude Code](https://code.claude.com/docs/en/legal-and-compliance) when the program is unmodified, every way of signing in still works, and each person uses and pays for their own account. The maker of the product has to accept Anthropic's [Commercial Terms](https://www.anthropic.com/legal/commercial-terms). Offering a Claude login inside another app is not allowed.
+- OpenAI documents [`codex exec`](https://learn.chatgpt.com/docs/non-interactive-mode) for scripts, using the saved sign-in, and the [Codex SDK](https://learn.chatgpt.com/docs/codex-sdk) for building Codex into your own application.
+
+So these have to stay true:
+
+- Hexline starts the program the player installed, as it was published. It never reads, stores or passes on a sign-in, and has no login screen for either company.
+- It does not remove a player's own keys for these apps. It says when they may cost money.
+- An answer only starts when the player asks for one. Nothing runs on a timer or in the background, and an account is never shared between people.
+- The chat says that it is an AI, and what is sent to whom.
+- Their names appear only to say which app is used: no logos, and not in the name of Hexline or a feature.
+
+The player's own account rules still apply. Anthropic requires an age of at least 18, OpenAI at least 13, with a parent's permission under 18.
 
 ### Review a recorded game in another app
 
@@ -298,6 +317,7 @@ From the project root, `npm run --silent coach` also runs the server. It waits f
 | `review_final_boards` | Pass the exact `generatedAt` and one or two `boardIds` from a copied duel. Rejects stale exports and mixed lobbies. |
 | `study_core` | Pass one to five distinct names or IDs. Returns boards with all of them and the ten most frequent partners. |
 | `list_recordings` | See which of your recorded games are ready to review. |
+| `compare_games` | See what your last recorded games, up to ten, have in common, with every fight. |
 | `review_recording` | Start here for a recorded game. Leave out `recording` for the latest. |
 | `view_recording` | See the screen at up to four `seconds` of a recorded game. |
 | `study_unit` | Pass one name or ID. Returns level-specific baselines and common items and triples among three-item holders. Add your comp in `with` to count only boards that field those units too, and up to three `items` to see how boards holding them did, even if they are rare. |

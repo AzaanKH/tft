@@ -1,4 +1,4 @@
-import { CHAT_APP_NAME, isRound, type ChatAppId } from '../src/capture/api';
+import { ALL_GAMES, CHAT_APP_NAME, isRound, type ChatAppId } from '../src/capture/api';
 import type { Apps } from './apps';
 import type { Chats } from './chat';
 import type { CaptureService } from './service';
@@ -30,6 +30,18 @@ export async function route(
 ): Promise<RouteResult> {
   const parts = pathname.split('/').filter(Boolean);
   const ok = (json: unknown) => ({ status: 200, json });
+  const chat = async (id: string, action?: string): Promise<RouteResult | undefined> => {
+    if (method === 'GET' && !action) return ok(chats.get(id));
+    if (method === 'DELETE' && !action) return ok(await chats.clear(id));
+    if (method === 'POST' && action === 'stop') return ok(await chats.stop(id));
+    if (method !== 'POST' || action) return undefined;
+    const { app, text, second, hiddenFrom, uncovered } = await body();
+    if (typeof app !== 'string' || !Object.hasOwn(CHAT_APP_NAME, app)) throw new Error('Hexline cannot chat through that app.');
+    const hidden = typeof hiddenFrom === 'number' ? hiddenFrom : undefined;
+    return ok(chats.send(id, app as ChatAppId, typeof text === 'string' ? {
+      text, second: typeof second === 'number' ? second : undefined, hiddenFrom: hidden, uncovered: uncovered === true || undefined,
+    } : undefined, hidden));
+  };
   try {
     if (parts[0] !== 'api') return { status: 404, json: { error: 'Not found.' } };
 
@@ -56,6 +68,7 @@ export async function route(
     }
 
     if (method === 'GET' && parts[1] === 'chat' && parts[2] === 'apps') return ok(await chats.apps());
+    if (parts[1] === 'chat' && parts[2] === ALL_GAMES) { const answer = await chat(ALL_GAMES, parts[3]); if (answer) return answer; }
 
     if (parts[1] === 'lessons') {
       if (method === 'GET') return ok(store.lessons());
@@ -64,7 +77,7 @@ export async function route(
         const { recording, text } = await body();
         const lesson = typeof text === 'string' ? text.trim() : '';
         if (!lesson || lesson.length > MAX_LESSON) throw new Error(`A lesson is 1 to ${MAX_LESSON} characters long.`);
-        if (typeof recording !== 'string' || !store.has(recording)) throw new Error('No such recording.');
+        if (typeof recording !== 'string' || (recording !== ALL_GAMES && !store.has(recording))) throw new Error('No such recording.');
         return ok(store.addLesson(recording, lesson));
       }
     }
@@ -117,19 +130,7 @@ export async function route(
           return ok(store.saveNote(id, round, text, typeof at === 'number' && Number.isFinite(at) ? at : undefined));
         }
       }
-      if (parts[3] === 'chat') {
-        if (method === 'GET') return ok(chats.get(id));
-        if (method === 'DELETE') return ok(await chats.clear(id));
-        if (method === 'POST' && parts[4] === 'stop') return ok(await chats.stop(id));
-        if (method === 'POST' && !parts[4]) {
-          const { app, text, second, hiddenFrom, uncovered } = await body();
-          if (typeof app !== 'string' || !Object.hasOwn(CHAT_APP_NAME, app)) throw new Error('Hexline cannot chat through that app.');
-          const hidden = typeof hiddenFrom === 'number' ? hiddenFrom : undefined;
-          return ok(chats.send(id, app as ChatAppId, typeof text === 'string' ? {
-            text, second: typeof second === 'number' ? second : undefined, hiddenFrom: hidden, uncovered: uncovered === true || undefined,
-          } : undefined, hidden));
-        }
-      }
+      if (parts[3] === 'chat') { const answer = await chat(id, parts[4]); if (answer) return answer; }
       if (method === 'DELETE' && !parts[3]) {
         await chats.halt(id);
         return ok({ removed: service.remove(id) });

@@ -115,7 +115,7 @@ a preview for every 90 seconds of it from ffmpeg through `GET /api/recordings/<i
 and if they are unavailable. Preview generation stops when a game starts or a recording starts. Hexline keeps the previews
 in `recordings/<time>.filmstrip.json` and removes them with the recording.
 
-To go over a recorded game with an AI, press **Review with AI** under the video. It uses the Claude Code or Codex sign-in on this computer, not an API key ([how it works](docs/learning.md#review-a-game-in-film-room)). To do it from another app, press **Connect an AI** in the header.
+To go over a recorded game with an AI, press **Review with AI** under the video. It uses your own Claude Code or Codex on this computer, with the sign-in you have there ([how it works](docs/learning.md#review-a-game-in-film-room), and [what Anthropic and OpenAI allow](docs/learning.md#what-anthropic-and-openai-allow)). Hexline is not made or endorsed by either company. To do it from another app, press **Connect an AI** in the header.
 
 It needs ffmpeg on PATH (or `FFMPEG_PATH`), and `RIOT_API_KEY` in `.env` plus your Riot ID (entered in the Capture
 tab) for linking. In the app, the page reaches it through the app's own `hexline://` protocol and IPC, with no network port. `npm run capture` instead listens on 127.0.0.1:5174 only, and the Vite dev server proxies `/api` to it. Only one of the two can use a recordings folder at a time: the second one says so and closes. It records the
@@ -147,7 +147,8 @@ screen and reads Riot's public API after the game: it never reads game memory, i
   data, a health chart of the whole lobby, where each of your units stood and when you moved it, the costliest rounds, the fights that cost nothing and your saved lessons. Every round opens
   in Film room. It gives no score or verdict; judging a play is left to you and the AI review
 - **Your last games** in Match report compares up to ten games on one line of rounds: health lost next to the rest of the lobby, components
-  left on the bench, gold kept from level 8 on, and level. It names a stage only if it went the same way in most of at least three games (`src/report/habits.ts`)
+  left on the bench, gold kept from level 8 on, and level. It names a stage only if it went the same way in most of at least three games (`src/report/habits.ts`). **Review with AI** talks about them in a conversation of its own;
+  the AI gets the same comparison from the coach tool `compare_games`
 - Typed GEP payload normalization and round segmentation
 - Policy gates that discard live opponent data and all augment data
 - Deterministic heuristics for common review patterns such as greedy Stage 4 losses, unused completed items, expensive losses, and clean stabilization

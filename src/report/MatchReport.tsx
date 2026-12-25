@@ -45,12 +45,7 @@ export function MatchReport({ recordingId, onSelect, across, onAcross, onFilm, o
     <button type="button" aria-pressed={across === true} onClick={() => onAcross(true)}>Your last games</button>
   </div>;
   if (both && across) return (
-    <main className="report">
-      <div className="report-page">
-        {both}
-        <AcrossGames games={read} onOpen={(id) => { onSelect(id); onAcross(false); }} onWatch={(recording, second) => onFilm({ recording, second })} />
-      </div>
-    </main>
+    <AcrossGames games={read} onOpen={(id) => { onSelect(id); onAcross(false); }} onWatch={(recording, second) => onFilm({ recording, second })}>{both}</AcrossGames>
   );
   return (
     <>

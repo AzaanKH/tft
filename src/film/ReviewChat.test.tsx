@@ -70,6 +70,19 @@ describe('Review chat', () => {
     expect(screen.getByText('You went out in 5-3.')).toBeTruthy();
   });
 
+  it('says when answers may cost money, and only then', async () => {
+    const { unmount } = render(<Page />);
+    await settle();
+    expect(screen.getByText(/counts toward that plan's limits/)).toBeTruthy();
+    expect(screen.queryByText(/may cost money/)).toBeNull();
+    unmount();
+    apps = [{ id: 'claude-code', billed: true }];
+    render(<Page />);
+    await settle();
+    expect(screen.getByText(/run on a Claude plan here, so answers may cost money/)).toBeTruthy();
+    expect(screen.queryByText(/that plan's limits/)).toBeNull();
+  });
+
   it('holds the next message back until the last answer is saved', async () => {
     chat = { messages: [{ from: 'player', text: 'Hi' }, { from: 'claude-code', text: 'Hello' }], problem: 'This answer is not saved yet.', unsaved: true };
     render(<Page />);

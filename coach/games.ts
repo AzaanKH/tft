@@ -5,7 +5,10 @@ import type { ExplorerData } from '../src/explorer/data';
 import { colOf, rowOf } from '../src/learn/hexes';
 import { clock, knockedOut, placeByHealth, roundAt, standings } from '../src/film/timeline';
 import { findMoments, lobbyLevel } from '../src/film/moments';
+import { carriers } from '../src/report/report';
+import { compareGames, isKept, type Fight, type Played } from '../src/report/habits';
 import { boughtByRound, copiesOf, shopsByRound } from '../src/report/shops';
+import { isComponent } from '../src/report/waits';
 
 /** The recordings on this computer. Read-only. */
 export interface Games {
@@ -22,6 +25,7 @@ export interface Games {
 const annotations = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 const MAX_FRAMES = 4;
 const MAX_LESSONS = 30;
+const MAX_GAMES = 10;
 
 const recordingId = z.string().min(1).optional().describe('From list_recordings. Leave out for the latest game.');
 
@@ -37,6 +41,18 @@ export const reviewSteps = [
   'If `lessons` is there, those are the player’s own notes from earlier reviews. Take what they say about the game as true, and see whether this game followed them.',
   'A fact such as spare gold, a lower level or a losing streak is a question, not a mistake: it may have been the plan. Look for what went right too.',
   'Finish with one thing to practise next game, tied to a round in this one.',
+].join('\n- ');
+
+export const compareSteps = [
+  'Start from what the player asks. If that is nothing in particular, name the one or two things that show up in most of the games, each with the number of games, and let the player pick.',
+  'Say it as it is: a few games are few. What shows up in one or two games is something to watch for, not a habit, and one game can make up most of a count.',
+  'These numbers say what happened together, not why, and not what it cost in places. Do not explain a finish with them, and do not turn a count into a mistake.',
+  'Before you say more about a pattern, look at it with view_recording in two different games at least: the end of planning shows the board, bench, shop and items that went into the fight.',
+  'Ask what the player was thinking before you judge. Gold before level 8 is saved for the rolls there. After that it can still be meant for level 9, so ask what it was for. A component can wait for its other half or for the right champion, so ask what it was waiting for.',
+  'Compare the games where it happened with those where it did not, and look for what went right too: that shows what the player can already do.',
+  'Keep three things apart: what the tools read, what you see in a frame, and your own TFT knowledge. Say when it is the last one, because it may be wrong for this patch.',
+  'If `lessons` is there, those are the player’s own notes from earlier reviews. See whether the later games followed them.',
+  'Finish with one thing to try in the next game that would show up in this comparison.',
 ].join('\n- ');
 
 /** The filled hexes by row, for a model that does not count hexes well: the column, and who stands there with what. */
@@ -131,6 +147,44 @@ export function registerGames(server: McpServer, games: Games, data: ExplorerDat
     });
   });
 
+  server.registerTool('compare_games', {
+    description: 'What the player’s last recorded games have in common, up to ten: health lost next to the rest of the lobby, components left waiting, gold kept and level, for every fight and summed up. Start here for habits, or for whether something keeps happening.',
+    inputSchema: z.object({ games: z.number().int().min(2).max(MAX_GAMES).default(MAX_GAMES).describe('How many of the latest games') }), annotations,
+  }, ({ games: count }) => {
+    const found = finished().slice(0, count).flatMap((recording) => { const timeline = games.timeline(recording.id); return timeline?.rounds.length ? [{ recording, timeline }] : []; });
+    if (found.length < 2) return text({ error: 'It takes two games that have been read. Use review_recording for a single one.' }, true);
+    const played = found.map(({ recording: { id }, timeline }): Played => ({ id, timeline }));
+    const { fights, stages, titles, waited, kept, hurt } = compareGames(played);
+    const lessons = games.lessons().slice(-MAX_LESSONS).map((l) => l.text);
+    const fightText = (f: Fight, timeline: Timeline) => {
+      const items = timeline.rounds.find((r) => r.stage === f.stage)?.bench?.items.filter(isComponent).map(itemName);
+      return [
+        f.lost === undefined ? 'health not read' : f.lost > 0 ? `${f.lost} health lost` : 'no health lost',
+        f.gold === undefined ? 'gold not read' : `${f.gold} gold left${isKept(f) ? ' (counted as kept)' : ''}`,
+        f.level === undefined ? 'level not read' : `level ${f.level}${f.lobbyLevel === undefined ? '' : `, lobby ${f.lobbyLevel}`}`,
+        items === undefined ? 'item bench not read' : items.length ? `waiting: ${items.join(', ')}` : 'no component waiting',
+      ].join('; ');
+    };
+    return text({
+      source: {
+        scope: 'Read from the player’s own screen recordings, one look per second, after the games. Newest game first. Every round from 2-1 on is here except carousels.',
+        fights: 'Gold is what was left going into the fight, after spending. “Lobby” is the middle level of the opponents still in. Waiting components lay on the item bench going into the fight.',
+        stages: 'Health lost in a stage by the player, and on average by the opponents of the same game who were still in. Later stages cost everyone more, so compare the two and not the stages.',
+      },
+      findings: Object.values(titles),
+      ...(kept ? { keptGold: `${hurt} of the ${kept} fights with gold kept from level 8 on cost health` } : {}),
+      healthByStage: stages.map((s) => ({ stage: s.stage, games: s.games.map((g) => ({ recording: g.id, player: g.you, others: Math.round(g.others) })) })),
+      satOutTwoFightsOrMore: waited.map((w) => ({ item: itemName(w.id), fights: w.fights, games: w.games })),
+      ...(lessons.length ? { lessons } : {}),
+      games: found.map(({ recording: { id, startedAt, match }, timeline }, i) => ({
+        recording: id, played: new Date(startedAt).toLocaleString(),
+        ...(match ? { finished: match.placement, finalLevel: match.level, ranked: match.ranked, builtAround: carriers(match.units).map(unitName) } : {}),
+        fights: Object.fromEntries(fights[i].map((f) => [f.stage, fightText(f, timeline)])),
+      })),
+      howToCompare: `- ${compareSteps}`,
+    });
+  });
+
   server.registerTool('view_recording', {
     description: 'See the screen at up to four moments of a recorded game: board, bench, shop, items, augments and everyone’s health. The first seconds of a round show planning, the last ones the fight. The number by the flame next to the gold is the streak: blue for losses, red for wins. While planning, crossed swords under a player’s health mark who can be fought next.',
     inputSchema: z.object({
@@ -156,6 +210,12 @@ export function registerGames(server: McpServer, games: Games, data: ExplorerDat
       }),
     };
   });
+
+  server.registerPrompt('compare_my_games', {
+    description: 'Find out what your last recorded games have in common.',
+  }, () => ({
+    messages: [{ role: 'user' as const, content: { type: 'text' as const, text: `Compare my last recorded TFT games with me so I know what keeps happening and what to work on. Start with compare_games.\n- ${compareSteps}` } }],
+  }));
 
   server.registerPrompt('review_my_game', {
     description: 'Go through your latest recorded game, or another one, round by round.',

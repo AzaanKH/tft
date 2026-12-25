@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { areNotes, CHAT_APP_NAME, type ChatAppId, type ChatMessage, type Filmstrip, type Lesson, type NamedUnit, type ReadUnits, type RecordingMeta, type RoundNotes, type Timeline } from '../src/capture/api';
+import { ALL_GAMES, areNotes, CHAT_APP_NAME, type ChatAppId, type ChatMessage, type Filmstrip, type Lesson, type NamedUnit, type ReadUnits, type RecordingMeta, type RoundNotes, type Timeline } from '../src/capture/api';
 
 export type { RecordingMeta, RecordingStatus } from '../src/capture/api';
 
@@ -187,7 +187,7 @@ export class RecordingStore {
   }
 
   chat(id: string): SavedChat {
-    return readOwn(this.chatFile(id), 'The saved conversation about this game', isChat) ?? { messages: [] };
+    return readOwn(this.chatFile(id), `The saved conversation about ${id === ALL_GAMES ? 'your games' : 'this game'}`, isChat) ?? { messages: [] };
   }
 
   saveChat(id: string, chat: SavedChat): void {

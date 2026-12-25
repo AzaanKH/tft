@@ -18,9 +18,10 @@ export interface Update {
 
 interface ChatCli {
   command: string;
-  /** What to do when `signedIn` says no. */
+  /** What to do when there is no access. */
   signIn: string;
-  signedIn(run: Run): Promise<boolean>;
+  /** What it runs on: the player's plan, something `other` that can cost money per use, such as an API key, or nothing. */
+  access(run: Run, env: NodeJS.ProcessEnv): Promise<'plan' | 'other' | undefined>;
   /** The message itself goes to standard input, so nothing a player types is ever part of a command. */
   args(coach: Server, instructions: string, session?: string): string[];
   /** Reads one event. `text` is only the answer, not remarks about the work. */
@@ -66,9 +67,10 @@ export const CHAT_CLIS: Record<ChatAppId, ChatCli> = {
   'claude-code': {
     command: 'claude',
     signIn: 'Run “claude” in a terminal and sign in.',
-    signedIn: async (run) => {
+    access: async (run) => {
       const { code, stdout } = await run('claude', ['auth', 'status']);
-      return code === 0 && !/"loggedIn":\s*false/.test(stdout);
+      if (code !== 0 || /"loggedIn":\s*false/.test(stdout)) return undefined;
+      return /"authMethod":\s*"claude\.ai"/.test(stdout) ? 'plan' : 'other';
     },
     args: (coach, instructions, session) => [
       '-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
@@ -98,7 +100,13 @@ export const CHAT_CLIS: Record<ChatAppId, ChatCli> = {
   codex: {
     command: 'codex',
     signIn: 'Run “codex login” in a terminal.',
-    signedIn: async (run) => (await run('codex', ['login', 'status'])).code === 0,
+    access: async (run, env) => {
+      // It goes before the sign-in, and the status does not mention it.
+      if (Object.entries(env).some(([name, value]) => name.toUpperCase() === 'CODEX_API_KEY' && value)) return 'other';
+      const { code, stdout, stderr } = await run('codex', ['login', 'status']);
+      if (code !== 0) return undefined;
+      return /using ChatGPT/i.test(stdout + stderr) ? 'plan' : 'other';
+    },
     args: ({ command, args }, instructions, session) => [
       'exec', '--json', '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules',
       ...CODEX_OFF.flatMap((feature) => ['--disable', feature]),

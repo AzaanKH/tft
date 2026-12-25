@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Chat, ChatApp, ChatAppId, Lesson } from '../capture/api';
+import { ALL_GAMES, type Chat, type ChatApp, type ChatAppId, type Lesson } from '../capture/api';
 
 const POLL_MS = 400;
 /** How often to ask whether an answer has been saved by now. */
@@ -29,7 +29,7 @@ export function useUncovered(hiddenFrom?: number): [boolean, () => void] {
   return [uncovered && hiddenFrom !== undefined, () => setUncovered(true)];
 }
 
-/** The review conversation about one recording, the apps that can hold it, and the lessons kept from all of them. */
+/** The review conversation about one recording or about all games, the apps that can hold it, and the lessons kept from all of them. */
 export function useChat(recording: string) {
   const [chat, setChat] = useState<Chat>();
   const [apps, setApps] = useState<ChatApp[]>();
@@ -44,7 +44,7 @@ export function useChat(recording: string) {
     catch (e) { setError(e instanceof Error ? e.message : String(e)); return false; }
   }, []);
 
-  const path = `recordings/${recording}/chat`;
+  const path = recording === ALL_GAMES ? `chat/${ALL_GAMES}` : `recordings/${recording}/chat`;
   const findApps = useCallback(() => attempt(async () => { setApps(undefined); setApps(await request<ChatApp[]>('chat/apps')); }), [attempt]);
   useEffect(() => {
     void attempt(async () => setChat(await request<Chat>(path)));
@@ -71,7 +71,7 @@ export function useChat(recording: string) {
       setPicked(id);
       try { localStorage.setItem(APP_KEY, id); } catch { /* remembered until the page closes */ }
     },
-    send: (text: string, second: number, hiddenFrom?: number, uncovered?: true) => attempt(async () => setChat(await request<Chat>(path, 'POST', { app, text, second, hiddenFrom, uncovered }))),
+    send: (text: string, second?: number, hiddenFrom?: number, uncovered?: true) => attempt(async () => setChat(await request<Chat>(path, 'POST', { app, text, second, hiddenFrom, uncovered }))),
     retry: (hiddenFrom?: number) => attempt(async () => setChat(await request<Chat>(path, 'POST', { app, hiddenFrom }))),
     stop: () => attempt(async () => setChat(await request<Chat>(`${path}/stop`, 'POST'))),
     clear: () => attempt(async () => setChat(await request<Chat>(path, 'DELETE'))),

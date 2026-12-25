@@ -106,7 +106,7 @@ function ConnectDialog({ onClose }: { onClose: () => void }) {
           </details>
         </>}
 
-        <p className="connect-privacy">Whatever the AI looks at goes to the company that runs it, including video frames that show other players' names. That only happens when the app uses Hexline's tools.</p>
+        <p className="connect-privacy">Whatever the AI looks at goes to the company that runs it, including video frames with everything on your screen, such as other players' names or a Discord overlay. That only happens when the app uses Hexline's tools. Hexline is not made or endorsed by Anthropic or OpenAI.</p>
       </div>
     </dialog>
   );

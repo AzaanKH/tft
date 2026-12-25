@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CaptureSnapshot, Lesson, LinkedMatch, RecordingMeta, Timeline } from '../capture/api';
 import { fixture } from '../learn/fixture';
+import { left } from './GamesChat';
 import { MatchReport } from './MatchReport';
 import { carriers, costliest, fightsHeld } from './report';
 
@@ -138,6 +139,7 @@ describe('Match report', () => {
   });
 
   describe('your last games', () => {
+    beforeEach(() => { Object.assign(left, { lens: 'health', open: false, draft: '' }); });
     /** Health, level and gold going into each fight. The others lose 10 in stage 4, and are level 8. */
     const played = (fights: [stage: string, hp: number, level: number, gold: number, waiting: number][]): Timeline => ({
       rounds: [round('3-7', 0, 100, 100), ...fights.map(([stage, hp, level], i) => ({
@@ -206,6 +208,48 @@ describe('Match report', () => {
       delete games.x;
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Your last 3 games');
       expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('talks about them, with rounds that open their own game', async () => {
+      const id = '2026-01-02_03-04-05';
+      games[id] = games.a;
+      const sent: unknown[] = [];
+      const answers = (text: string) => ({ messages: [{ from: 'player', text: 'Gold?' }, { from: 'claude-code', text }] });
+      let chat: object = { messages: [] };
+      vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+        const recording = /recordings\/(.+)\/timeline/.exec(url)?.[1];
+        if (init?.method === 'POST') { sent.push([url, JSON.parse(init.body as string)]); chat = answers(`Look at [[${id} 4-2]] and **[[${id} 0:25]]**, but not [[2020-01-02_03-04-05 5-1]].\n\nLesson: Spend it.\n\nThen [[${id}`); }
+        return new Response(JSON.stringify(recording ? games[recording] : url === '/api/chat/games' ? chat : url === '/api/chat/apps' ? [{ id: 'claude-code' }] : url === '/api/lessons' ? [] : url.endsWith('index.json') ? { patches: ['19.2'] } : data));
+      }));
+      render(<MatchReport across onSelect={() => {}} onAcross={() => {}} onFilm={onFilm} onCompare={onCompare} onCapture={onCapture} />);
+      push({ recordings: [id, 'b'].map((x) => game({ id: x, match, read: { status: 'done', version: 9 } })) });
+      const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+      await settle();
+      press('Review with AI');
+      await settle();
+      press(/From level 8 on/);
+      press('What did I do with my gold after level 8?');
+      await settle();
+      expect(sent).toEqual([['/api/chat/games', { app: 'claude-code', text: 'What did I do with my gold after level 8?' }]]);
+      const log = within(screen.getByRole('log'));
+      // Nothing of an id shows, of a game that is gone or of a link that is still being written.
+      expect(screen.getByRole('log').textContent).not.toMatch(/2026|2020|\[/);
+      expect(screen.getByRole('log').textContent).toContain('but not 5-1.');
+      fireEvent.click(log.getByRole('button', { name: /^Watch 4-2 of 6th with/ }));
+      expect(onFilm).toHaveBeenLastCalledWith({ recording: id, second: 28.4 });
+      fireEvent.click(log.getByRole('button', { name: /^Watch 0:25 of 6th with/ }));
+      expect(onFilm).toHaveBeenLastCalledWith({ recording: id, second: 25 });
+      expect(log.getByRole('button', { name: 'Save lesson' })).toBeTruthy();
+      // What was being written is still there after a look at Film room.
+      fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'I was going' } });
+      cleanup();
+      render(<MatchReport across onSelect={() => {}} onAcross={() => {}} onFilm={onFilm} onCompare={onCompare} onCapture={onCapture} />);
+      push({ recordings: [id, 'b'].map((x) => game({ id: x, match, read: { status: 'done', version: 9 } })) });
+      await settle();
+      expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toBe('I was going');
+      expect(screen.getByRole('button', { name: /^From level 8 on/ }).getAttribute('aria-pressed')).toBe('true');
+      press('Close');
+      expect(screen.queryByLabelText('Message')).toBeNull();
     });
 
     it('needs two games', async () => {

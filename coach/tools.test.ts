@@ -161,7 +161,7 @@ describe('recorded games', () => {
       frame: async ({ id }, second) => { asked.push([id, second]); return second === 105 ? undefined : Buffer.from('jpeg'); },
     });
     const tools = (await client.listTools()).tools;
-    expect(tools).toHaveLength(9);
+    expect(tools).toHaveLength(10);
     expect(tools.every((t) => t.annotations?.readOnlyHint)).toBe(true);
     expect((await client.listPrompts()).prompts.map((p) => p.name)).toContain('review_my_game');
 
@@ -192,10 +192,32 @@ describe('recorded games', () => {
     expect((await call('review_recording', { recording: '' })).isError).toBe(true);
   });
 
+  it('compares the last read games in the words of the page, with every fight', async () => {
+    const fight = (stage: string, start: number, hpStart: number, hpEnd: number, levelEnd: number) => ({ stage, start, end: start + 10, hpStart, hpEnd, levelEnd, board: { hexes: [3], at: start + 8 }, bench: { items: ['X_Component_Bow', 'it1'] } });
+    const played: Timeline = { rounds: [fight('4-1', 0, 80, 80, 7), { ...fight('4-2', 10, 80, 64, 8), bench: undefined }, { stage: '4-4', start: 20, end: 30 }], gold: [[2, 60], [14, 52]], hp: [] };
+    const { client, call } = await connect({
+      list: () => [recording('live'), recording('new', { status: 'done' }), recording('gone', { status: 'done' }), recording('old', { status: 'done' })],
+      timeline: (id) => (id === 'gone' ? undefined : played), lessons: () => [{ id: '1', text: 'Scout first.', recording: 'games' }], frame: async () => undefined,
+    });
+    const reply = await call('compare_games');
+    const all = reply.json();
+    expect(all.games.map((g: { recording: string }) => g.recording)).toEqual(['new', 'old']);
+    expect(all.games[0]).toMatchObject({ finished: 6, builtAround: ['Anchor'], fights: {
+      '4-1': 'no health lost; 60 gold left; level 7; waiting: X_Component_Bow',
+      '4-2': '16 health lost; 52 gold left (counted as kept); level 8; item bench not read',
+    } });
+    expect(Object.keys(all.games[0].fights)).toHaveLength(2);
+    expect(all.findings).toContain('From level 8 on you kept 50 gold or more in 2 of 2 fights');
+    expect(all).toMatchObject({ keptGold: '2 of the 2 fights with gold kept from level 8 on cost health', lessons: ['Scout first.'] });
+    expect(reply.content[0].text).not.toContain('SECRET');
+    expect((await client.listPrompts()).prompts.map((p) => p.name)).toContain('compare_my_games');
+  });
+
   it('refuses games that have not been read, which includes one being played', async () => {
     const { call } = await connect({ list: () => [recording('live')], timeline: () => timeline, lessons: () => [], frame: async () => Buffer.from('x') });
     expect((await call('review_recording', { recording: 'live' })).isError).toBe(true);
     expect((await call('view_recording', { recording: 'live', seconds: [1] })).isError).toBe(true);
     expect((await call('review_recording')).json().error).toMatch(/No recorded game/);
+    expect((await call('compare_games')).json().error).toMatch(/two games/);
   });
 });

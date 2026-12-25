@@ -359,14 +359,60 @@ describe('review chat', () => {
     await settle();
   });
 
-  it('starts the apps without keys, built-in tools or line breaks a Windows script would drop', () => {
-    expect(chatEnv({ PATH: 'x', RIOT_API_KEY: 'r', Anthropic_Api_Key: 'a', OPENAI_API_KEY: 'o' })).toEqual({ PATH: 'x' });
+  it('tells a plan from access that can cost money, and hides neither', async () => {
+    const ask = async (env: NodeJS.ProcessEnv, status: Record<string, { code?: number; stdout?: string; stderr?: string }>) =>
+      createChats({ store, coach: async () => coach, gameRunning: () => false, env, run: async (command, args) => ({ code: 0, stdout: '', stderr: '', ...(args[0] === '--version' ? {} : status[command]) }) }).apps();
+    const plan = { claude: { stdout: '{ "loggedIn": true, "authMethod": "claude.ai" }' }, codex: { stderr: 'Logged in using ChatGPT' } };
+    expect(await ask({}, plan)).toEqual([{ id: 'claude-code' }, { id: 'codex' }]);
+    // Codex does not say so itself.
+    expect(await ask({ Codex_Api_Key: 'k' }, plan)).toEqual([{ id: 'claude-code' }, { id: 'codex', billed: true }]);
+    expect(await ask({}, { claude: { stdout: '{ "loggedIn": true, "authMethod": "api_key" }' }, codex: { stderr: 'Logged in using an API key' } }))
+      .toEqual([{ id: 'claude-code', billed: true }, { id: 'codex', billed: true }]);
+    expect(await ask({}, { claude: { code: 1, stdout: '{ "loggedIn": false }' }, codex: { code: 1 } }))
+      .toEqual([{ id: 'claude-code', problem: expect.stringContaining('Not signed in') }, { id: 'codex', problem: expect.stringContaining('Not signed in') }]);
+  });
+
+  it('starts the apps without Hexline\'s keys, built-in tools or line breaks a Windows script would drop', () => {
+    expect(chatEnv({ PATH: 'x', Riot_Api_Key: 'r', OW_DEV_KEY: 'w', ANTHROPIC_API_KEY: 'a' })).toEqual({ PATH: 'x', ANTHROPIC_API_KEY: 'a' });
     const claude = CHAT_CLIS['claude-code'].args(coach, 'Be brief.');
     expect(claude[claude.indexOf('--tools') + 1]).toBe('');
     expect(claude).toEqual(expect.arrayContaining(['--restricted', '--strict-mcp-config']));
     const codex = CHAT_CLIS.codex.args(coach, 'Be brief.', 's1');
     expect(codex).toEqual(expect.arrayContaining(['shell_tool', 'apps', 'sandbox_mode="read-only"', '--ignore-user-config']));
     expect(codex.slice(-3)).toEqual(['resume', 's1', '-']);
+  });
+
+  it('talks about all games in a conversation of its own, which no game takes along', async () => {
+    const { chats, calls, settle } = setup();
+    const capture = { store, chats, service: { remove: (id: string) => store.remove(id) } } as unknown as Capture;
+    const api = async (method: string, url: string, body = {}) => await route(capture, method, `/api/${url}`, async () => body) as { status: number; json: any };
+    expect((await api('POST', 'chat/games', { app: 'claude-code', text: 'What keeps happening?' })).json.answering).toBeTruthy();
+    await settle();
+    const instructions = calls[0].args.join(' ');
+    expect(instructions).toContain('Call compare_games first');
+    expect(instructions).toContain('[[recording round]]');
+    expect(instructions).not.toMatch(/The game is recording|\n/);
+    expect(calls[0].input).toBe('What keeps happening?');
+    calls[0].line(init('s1'));
+    calls[0].line({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'mcp__hexline__compare_games', input: {} }] } });
+    expect((await api('GET', 'chat/games')).json.answering.doing).toBe('Comparing your games');
+    calls[0].line({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'mcp__hexline__view_recording', input: { recording: ID, seconds: [70] } }] } });
+    for (const line of say(`Gold in [[${ID} 4-3]].`)) calls[0].line(line);
+    calls[0].exit();
+    await settle();
+    // Which second was looked at says nothing without its game.
+    const answered = [{ from: 'player', text: 'What keeps happening?' }, { from: 'claude-code', text: `Gold in [[${ID} 4-3]].` }];
+    expect((await api('GET', 'chat/games')).json).toEqual({ messages: answered });
+    expect((await api('GET', `recordings/${ID}/chat`)).json.messages).toEqual([]);
+
+    await api('POST', 'lessons', { recording: 'games', text: 'Spend before 5-2.' });
+    await api('DELETE', `recordings/${ID}`);
+    expect(store.list()).toEqual([]);
+    expect(new RecordingStore(dir).chat('games').messages).toEqual(answered);
+    expect(store.lessons()).toMatchObject([{ text: 'Spend before 5-2.', recording: 'games' }]);
+    expect((await api('POST', 'chat/nope', { app: 'claude-code', text: 'Hi' })).status).toBe(404);
+    expect((await api('DELETE', 'chat/games')).json.messages).toEqual([]);
+    expect(readdirSync(dir)).not.toContain('games.chat.json');
   });
 
   it('answers over the API and keeps lessons after their game is gone', async () => {
