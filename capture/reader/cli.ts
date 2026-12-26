@@ -2,22 +2,34 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { settle } from '../names';
 import { createGameFinder } from '../process';
 import { loadItems } from './items';
 import { loadChampions } from './panel';
-import { frameFilter, readTimeline } from './read';
+import { readArgs, readTimeline } from './read';
 import { SCREEN } from './hud';
 
 const USAGE = `Usage: npm run read -- <video> [<video> ...] [--out data/reads] [--fresh]
 
   Reads recordings the way the app does, to try out changes to the reader. Results go to --out, never to recordings/.
   The first read of a video keeps its decoded frames in data/frames, about 1 GB for a game, and later reads start from
-  those. They are made again when the video or the parts cut from it change, or with --fresh.`;
+  those. They are made again when the video or what ffmpeg is asked for changes, or with --fresh.`;
 
-/** The frames of this video, cut the way the reader cuts them now. Anything that changes them changes the name. */
+/** Smaller videos are scaled up first, in steps of their own. */
+const SIZES = [SCREEN, { width: 1920, height: 1080 }];
+
+/** The frames of this video, made the way the reader makes them now. Anything that changes them changes the name. */
 export function framesName(video: string, { size, mtimeMs }: { size: number; mtimeMs: number }): string {
-  const key = createHash('sha256').update(JSON.stringify([frameFilter(SCREEN), size, mtimeMs])).digest('hex').slice(0, 12);
+  const key = createHash('sha256').update(JSON.stringify([SIZES.map((s) => readArgs('', { ...s, seconds: 0 }, 'kept')), size, mtimeMs])).digest('hex').slice(0, 12);
   return `${path.parse(video).name}.${key}.mkv`;
+}
+
+/** Writes what the app would save for this video, without the stamp (`of`) its store ties the two files together with. Units from an earlier read go when this one has none. */
+export async function saveRead(out: string, name: string, { units, noUnits: _, ...timeline }: Awaited<ReturnType<typeof readTimeline>>): Promise<void> {
+  writeFileSync(path.join(out, `${name}.timeline.json`), JSON.stringify(timeline));
+  const file = path.join(out, `${name}.units.json`);
+  if (units) writeFileSync(file, JSON.stringify(await settle(units, timeline.rounds)));
+  else rmSync(file, { force: true });
 }
 
 async function main() {
@@ -26,6 +38,8 @@ async function main() {
     options: { out: { type: 'string', default: path.join('data', 'reads') }, fresh: { type: 'boolean', default: false } },
   });
   if (!positionals.length) { console.log(USAGE); return; }
+  // The app keeps its own results next to the videos, under the same names.
+  if (positionals.some((video) => path.relative(path.dirname(video), values.out) === '')) throw new Error('--out cannot be the folder the videos are in.');
   const kept = path.join('data', 'frames');
   mkdirSync(kept, { recursive: true });
   mkdirSync(values.out, { recursive: true });
@@ -44,10 +58,9 @@ async function main() {
       }
     }
     const started = performance.now();
-    const { units, noUnits, ...timeline } = await readTimeline(video, () => {}, new AbortController().signal, items, champions, path.join(kept, frames));
-    writeFileSync(path.join(values.out, `${name}.timeline.json`), JSON.stringify(timeline));
-    if (units) writeFileSync(path.join(values.out, `${name}.units.json`), JSON.stringify(units));
-    console.log(`${name}: ${timeline.rounds.length} rounds, ${units?.units.length ?? 0} units, ${((performance.now() - started) / 1000).toFixed(1)}s${noUnits ? `. ${noUnits}` : ''}`);
+    const read = await readTimeline(video, () => {}, new AbortController().signal, items, champions, path.join(kept, frames));
+    await saveRead(values.out, name, read);
+    console.log(`${name}: ${read.rounds.length} rounds, ${read.units?.units.length ?? 0} units, ${((performance.now() - started) / 1000).toFixed(1)}s${read.noUnits ? `. ${read.noUnits}` : ''}`);
   }
 }
 

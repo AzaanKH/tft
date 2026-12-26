@@ -1,8 +1,11 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readHud, STRIP, type HudReading, type ScoreboardRow } from './hud';
-import { framesName } from './cli';
+import { framesName, saveRead } from './cli';
+import * as reader from './read';
 import { parseInfo, readArgs, showsLobby, frameFilter } from './read';
 import { buildTimeline } from './timeline';
 
@@ -199,5 +202,23 @@ describe('keeping the decoded frames', () => {
     expect(framesName('elsewhere/game.mp4', { size: 5, mtimeMs: 7 })).toBe(name);
     expect(framesName('recordings/game.mp4', { size: 6, mtimeMs: 7 })).not.toBe(name);
     expect(framesName('recordings/game.mp4', { size: 5, mtimeMs: 8 })).not.toBe(name);
+  });
+
+  it('uses another name when ffmpeg is asked for something else, not only for other parts of the screen', () => {
+    const name = framesName('game.mp4', { size: 5, mtimeMs: 7 });
+    const args = vi.spyOn(reader, 'readArgs').mockReturnValue(readArgs('', info).filter((a) => a !== 'noref'));
+    try { expect(framesName('game.mp4', { size: 5, mtimeMs: 7 })).not.toBe(name); } finally { args.mockRestore(); }
+  });
+
+  it('leaves no units from an earlier read behind', async () => {
+    const out = mkdtempSync(path.join(os.tmpdir(), 'hexline-read-'));
+    const units = path.join(out, 'game.units.json');
+    try {
+      await saveRead(out, 'game', { rounds: [], gold: [], hp: [], units: { units: [], bought: [] } } as never);
+      expect(JSON.parse(readFileSync(units, 'utf8'))).toEqual({ units: [], bought: [] });
+      await saveRead(out, 'game', { rounds: [], gold: [], hp: [], noUnits: 'no' } as never);
+      expect(existsSync(units)).toBe(false);
+      expect(JSON.parse(readFileSync(path.join(out, 'game.timeline.json'), 'utf8'))).toEqual({ rounds: [], gold: [], hp: [] });
+    } finally { rmSync(out, { recursive: true, force: true }); }
   });
 });
