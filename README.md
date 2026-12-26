@@ -18,6 +18,7 @@ Production and tests:
 ```bash
 npm run build
 npm test
+node scripts/check.mjs   # types only, app and node side by side; quicker than npx tsc (also: npm run check)
 ```
 
 Desktop app (a tray app that records your games; needs ffmpeg on PATH and `RIOT_API_KEY` in `.env` for match linking):
