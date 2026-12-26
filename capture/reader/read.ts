@@ -1,5 +1,7 @@
 import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import os from 'node:os';
+import path from 'node:path';
 import type { ReadUnits, Timeline } from '../../src/capture/api';
 import { ffmpegPath, still } from '../ffmpeg';
 import { FIELD_FILTER, findBars, GROUND, readField } from './board';
@@ -93,6 +95,23 @@ export function frameFilter({ width, height }: Pick<VideoInfo, 'width' | 'height
   ].join(';');
 }
 
+/**
+ * What ffmpeg is asked for: every frame of `frameFilter` as raw bytes on stdout. With `save`, the same frames also go to a
+ * lossless file. Reading that file back with `replayArgs` gives the same bytes without decoding the video again.
+ */
+export function readArgs(video: string, info: VideoInfo, save?: string): string[] {
+  const filter = frameFilter(info);
+  return [
+    // Frames nothing else depends on can be skipped: the HUD changes far slower than 30 times a second.
+    '-hide_banner', '-loglevel', 'error', '-y', '-skip_frame', 'noref', '-i', video,
+    '-filter_complex', save ? `${filter};[frame]split[raw][kept]` : filter,
+    '-map', save ? '[raw]' : '[frame]', '-f', 'rawvideo', '-',
+    ...(save ? ['-map', '[kept]', '-c:v', 'ffv1', '-level', '3', '-slices', '12', '-f', 'matroska', save] : []),
+  ];
+}
+
+export const replayArgs = (frames: string): string[] => ['-hide_banner', '-loglevel', 'error', '-i', frames, '-f', 'rawvideo', '-'];
+
 /** Whether anything changed in the shop. Compression alone moves a pixel by less. */
 function differs(a: Uint8Array, b: Uint8Array): boolean {
   let changed = 0;
@@ -121,8 +140,11 @@ async function portraits(video: string, info: VideoInfo, { second, places }: Non
  * Reads a recording's HUD into a timeline. It decodes the whole video, about
  * a minute for a 28-minute 1440p game, at below-normal priority so it yields
  * to anything else running.
+ *
+ * `frames` names a file to keep the decoded frames in, for reading the same video again while working on the reader.
+ * It is about 1 GB for a game, so the app itself never asks for one.
  */
-export async function readTimeline(video: string, onProgress: (fraction: number) => void, signal: AbortSignal, art?: ItemArt[], champions: ChampionArt[] = []): Promise<Timeline & { units?: ReadUnits; noUnits?: string }> {
+export async function readTimeline(video: string, onProgress: (fraction: number) => void, signal: AbortSignal, art?: ItemArt[], champions: ChampionArt[] = [], frames?: string): Promise<Timeline & { units?: ReadUnits; noUnits?: string }> {
   const info = await videoInfo(video);
   if (!info) throw new Error('ffmpeg could not open this video.');
   if (Math.abs(info.width / info.height - SCREEN.width / SCREEN.height) > 0.01) {
@@ -137,12 +159,12 @@ export async function readTimeline(video: string, onProgress: (fraction: number)
   let card: Uint8Array | undefined;
   const items: ItemsLook[] = [];
   const panels: PanelLook[] = [];
+  const replay = frames !== undefined && existsSync(frames);
+  // Written under another name, so that a read that was stopped never leaves half a game behind.
+  const partial = frames !== undefined && !replay ? `${frames}.${process.pid}.part` : undefined;
+  if (partial) mkdirSync(path.dirname(partial), { recursive: true });
   await new Promise<void>((resolve, reject) => {
-    // Frames nothing else depends on can be skipped: the HUD changes far slower than 30 times a second.
-    const child = spawn(ffmpegPath(), [
-      '-hide_banner', '-loglevel', 'error', '-skip_frame', 'noref', '-i', video,
-      '-filter_complex', frameFilter(info), '-map', '[frame]', '-f', 'rawvideo', '-',
-    ], { windowsHide: true, signal });
+    const child = spawn(ffmpegPath(), replay ? replayArgs(frames) : readArgs(video, info, partial), { windowsHide: true, signal });
     try {
       if (child.pid) os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
     } catch { /* it still works at normal priority */ }
@@ -198,7 +220,11 @@ export async function readTimeline(video: string, onProgress: (fraction: number)
     child.stderr.on('data', (d) => { stderr += d; });
     child.on('error', reject);
     child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg stopped: ${stderr.trim().split(/\r?\n/).at(-1) || code}`))));
+  }).catch((error) => {
+    if (partial) try { rmSync(partial, { force: true }); } catch { /* ffmpeg may still be closing it */ }
+    throw error;
   });
+  if (partial) renameSync(partial, frames!);
 
   const tracked = trackPlayers(readings);
   const timeline = buildTimeline(readings, tracked);

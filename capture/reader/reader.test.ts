@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { readHud, STRIP, type HudReading, type ScoreboardRow } from './hud';
-import { parseInfo, showsLobby, frameFilter } from './read';
+import { framesName } from './cli';
+import { parseInfo, readArgs, showsLobby, frameFilter } from './read';
 import { buildTimeline } from './timeline';
 
 type Expected = Omit<HudReading, 'others'> & { others?: string };
@@ -178,5 +179,25 @@ describe('video', () => {
 
   it('takes the scoreboard from the blue channel, where streak flames vanish', () => {
     expect(frameFilter({ width: 2560, height: 1440 }).match(/extractplanes=b/g)).toHaveLength(1);
+  });
+});
+
+describe('keeping the decoded frames', () => {
+  const info = { width: 2560, height: 1440, seconds: 60 };
+
+  it('only happens when asked, from the same picture the reader gets', () => {
+    expect(readArgs('a.mp4', info)).toEqual(['-hide_banner', '-loglevel', 'error', '-y', '-skip_frame', 'noref', '-i', 'a.mp4',
+      '-filter_complex', frameFilter(info), '-map', '[frame]', '-f', 'rawvideo', '-']);
+    const args = readArgs('a.mp4', info, 'kept.mkv');
+    expect(args[args.indexOf('-filter_complex') + 1]).toBe(`${frameFilter(info)};[frame]split[raw][kept]`);
+    expect(args.slice(args.indexOf('[kept]') + 1)).toEqual(['-c:v', 'ffv1', '-level', '3', '-slices', '12', '-f', 'matroska', 'kept.mkv']);
+  });
+
+  it('uses another name for a video that changed', () => {
+    const name = framesName('recordings/game.mp4', { size: 5, mtimeMs: 7 });
+    expect(name).toMatch(/^game\.[0-9a-f]{12}\.mkv$/);
+    expect(framesName('elsewhere/game.mp4', { size: 5, mtimeMs: 7 })).toBe(name);
+    expect(framesName('recordings/game.mp4', { size: 6, mtimeMs: 7 })).not.toBe(name);
+    expect(framesName('recordings/game.mp4', { size: 5, mtimeMs: 8 })).not.toBe(name);
   });
 });

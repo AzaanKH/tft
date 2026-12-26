@@ -98,6 +98,9 @@ On four games this named 595 of 658 places without an answer. None of the names 
 the pictures of the other three games. A game where the list never shows still depends on your answers. If the units of a game can't be read or saved, the rest of the reading is kept and **Units** says why. A capital P has never been in a
 shop so far, so it reads Pyke as `?yke`. New sets need no change here, unless the font does.
 
+To try a change to the reader on recorded games, run `npm run read -- recordings/<time>.mp4`. It writes the result to `data/reads`, not `recordings/`.
+The first read keeps its decoded frames in `data/frames` (about 1 GB for a game; delete them whenever you like), and later reads start from those instead of decoding the video again.
+
 `items.ts` reads the icons under each health bar by comparing them with the item pictures `npm run kb -- export` fetched, and the stars from the
 emblem beside it. Run the export after a patch with new items, then restart Hexline. A place that is partly covered is marked as unsure instead of guessed.
 On the last boards of four games it matched Riot's list for all 37 units, stars and items included.
