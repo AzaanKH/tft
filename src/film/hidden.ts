@@ -16,13 +16,13 @@ export interface Cut {
 const valueAt = (changes: Change[], second: number) => changes.findLast(([t]) => t <= second)?.[1] ?? undefined;
 
 /** Leaves out how round `index` went and everything after it, so that nothing drawn from the result can give it away. */
-export function cutAt(timeline: Timeline, index: number): Cut {
+export function cutAt(timeline: Timeline, index: number, pause?: number): Cut {
   const { rounds, gold, hp, level = [], lobby } = timeline;
   const { stage, start, levelStart } = rounds[index];
   const before: RoundReading | undefined = rounds[index - 1];
   const goldAtStart = valueAt(gold, start);
   const spent = goldAtStart !== undefined && gold.some(([t, v]) => t > start && t <= start + LOOK && v !== null && v < goldAtStart);
-  const second = spent ? start : start + LOOK;
+  const second = pause ?? (spent ? start : start + LOOK);
 
   // A reading's own start values are the first ones seen, which can be from after the fight. These were on screen by the cut.
   const asked: RoundReading = {
@@ -41,6 +41,60 @@ export function cutAt(timeline: Timeline, index: number): Cut {
     ...(lobby ? { lobby: lobby.map((p) => ({ ...p, rounds: p.rounds.slice(0, index) })) } : {}),
   };
   return { second, seen, visible: { ...seen, rounds: [...seen.rounds, asked] } };
+}
+
+/** Keep the opening shop for comparison, then let units land and loot reach
+ * the bench. Never cross a known reroll, purchase, level or bank drop. */
+export function decisionWindow(t: Timeline, index: number) {
+  const r = t.rounds[index];
+  const fallback = cutAt(t, index).second;
+  const end = Math.min(r.board?.at ?? r.start + 50, r.end - 1);
+  const shops = (t.shops ?? []).filter(s => s.at >= r.start - .5 && s.at < end && s.cards.some(Boolean));
+  const purchase = (t.shops ?? []).flatMap(s => s.bought.map(([, at]) => at)).filter(at => at >= r.start);
+  const levels = t.level ?? [];
+  const initialLevel = valueAt(levels, r.start) ?? levels.find(([at, v]) => at > r.start && at < end && v != null)?.[1];
+  const level = levels.find(([at, v]) => at > r.start && v != null && initialLevel != null && initialLevel < v);
+  let deadline = Math.min(end, shops[1]?.at ?? end, level?.[0] ?? end, ...purchase);
+  let previous = valueAt(t.gold, r.start);
+  let firstBank: number | undefined, opening: number | undefined, pause: number | undefined;
+  for (let at = r.start; at < deadline; at++) {
+    const gold = valueAt(t.gold, at);
+    if (gold === undefined) continue;
+    if (previous !== undefined && gold < previous) { deadline = at; break; }
+    previous = gold;
+    if (at < fallback) continue;
+    firstBank ??= at;
+    if (!shops[0] || at < shops[0].at) continue;
+    opening ??= at;
+    if (at > opening + 5) break;
+    pause = at;
+  }
+  const start = opening ?? firstBank ?? Math.min(fallback, Math.max(r.start, Math.ceil(deadline) - 1));
+  // A fast click can leave less than a second between the portal and the purchase.
+  const safe = Math.min(start + (start === r.start ? .8 : .5), deadline - .2, ...purchase.map(at => at - .3));
+  // Shop readings have tenth-second precision. A shop can appear and be
+  // bought from between two consecutive whole-second gold readings.
+  const fractionalShop = opening == null && firstBank != null && shops[0]?.at <= safe && shops[0].at >= firstBank;
+  const late = (opening != null && opening === pause) || fractionalShop;
+  const settled = late ? Math.max(start, Math.floor(safe * 10 + 1e-6) / 10) : pause ?? start;
+  return { opening: start, pause: settled };
+}
+
+export const decisionAt = (t: Timeline, index: number) => decisionWindow(t, index).pause;
+
+/** The augment panel can disappear just before the shop becomes readable. */
+export function augmentAt(round: RoundReading, opening: number, second: number) {
+  if (!['2-1', '3-2', '4-2'].includes(round.stage) || opening - round.start < 3 || opening > second) return;
+  return opening - 1;
+}
+
+export function decisionFrames(t: Timeline, index: number, second: number) {
+  const { opening } = decisionWindow(t, index);
+  const augment = augmentAt(t.rounds[index], opening, second);
+  const previous = t.rounds.slice(0, index).findLast(r => r.board && r.board.at < t.rounds[index].start);
+  const prior = previous?.board?.at;
+  return [...new Set([...(prior != null && second - opening < 2 ? [prior] : []),
+    ...(augment == null ? [] : [augment]), ...(opening < second ? [opening] : []), second])];
 }
 
 const LAST_STAGE = 7;

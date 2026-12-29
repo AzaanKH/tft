@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { MessageSquare, Play, Scale } from 'lucide-react';
 import type { Lesson, LinkedMatch, RecordingMeta, Timeline } from '../capture/api';
 import { useCapture } from '../capture/useCapture';
+import { Legal } from '../Legal';
 import type { ExplorerData } from '../explorer/data';
 import { boardsOf, holdersOf, summarize } from '../explorer/engine';
 import { ordinal, UnitIcon } from '../explorer/parts';
@@ -18,7 +19,7 @@ import { carriers, carryNames, costliest, displayName, fightsHeld, listed, type 
 import './report.css';
 
 /** Where to open Film room: a moment of a game and, for the review chat, the start of a message. */
-export interface FilmStart { recording: string; second?: number; draft?: string; /** Opens on naming your units. */ naming?: true }
+export interface FilmStart { recording: string; guided?: true; second?: number; draft?: string; /** Opens on naming your units. */ naming?: true }
 
 interface Props {
   recordingId?: string;
@@ -83,6 +84,7 @@ function Report({ game, games, onFilm, onCompare, children }: { children?: React
               {out && ` Knocked out in ${out.stage}.`}
             </p>
           </div>
+          {read && <button className="button button--primary" onClick={() => onFilm({ recording: game.id, guided: true })}>Guided review</button>}
           {match && data && <div className="report-carries" aria-hidden="true">
             {carries.map((id) => {
               const unit = match.units.find((u) => u.id === id)!;
@@ -109,6 +111,7 @@ function Report({ game, games, onFilm, onCompare, children }: { children?: React
           <Lessons recording={game.id} onAsk={(draft) => open(undefined, draft)} />
         </div>}
       </div>
+      <Legal />
     </main>
   );
 }

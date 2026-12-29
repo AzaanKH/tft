@@ -19,7 +19,7 @@ export interface Games {
   /** What the player chose to remember from earlier reviews, oldest first. */
   lessons(): Lesson[];
   /** One frame of a recording as a JPEG, or undefined when the video cannot be opened there. */
-  frame(recording: RecordingMeta, second: number): Promise<Buffer | undefined>;
+  frame(recording: RecordingMeta, second: number, enlargeBench?: boolean): Promise<Buffer | undefined>;
 }
 
 const annotations = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };

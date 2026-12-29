@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import type { ExplorerData } from '../explorer/data';
-import { effect, judged, type Augment, type AugmentList, type Gift } from './augments';
+import { effect, judged, type Augment, type Gift } from './augments';
+import { useAugments } from './useAugments';
 import { fighterLabel, itemLabel, letters, type Habits, type Pair } from './matchup';
 import { atLimit, chance, fewest, percent, score, type Fighter, type StrengthModel } from './strength';
 import { Portrait } from './TrainingBoard';
@@ -28,16 +29,10 @@ export function AugmentPanel({ data, usual, model, boards, trial, onTrial, given
   /** The augments already put on each board. */
   given?: [string[], string[]]; onUse: (side: 0 | 1, board: Fighter[], augment: string) => void; onClose: () => void;
 }) {
-  const [all, setAll] = useState<AugmentList | null>();
+  const all = useAugments(data.patch);
   const { side, picked, search } = trial;
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
-  useEffect(() => {
-    let live = true;
-    fetch(`./data/augments-${data.patch}.json`).then(r => r.ok ? r.json() as Promise<AugmentList> : null).catch(() => null)
-      .then(found => { if (live) setAll(found); });
-    return () => { live = false; };
-  }, [data.patch]);
   const kinds = useMemo(() => new Map(data.items.map(i => [i.name, i.kind])), [data]);
   const known = usual.known;
   const [clear, unclear] = useMemo(() => {

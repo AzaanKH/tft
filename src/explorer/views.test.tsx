@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { resetPlace } from '../place';
 import type { ExplorerData } from './data';
 import { boardsOf } from './engine';
 import { ExplorerView } from './ExplorerView';
 import { RankLobby } from './RankLobby';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); resetPlace(); });
 
 // One complete lobby: placement p holds p-dependent units so filters have something to bite on.
 const data: ExplorerData = {
@@ -71,7 +72,8 @@ describe('Explorer', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Items' }));
     expect(screen.getByLabelText('Only copies holding 3 items')).toHaveProperty('checked', true);
-    expect(screen.getByText(/Among boards where Jinx held three items/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Jinx' })).toBeTruthy();
+    expect(screen.getByText(/4 boards with every slot filled/)).toBeTruthy();
   });
 
   it('lists the items of the unit it names, also after that unit is filtered out or everyone is asked for', () => {
@@ -120,6 +122,30 @@ describe('Explorer', () => {
     fireEvent.click(within(rows[0] as HTMLElement).getByRole('button'));
     expect(document.querySelector('.chip')?.textContent).toContain('Jinx');
     expect(document.querySelector('.summary')?.textContent).toContain('4 of 8');
+  });
+
+  it('opens on what goes on a champion, and fills the slots one item at a time', () => {
+    const many = { ...data, matches: Array.from({ length: 20 }, () => [7, 0] as [number, number]) };
+    many.boards = many.matches.flatMap((_, m) => data.boards.map(([, ...rest]) => [m, ...rest] as typeof data.boards[number]));
+    render(<ExplorerView data={many} boards={boardsOf(many)} />);
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Items on a champion' })).getByRole('button', { name: 'Items on Jinx' }));
+    expect(screen.getByRole('heading', { name: 'Jinx' })).toBeTruthy();
+    expect(screen.getAllByLabelText('Open slot')).toHaveLength(3);
+    expect(screen.getByText(/80 boards with every slot filled/)).toBeTruthy();
+    const table = () => [...document.querySelectorAll('.lab-table')[0].querySelectorAll('tbody tr')].map((r) => r.querySelector('td')!.textContent);
+    fireEvent.click(within(document.querySelector('.lab-table') as HTMLElement).getByRole('button', { name: /Infinity Edge/ }));
+    expect(screen.getAllByLabelText('Open slot')).toHaveLength(2);
+    expect(document.querySelector('.chip')?.textContent).toContain('Infinity Edge');
+    // What is already on is no longer offered.
+    expect(table()).toEqual([expect.stringContaining('Rageblade'), expect.stringContaining('Last Whisper')]);
+    fireEvent.click(screen.getByRole('button', { name: 'Take Infinity Edge off' }));
+    expect(screen.getAllByLabelText('Open slot')).toHaveLength(3);
+  });
+
+  it('goes to the search with a slash', () => {
+    render(<ExplorerView data={data} boards={boards} />);
+    fireEvent.keyDown(document.body, { key: '/' });
+    expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Add a unit, trait or item' }));
   });
 
   it('compares two choices and warns when one side reached a higher level', () => {

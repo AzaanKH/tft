@@ -6,7 +6,7 @@ const POLL_MS = 400;
 const UNSAVED_MS = 2_000;
 const APP_KEY = 'hexline.chat.app';
 
-async function request<T>(path: string, method = 'GET', body?: object): Promise<T> {
+export async function request<T>(path: string, method = 'GET', body?: object): Promise<T> {
   const response = await fetch(`/api/${path}`, method === 'GET' ? undefined : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) });
   const result = await response.json().catch(() => ({})) as T & { error?: string };
   if (!response.ok) throw new Error(result.error ?? `Hexline answered ${response.status}.`);

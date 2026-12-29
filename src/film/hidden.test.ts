@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Timeline } from '../capture/api';
-import { cutAt, findRound, laterRounds, openingFor } from './hidden';
+import { cutAt, decisionAt, findRound, laterRounds, openingFor } from './hidden';
 
 const timeline: Timeline = {
   rounds: [
@@ -40,6 +40,13 @@ describe('hiding what happens next', () => {
   it('stops at once when gold is spent within the first second', () => {
     const { second, visible } = cutAt({ ...timeline, gold: [[160, 125], [161, 121]] }, 1);
     expect([second, visible.rounds[1].goldStart]).toEqual([160, 125]);
+  });
+  it('stays before an XP purchase even when the first level was obscured and the bank never changes', () => {
+    const late: Timeline = {
+      ...timeline, level: [[100, null], [111, 7], [113, 8]],
+      shops: [{ at: 110, cards: ['Jinx'], bought: [] }],
+    };
+    expect(decisionAt(late, 0)).toBe(112);
   });
   it('lists later rounds without saying which ones the game had', () => {
     expect(laterRounds('4-5').slice(0, 3)).toEqual(['4-6', '4-7', '5-1']);

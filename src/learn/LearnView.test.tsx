@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetPlace } from '../place';
 import { boardsOf } from '../explorer/engine';
 import { fixture } from './fixture';
 import { HexBoard } from './HexBoard';
@@ -23,6 +24,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
 });
 afterEach(() => {
+  resetPlace();
   cleanup();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
@@ -30,6 +32,72 @@ afterEach(() => {
 beforeEach(() => { vi.stubGlobal('EventSource', class { close() {} }); });
 
 describe('Learn', () => {
+  it('waits while a game is played, except for the guides, and keeps what was open', async () => {
+    let push = (_: boolean) => {};
+    vi.stubGlobal('EventSource', class {
+      onmessage?: (event: { data: string }) => void;
+      constructor() { push = gameRunning => act(() => this.onmessage?.({ data: JSON.stringify({ state: { gameRunning }, recordings: [] }) })); }
+      close() {}
+    });
+    render(<LearnView data={data} boards={boards}/>);
+    click('Ashe');
+    click('Scout the lobby');
+    push(true);
+    for (const name of ['Roll budget', 'Positioning', 'Openers', 'Who wins?', 'Item bench']) {
+      click(name);
+      expect(screen.getByRole('heading', { name: 'Practice waits for your game' })).toBeTruthy();
+      expect(screen.getAllByRole('heading')).toHaveLength(1);
+    }
+    click('Open the team planner');
+    expect(screen.queryByText('Practice waits for your game')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Swiftstriker Kayle' })).toBeTruthy();
+    click('Item bench');
+    click('Read the line guides');
+    expect(screen.queryByText('Practice waits for your game')).toBeNull();
+    expect(screen.getAllByRole('heading').length).toBeGreaterThan(1);
+    click('Roll budget');
+    expect(screen.queryByRole('button', { name: 'Try a rival' })).toBeNull();
+    push(false);
+    expect(screen.getByRole('button', { name: 'Try a rival' })).toBeTruthy();
+  });
+
+  it('plans a comp of your own from ranked boards, and opens one champion in Explorer', async () => {
+    const wide = { ...data, matches: Array.from({ length: 80 }, (): [number, number] => [0, 0]) };
+    wide.boards = [...data.boards, ...data.boards.map(([m, ...rest]) => [m + 40, ...rest] as typeof data.boards[number])];
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ patch: 'test', version: '1', augments: [
+      { id: 'DA_Gift', name: 'A gift', text: 'Gain an Item 1.', gifts: [{ what: 'item', name: 'Item 1', count: 1 }] },
+      { id: 'DA_Gold', name: 'Just gold', text: 'Gain gold.', gifts: [] }] }) })));
+    const { unmount } = render(<LearnView data={wide} boards={boardsOf(wide)}/>);
+    click('Team planner');
+    click('Your own');
+    expect(screen.getByRole('heading', { name: 'Build your comp' })).toBeTruthy();
+    const add = (name: string) => {
+      const box = screen.getByRole('combobox', { name: 'Add a champion' });
+      fireEvent.change(box, { target: { value: name } });
+      fireEvent.keyDown(box, { key: 'Enter' });
+    };
+    add('anchor');
+    add('partner');
+    await screen.findByRole('heading', { name: 'Anchor comp' });
+    expect(screen.getByText('Counted from 640 ranked boards with Anchor and all 2 of these champions.')).toBeTruthy();
+    expect([...screen.getByRole('list', { name: 'Usual items on Anchor' }).children].map(li => li.getAttribute('aria-label'))).toEqual(['Item 0', 'Item 1', 'Item 2']);
+    expect(await screen.findByText('A gift')).toBeTruthy();
+    expect(screen.queryByText('Just gold')).toBeNull();
+    click(/^Add Third/);
+    expect(await screen.findByText(/all 3 of these champions/)).toBeTruthy();
+    click(/: Partner$/);
+    click('Take Partner off');
+    expect(await screen.findByText(/all 2 of these champions/)).toBeTruthy();
+    click('All items in Explorer');
+    expect(history.state).toMatchObject({ page: { section: 'explorer' }, explore: { tab: 'items', A: [{ kind: 'unit', id: 0 }] } });
+    // The comp is still there the next time.
+    unmount();
+    resetPlace();
+    render(<LearnView data={wide} boards={boardsOf(wide)}/>);
+    click('Team planner');
+    expect(screen.getByRole('heading', { name: 'Anchor comp' })).toBeTruthy();
+  });
+
   it('keeps rival counts with each decision and can replay without their holdings', async () => {
     render(<LearnView boards={[]}/>);
     click('Ashe');
@@ -242,7 +310,7 @@ describe('Learn', () => {
     let push = (_: object) => {};
     vi.stubGlobal('EventSource', class {
       onmessage?: (event: { data: string }) => void;
-      constructor() { push = snapshot => act(() => this.onmessage?.({ data: JSON.stringify(snapshot) })); }
+      constructor() { push = snapshot => act(() => this.onmessage?.({ data: JSON.stringify({ state: {}, ...snapshot }) })); }
       close() {}
     });
     const team = (stars: number) => names.slice(0, 7).map(id => ({ id, star: id === 'Kayle' ? stars : 1, items: [] }));

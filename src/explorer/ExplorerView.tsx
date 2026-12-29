@@ -1,10 +1,14 @@
-import { useId, useMemo, useState, type ReactNode } from 'react';
-import { ArrowLeftRight, Ban, Search, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ArrowLeftRight, Ban, X } from 'lucide-react';
+import { usePlace, visit } from '../place';
+import { itemChoices, usualBuilds, verdictOf, type Build, type Choices } from './choices';
 import type { ExplorerData } from './data';
 import {
-  buildRows, compare, holderRows, itemRows, select, summarize, traitBreakpoints, traitRows, unitRows,
+  compare, holderRows, itemRows, select, summarize, traitBreakpoints, traitRows, unitRows,
   type Board, type Filter, type Row, type Scope, type Summary,
 } from './engine';
+import { ItemAnswer } from './ItemAnswer';
+import { SearchBox, type Hit } from './SearchBox';
 import { Avg, ItemIcon, TraitIcon, UnitIcon, pct, tierName } from './parts';
 
 type Tab = 'units' | 'items' | 'holders' | 'traits';
@@ -15,21 +19,37 @@ type SortKey = 'share' | 'avg' | 'delta' | 'n';
 /** Rows below this many boards are hidden unless asked for: their averages swing by more than a full placement. */
 const MIN_BOARDS = 20;
 
+/** What the Explorer shows. It is part of the place, so another page can open it at an answer and the back button undoes a filter. */
+export interface Explore {
+  A: Filter[];
+  B: Filter[];
+  tab: Tab;
+  /** Whose items to show: a unit, everyone's (null), or undefined to follow the filters. */
+  focus?: number | null;
+}
+const NONE: number[] = [];
+const START: Explore = { A: [], B: [], tab: 'units' };
+/** The items on one unit, with `items` already on it. */
+export const itemsOn = (unit: number, items?: number[]): Explore =>
+  ({ A: [{ kind: 'unit', id: unit, minStar: 1, ...(items?.length && { items }) }], B: [], tab: 'items' });
+/** Champions offered before there is a filter. */
+const QUICK = 14;
+
 export function ExplorerView({ data, boards }: { data: ExplorerData; boards: Board[] }) {
-  const [filters, setFilters] = useState<Record<Choice, Filter[]>>({ A: [], B: [] });
+  const explore = usePlace<Explore>('explore') ?? START;
+  const { tab, focus: itemUnit } = explore;
+  const filters: Record<Choice, Filter[]> = explore;
+  const show = (changes: Partial<Explore>) => visit({ explore: { ...explore, ...changes } });
   const [comparing, setComparing] = useState(false);
   const [editing, setEditing] = useState<Choice>('A');
   const [scope, setScope] = useState<Scope>({ minTier: -1, minLevel: 0, maxLevel: 99 });
-  const [tab, setTab] = useState<Tab>('units');
-  /** Whose items to show: a unit, everyone's (null), or undefined to follow the filters. */
-  const [itemUnit, setItemUnit] = useState<number | null>();
   const [heldItem, setHeldItem] = useState<number | undefined>();
   const [showSmall, setShowSmall] = useState(false);
   const [fullOnly, setFullOnly] = useState(true);
   const [sort, setSort] = useState<SortKey>('share');
 
   const active = filters[editing];
-  const setActive = (next: Filter[]) => setFilters((f) => ({ ...f, [editing]: next }));
+  const setActive = (next: Filter[], more: Partial<Explore> = {}) => show({ [editing]: next, ...more });
 
   const selA = useMemo(() => select(boards, filters.A, scope), [boards, filters.A, scope]);
   const selB = useMemo(() => select(boards, filters.B, scope), [boards, filters.B, scope]);
@@ -46,41 +66,53 @@ export function ExplorerView({ data, boards }: { data: ExplorerData; boards: Boa
   const focusUnit = itemUnit === null ? undefined : stillHere ? itemUnit : unitFilters[0]?.id;
 
   const itemsHere = useMemo(() => (tab === 'holders' ? itemRows(selected).sort((a, b) => b.n - a.n) : []), [tab, selected]);
-  const filteredItem = active.flatMap((f) => (f.exclude ? [] : f.kind === 'item' ? f.id : f.kind === 'unit' ? f.item ?? [] : []))[0];
+  const filteredItem = active.flatMap((f) => (f.exclude ? [] : f.kind === 'item' ? f.id : f.kind === 'unit' ? f.items ?? [] : []))[0];
   // Falls back to the most common one, so the tab never opens empty.
   const holderItem = [heldItem, filteredItem].find((item) => itemsHere.some((r) => Number(r.key) === item)) ?? (itemsHere.length ? Number(itemsHere[0].key) : undefined);
+
+  /** The filter on the unit whose items are shown, and what it already holds. */
+  const onFocus = active.findIndex((f) => f.kind === 'unit' && f.id === focusUnit && !f.exclude);
+  const focusFilter = active[onFocus] as Extract<Filter, { kind: 'unit' }> | undefined;
+  const held = focusFilter?.items ?? NONE;
+  const minStar = focusFilter?.minStar ?? 1;
+  const choices = useMemo<Choices | undefined>(
+    () => (tab === 'items' && focusUnit !== undefined && fullOnly ? itemChoices(data, selected, focusUnit, held, minStar) : undefined),
+    [tab, focusUnit, fullOnly, data, selected, held, minStar]);
+  const setHeld = (items: number[]) => {
+    if (focusUnit === undefined) return;
+    if (onFocus >= 0) update(onFocus, { ...focusFilter!, items: items.length ? items : undefined });
+    else if (items.length) add({ kind: 'unit', id: focusUnit, minStar: 1, items });
+  };
 
   const rows = useMemo(() => {
     if (tab === 'holders') return holderItem === undefined ? [] : holderRows(selected, holderItem);
     if (tab === 'units') return unitRows(selected);
     if (tab === 'traits') return traitRows(selected);
+    if (choices) return choices.items.map((c): Row => ({ ...c, key: String(c.item), delta: c.gap.diff, noise: c.gap.ci, clear: c.verdict === 'better' || c.verdict === 'worse' }));
     return itemRows(selected, focusUnit, fullOnly);
-  }, [tab, selected, focusUnit, fullOnly, holderItem]);
-  const builds = useMemo(
-    () => (tab === 'items' && focusUnit !== undefined ? buildRows(selected, focusUnit) : []),
-    [tab, selected, focusUnit],
-  );
+  }, [tab, selected, focusUnit, fullOnly, holderItem, choices]);
+  const builds = choices?.builds ?? [];
+  const quick = useMemo(() => usualBuilds(data, boards, MIN_BOARDS).slice(0, QUICK), [data, boards]);
 
-  const add = (f: Filter) => setActive([...active.filter((g) => !(g.kind === f.kind && g.id === f.id)), f]);
+  /** The first champion someone asks about is a question about its items. */
+  const add = (f: Filter) => setActive([...active.filter((g) => !(g.kind === f.kind && g.id === f.id)), f],
+    f.kind === 'unit' && !f.exclude && !active.length && !comparing && tab === 'units' ? { tab: 'items', focus: undefined } : {});
   const update = (i: number, f: Filter) => setActive(active.map((g, k) => (k === i ? f : g)));
   const remove = (i: number) => setActive(active.filter((_, k) => k !== i));
 
   const pick = (row: Row) => {
     if (tab === 'units') add({ kind: 'unit', id: Number(row.key), minStar: 1 });
-    else if (tab === 'holders') add({ kind: 'unit', id: Number(row.key), minStar: 1, item: holderItem });
+    else if (tab === 'holders') add({ kind: 'unit', id: Number(row.key), minStar: 1, items: holderItem === undefined ? undefined : [holderItem] });
     else if (tab === 'traits') {
       const [t, tier] = row.key.split(':').map(Number);
       add({ kind: 'trait', id: t, minTier: tier });
     } else if (focusUnit !== undefined) {
-      const i = active.findIndex((f) => f.kind === 'unit' && f.id === focusUnit && !f.exclude);
-      const item = Number(row.key);
-      if (i >= 0) update(i, { ...(active[i] as Extract<Filter, { kind: 'unit' }>), item });
-      else add({ kind: 'unit', id: focusUnit, minStar: 1, item });
+      if (held.length < 3) setHeld([...held, Number(row.key)]);
     } else add({ kind: 'item', id: Number(row.key) });
   };
 
   const startCompare = () => {
-    setFilters((f) => ({ ...f, B: f.A.map((x) => ({ ...x })) }));
+    show({ B: filters.A.map((x) => ({ ...x })) });
     setComparing(true);
     setEditing('B');
   };
@@ -111,8 +143,21 @@ export function ExplorerView({ data, boards }: { data: ExplorerData; boards: Boa
           : <button className="button" onClick={startCompare}><ArrowLeftRight size={15} /> Compare two choices</button>}
       </section>
 
+      {!active.length && !comparing && (
+        <nav className="quick" aria-label="Items on a champion">
+          <span>What goes on</span>
+          {quick.map(({ unit }) => (
+            <button key={unit} aria-label={`Items on ${data.units[unit].name}`} onClick={() => show(itemsOn(unit))}>
+              <UnitIcon data={data} unit={unit} size={44} />
+            </button>
+          ))}
+        </nav>
+      )}
+
       {comparing ? (
         <ComparePanel data={data} a={sumA} b={sumB} filtersA={filters.A} filtersB={filters.B} breakpoints={breakpoints} />
+      ) : tab === 'items' && focusUnit !== undefined && choices ? (
+        <ItemAnswer key={focusUnit} data={data} unit={focusUnit} choices={choices} held={held} onHeld={setHeld} />
       ) : (
         <Lead title={describeFilters(data, filters.A, breakpoints)} s={summary} total={boards.length} />
       )}
@@ -121,7 +166,7 @@ export function ExplorerView({ data, boards }: { data: ExplorerData; boards: Boa
         <div className="results__bar">
           <div className="pick" role="tablist" aria-label="Table">
             {(Object.keys(TABS) as Tab[]).map((t) => (
-              <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
+              <button key={t} role="tab" aria-selected={tab === t} onClick={() => show({ tab: t })}>
                 {TABS[t]}
               </button>
             ))}
@@ -129,7 +174,7 @@ export function ExplorerView({ data, boards }: { data: ExplorerData; boards: Boa
           {tab === 'items' && (
             <label className="item-focus">
               Items on
-              <select value={focusUnit ?? ''} onChange={(e) => setItemUnit(e.target.value === '' ? null : Number(e.target.value))}>
+              <select value={focusUnit ?? ''} onChange={(e) => show({ focus: e.target.value === '' ? null : Number(e.target.value) })}>
                 <option value="">any unit</option>
                 {unitFilters.map((f) => <option key={f.id} value={f.id}>{data.units[f.id].name}</option>)}
                 {itemUnits.filter((r) => (r.n >= MIN_BOARDS || Number(r.key) === focusUnit) && !unitFilters.some((f) => String(f.id) === r.key))
@@ -161,13 +206,11 @@ export function ExplorerView({ data, boards }: { data: ExplorerData; boards: Boa
           </label>
         </div>
 
-        {tab === 'items' && (
+        {tab === 'items' && !choices && (
           <p className="results__note">
             {focusUnit === undefined
               ? 'Items held by any unit on these boards. Pick a unit above to see its item spread.'
-              : fullOnly
-                ? `Among boards where ${data.units[focusUnit].name} held three items: how often each item was one of them, and how those boards finished against every fully built ${data.units[focusUnit].name}.`
-                : `How often ${data.units[focusUnit].name} held each item, against every board with ${data.units[focusUnit].name}. Copies with no items are often on boards that died early, so every item tends to look good here. Tick "Only copies holding 3 items" to compare builds fairly.`}
+              : `How often ${data.units[focusUnit].name} held each item, against every board with ${data.units[focusUnit].name}. Copies with no items are often on boards that died early, so every item tends to look good here. Tick "Only copies holding 3 items" to compare builds fairly.`}
           </p>
         )}
 
@@ -179,12 +222,12 @@ export function ExplorerView({ data, boards }: { data: ExplorerData; boards: Boa
         )}
 
         <ResultTable data={data} tab={tab === 'holders' ? 'units' : tab} rows={rows} sort={sort} setSort={setSort} showSmall={showSmall}
-          breakpoints={breakpoints} onPick={pick} shareHead={tab === 'holders' ? 'Holds it' : tab === 'items' && focusUnit !== undefined ? 'Held by' : 'Played'} />
+          breakpoints={breakpoints} onPick={pick} deltaHead={choices ? 'vs other items' : undefined} shareHead={tab === 'holders' ? 'Holds it' : tab === 'items' && focusUnit !== undefined ? 'Held by' : 'Played'} />
 
         {builds.length > 0 && (
           <>
             <h3 className="results__sub">Full builds on {data.units[focusUnit!].name}</h3>
-            <p className="results__note">Units holding exactly three items, grouped by the set of items.</p>
+            <p className="results__note">Whole builds against the others, at the same level and star. The margins are wider here, as most builds are rare.</p>
             <BuildTable data={data} rows={builds} showSmall={showSmall} />
           </>
         )}
@@ -257,8 +300,8 @@ export function describeFilters(data: ExplorerData, filters: Filter[], breakpoin
     const not = f.exclude ? 'no ' : '';
     if (f.kind === 'unit') {
       const star = f.minStar > 1 ? ` ${f.minStar}★+` : '';
-      const item = f.item !== undefined ? ` with ${data.items[f.item].name}` : '';
-      return `${not}${data.units[f.id].name}${star}${item}`;
+      const items = f.items?.length ? ` with ${f.items.map((i) => data.items[i].name).join(' and ')}` : '';
+      return `${not}${data.units[f.id].name}${star}${items}`;
     }
     if (f.kind === 'trait') return `${not}${breakpoints.get(`${f.id}:${f.minTier}`) ?? ''}+ ${data.traits[f.id].name}`.trim();
     return `${not}${data.items[f.id].name}`;
@@ -307,69 +350,24 @@ function ComparePanel({ data, a, b, filtersA, filtersB, breakpoints }: {
 function FilterSearch({ data, breakpoints, onPick }: {
   data: ExplorerData; breakpoints: Map<string, number>; onPick: (f: Filter) => void;
 }) {
-  const [q, setQ] = useState('');
-  const [open, setOpen] = useState(false);
-  const [at, setAt] = useState(0);
-  const list = useId();
-  const results = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    if (!needle) return [];
-    type Hit = { label: string; kind: string; filter: Filter; node: ReactNode };
-    const hits: Hit[] = [];
+  const find = (needle: string) => {
+    const hits: Hit<Filter>[] = [];
     data.units.forEach((u, i) => {
-      if (u.name.toLowerCase().includes(needle)) hits.push({ label: u.name, kind: 'Unit', filter: { kind: 'unit', id: i, minStar: 1 }, node: <UnitIcon data={data} unit={i} size={24} /> });
+      if (u.name.toLowerCase().includes(needle)) hits.push({ label: u.name, kind: 'Unit', value: { kind: 'unit', id: i, minStar: 1 }, node: <UnitIcon data={data} unit={i} size={24} /> });
     });
     data.traits.forEach((t, i) => {
       if (!t.name.toLowerCase().includes(needle)) return;
       const tiers = [...breakpoints.keys()].filter((k) => k.startsWith(`${i}:`)).map((k) => Number(k.split(':')[1])).sort((a, b) => a - b);
       for (const tier of tiers) {
-        hits.push({ label: `${breakpoints.get(`${i}:${tier}`)}+ ${t.name}`, kind: 'Trait', filter: { kind: 'trait', id: i, minTier: tier }, node: <TraitIcon data={data} trait={i} /> });
+        hits.push({ label: `${breakpoints.get(`${i}:${tier}`)}+ ${t.name}`, kind: 'Trait', value: { kind: 'trait', id: i, minTier: tier }, node: <TraitIcon data={data} trait={i} /> });
       }
     });
     data.items.forEach((it, i) => {
-      if (it.name.toLowerCase().includes(needle)) hits.push({ label: it.name, kind: 'Item', filter: { kind: 'item', id: i }, node: <ItemIcon data={data} item={i} size={22} /> });
+      if (it.name.toLowerCase().includes(needle)) hits.push({ label: it.name, kind: 'Item', value: { kind: 'item', id: i }, node: <ItemIcon data={data} item={i} size={22} /> });
     });
-    return hits.slice(0, 14);
-  }, [q, data, breakpoints]);
-
-  const choose = (f: Filter) => { onPick(f); setQ(''); setOpen(false); };
-  const shown = open && results.length > 0;
-  return (
-    <div className="search">
-      <Search size={15} aria-hidden />
-      <input
-        value={q}
-        placeholder="Add a unit, trait or item"
-        aria-label="Add a unit, trait or item"
-        role="combobox"
-        aria-autocomplete="list"
-        aria-expanded={shown}
-        aria-controls={shown ? list : undefined}
-        aria-activedescendant={shown ? `${list}-${at}` : undefined}
-        onChange={(e) => { setQ(e.target.value); setAt(0); setOpen(true); }}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') setOpen(false);
-          if (e.key === 'Enter' && shown) choose(results[at].filter);
-          if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || !results.length) return;
-          e.preventDefault();
-          if (shown) setAt((at + (e.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length);
-          else setOpen(true);
-        }}
-      />
-      {shown && (
-        <ul className="search__results" role="listbox" id={list} aria-label="Matches" tabIndex={-1} onMouseDown={(e) => e.preventDefault()}>
-          {results.map((r, k) => (
-            <li key={k} role="option" id={`${list}-${k}`} aria-selected={k === at} ref={k === at ? (row) => row?.scrollIntoView?.({ block: 'nearest' }) : undefined}
-              onPointerMove={() => setAt(k)} onClick={() => choose(r.filter)}>
-              {r.node}<span>{r.label}</span><small>{r.kind}</small>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
+    return hits;
+  };
+  return <SearchBox label="Add a unit, trait or item" find={find} onPick={onPick} />;
 }
 
 function FilterChip({ data, filter, breakpoints, onChange, onRemove }: {
@@ -392,12 +390,15 @@ function FilterChip({ data, filter, breakpoints, onChange, onRemove }: {
           <option value={3}>3★</option>
         </select>
       )}
-      {filter.kind === 'unit' && filter.item !== undefined && (
-        <span className="chip__item">
-          with <ItemIcon data={data} item={filter.item} size={22} /> {data.items[filter.item].name}
-          <button aria-label="Remove item" onClick={() => onChange({ ...filter, item: undefined })}><X size={11} /></button>
+      {filter.kind === 'unit' && filter.items?.map((item, k) => (
+        <span className="chip__item" key={k}>
+          {k ? 'and' : 'with'} <ItemIcon data={data} item={item} size={22} /> {filter.items!.length === 1 && data.items[item].name}
+          <button aria-label={`Remove ${data.items[item].name}`} onClick={() => {
+            const items = filter.items!.filter((_, i) => i !== k);
+            onChange({ ...filter, items: items.length ? items : undefined });
+          }}><X size={11} /></button>
         </span>
-      )}
+      ))}
       <button aria-label={filter.exclude ? 'Include instead' : 'Exclude instead'} title={filter.exclude ? 'Include instead' : 'Exclude: boards without this'}
         aria-pressed={Boolean(filter.exclude)} onClick={() => onChange({ ...filter, exclude: !filter.exclude })}>
         <Ban size={12} />
@@ -407,9 +408,9 @@ function FilterChip({ data, filter, breakpoints, onChange, onRemove }: {
   );
 }
 
-function ResultTable({ data, tab, rows, sort, setSort, showSmall, breakpoints, onPick, shareHead }: {
+function ResultTable({ data, tab, rows, sort, setSort, showSmall, breakpoints, onPick, shareHead, deltaHead = 'vs these boards' }: {
   data: ExplorerData; tab: Tab; rows: Row[]; sort: SortKey; setSort: (k: SortKey) => void; showSmall: boolean;
-  breakpoints: Map<string, number>; onPick: (r: Row) => void; shareHead: string;
+  breakpoints: Map<string, number>; onPick: (r: Row) => void; shareHead: string; deltaHead?: string;
 }) {
   const visible = rows.filter((r) => showSmall || r.n >= MIN_BOARDS);
   const hidden = rows.length - visible.length;
@@ -439,7 +440,7 @@ function ResultTable({ data, tab, rows, sort, setSort, showSmall, breakpoints, o
             {head('share', shareHead)}
             {head('n', 'Boards')}
             {head('avg', 'Avg place')}
-            {head('delta', 'vs these boards')}
+            {head('delta', deltaHead)}
             <th>Top 4</th>
             <th title="Average level of these final boards. Compare rows at similar levels.">Level</th>
           </tr>
@@ -453,10 +454,7 @@ function ResultTable({ data, tab, rows, sort, setSort, showSmall, breakpoints, o
               <td className="share"><span className="share__bar"><i style={{ width: pct(r.share) }} /></span>{pct(r.share)}</td>
               <td className="num">{r.n.toLocaleString()}</td>
               <td><Avg s={r} /></td>
-              <td className={`num delta ${Math.abs(r.delta) <= r.ci ? 'delta--noise' : r.delta < 0 ? 'good' : 'bad'}`}
-                title={Math.abs(r.delta) <= r.ci ? 'Within the noise for this many boards' : undefined}>
-                {r.delta > 0 ? '+' : ''}{r.delta.toFixed(2)}
-              </td>
+              <DeltaCell delta={r.delta} noise={r.noise ?? r.ci} shown={r.noise !== undefined} clear={r.clear} />
               <td className="num">{pct(r.top4)}</td>
               <td className={`num level-cell ${r.level - base >= 0.4 ? 'level-cell--high' : r.level - base <= -0.4 ? 'level-cell--low' : ''}`}>{r.level.toFixed(1)}</td>
             </tr>
@@ -468,7 +466,16 @@ function ResultTable({ data, tab, rows, sort, setSort, showSmall, breakpoints, o
   );
 }
 
-function BuildTable({ data, rows, showSmall }: { data: ExplorerData; rows: Row[]; showSmall: boolean }) {
+function DeltaCell({ delta, noise, shown, clear = Math.abs(delta) > noise }: { delta: number; noise: number; /** Show the margin, as it is not the one next to the average. */ shown?: boolean; clear?: boolean }) {
+  const lost = !clear;
+  return (
+    <td className={`num delta ${lost ? 'delta--noise' : delta < 0 ? 'good' : 'bad'}`} title={lost ? 'Within the noise for this many boards' : undefined}>
+      {Number.isFinite(delta) ? <>{delta > 0 ? '+' : ''}{delta.toFixed(2)}{shown && <small> ±{noise.toFixed(2)}</small>}</> : '—'}
+    </td>
+  );
+}
+
+function BuildTable({ data, rows, showSmall }: { data: ExplorerData; rows: Build[]; showSmall: boolean }) {
   const visible = rows.filter((r) => showSmall || r.n >= 10).sort((x, y) => y.n - x.n).slice(0, 12);
   if (!visible.length) return <p className="results__note">No three-item build shows up on 10 or more boards yet.</p>;
   return (
@@ -476,13 +483,13 @@ function BuildTable({ data, rows, showSmall }: { data: ExplorerData; rows: Row[]
       <thead><tr><th>Build</th><th>Held by</th><th>Boards</th><th>Avg place</th><th>vs other full builds</th><th>Top 4</th><th>Avg level</th></tr></thead>
       <tbody>
         {visible.map((r) => (
-          <tr key={r.key}>
-            <td><span className="build">{r.key.split(',').map((i) => <ItemIcon key={i} data={data} item={+i} size={30} />)}
-              <span>{r.key.split(',').map((i) => data.items[+i].name).join(', ')}</span></span></td>
+          <tr key={r.items.join()}>
+            <td><span className="build">{r.items.map((i, k) => <ItemIcon key={k} data={data} item={i} size={30} />)}
+              <span>{r.items.map((i) => data.items[i].name).join(', ')}</span></span></td>
             <td className="share"><span className="share__bar"><i style={{ width: pct(r.share) }} /></span>{pct(r.share)}</td>
             <td className="num">{r.n}</td>
             <td><Avg s={r} /></td>
-            <td className={`num delta ${Math.abs(r.delta) <= r.ci ? 'delta--noise' : r.delta < 0 ? 'good' : 'bad'}`}>{r.delta > 0 ? '+' : ''}{r.delta.toFixed(2)}</td>
+            <DeltaCell delta={r.gap.diff} noise={r.gap.ci} shown clear={/better|worse/.test(verdictOf(r.gap, r.n))} />
             <td className="num">{pct(r.top4)}</td>
             <td className="num">{r.level.toFixed(1)}</td>
           </tr>

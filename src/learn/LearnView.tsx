@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { usePlace, visit } from '../place';
 import { Check, Dices, MessageSquareText } from 'lucide-react';
+import { useCapture } from '../capture/useCapture';
 import type { ExplorerData } from '../explorer/data';
 import type { Board } from '../explorer/engine';
 import { BoardDuel } from './BoardDuel';
@@ -10,8 +12,11 @@ import { RollPractice } from './RollPractice';
 import { DecisionRun } from './DecisionRun';
 import { LineGuides } from './LineGuides';
 import { Openers } from './Openers';
+import { Planner } from './Planner';
 import { WhoWins } from './WhoWins';
 import { guides } from './guides';
+import { readyComp } from './comps';
+import type { Path } from './openings';
 import type { Line } from './journey';
 import { CopyButton } from '../CopyButton';
 import { FixBoard, PlaceBoard } from './Positioning';
@@ -30,6 +35,7 @@ const modes = [
 type Mode = typeof modes[number]['id'];
 /** These pages are for looking things up, so they do not count as an exercise. */
 const library = [
+  { id: 'plan', name: 'Team planner', skill: 'Items, augments and substitutes for a comp' },
   { id: 'openers', name: 'Openers', skill: 'Where your first units can go' },
   { id: 'guides', name: 'Line guides', skill: 'How to play six strong lines' },
   { id: 'wins', name: 'Who wins?', skill: 'Compare two late boards' },
@@ -130,21 +136,28 @@ function Trios({ data, study, ...props }: ExerciseProps) {
 }
 
 export function LearnView({ data, boards, compare, active = true }: { /** False while another page is open. */ active?: boolean; data?: ExplorerData; boards: Board[]; /** Your recorded game to open in Who wins? */ compare?: { recording: string } }) {
-  const [mode, setMode] = useState<Page>('budget');
+  const { connection } = useCapture();
+  const mode = usePlace<Page>('learn') ?? 'budget';
   const [visited, setVisited] = useState<Page[]>([mode]);
-  const [guide, setGuide] = useState(guides[0].id);
+  const guide = usePlace<string>('guide') ?? guides[0].id;
+  const setGuide = (id: string) => visit({ guide: id });
+  // The back button can open a page too.
+  if (!visited.includes(mode)) setVisited([...visited, mode]);
   const [start, setStart] = useState<{ line: Line }>();
   const [done, setDone] = useState<Mode[]>([]);
   const practice = useRef<HTMLDivElement>(null);
   const study = useMemo(() => indexBoards(boards), [boards]);
-  const current = modes.find(m => m.id === mode);
+  // Riot does not allow help with a game while it is played, and these pages could be given its boards, units and gold.
+  // The guides and the planner say the same whatever happens in a game, which is allowed. The planner asks for a comp and nothing else.
+  const paused = mode !== 'guides' && mode !== 'plan' && connection.status === 'online' && connection.snapshot.state.gameRunning;
+  const current = paused ? undefined : modes.find(m => m.id === mode);
   function select(id: Page) {
-    setMode(id);
-    if (!visited.includes(id)) setVisited([...visited, id]);
+    visit({ learn: id });
     practice.current?.scrollIntoView({ block: 'start' });
   }
   useEffect(() => { if (compare) select('wins'); }, [compare]);
   function openGuide(id: string) { setGuide(id); select('guides'); }
+  function planComp(path: Path) { visit({ comp: readyComp(path) }); select('plan'); }
   function practiceLine(line: Line) { setStart({ line }); select('budget'); }
   function drill(id: Mode, name: string) {
     const props = {
@@ -191,11 +204,18 @@ export function LearnView({ data, boards, compare, active = true }: { /** False 
       <span className="practice-progress" aria-live="polite">{done.length === modes.length ? 'All modes tried' : `${done.length} of ${modes.length} tried this session`}</span>
       {current && <button className="button" popoverTarget="practice-feedback"><MessageSquareText size={16}/> <span>Feedback</span></button>}
     </div>
-    <div className="practice-body">
+    {paused && <div className="practice-empty" role="status">
+      <h1>Practice waits for your game</h1>
+      <p>Riot doesn't allow an app to help with a game while you play it. This page opens again when the game is over, just as you left it.</p>
+      <p className="practice-empty__open"><button className="button button--primary" onClick={() => select('plan')}>Open the team planner</button>
+        <button className="button" onClick={() => select('guides')}>Read the line guides</button></p>
+    </div>}
+    <div className="practice-body" hidden={paused}>
       {modes.map(({ id, name }) => visited.includes(id) && <div key={id} hidden={mode !== id}>{drill(id, name)}</div>)}
       {visited.includes('openers') && <div hidden={mode !== 'openers'}><Openers data={data} onGuide={openGuide} onPractice={practiceLine}/></div>}
-      {visited.includes('wins') && <div hidden={mode !== 'wins'}><WhoWins data={data} boards={boards} compare={compare} active={active}/></div>}
-      {mode === 'guides' && <LineGuides data={data} boards={boards} id={guide} select={setGuide} practice={practiceLine}/>}
+      {visited.includes('wins') && <div hidden={mode !== 'wins'}><WhoWins data={data} boards={boards} compare={compare} active={active && !paused} connection={connection}/></div>}
+      {mode === 'plan' && <Planner data={data} boards={boards} onGuide={openGuide}/>}
+      {mode === 'guides' && <LineGuides data={data} boards={boards} id={guide} select={setGuide} practice={practiceLine} plan={planComp}/>}
     </div>
     {current && <FeedbackBox mode={current.id} name={current.name}/>}
   </div>;

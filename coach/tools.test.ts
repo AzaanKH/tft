@@ -137,8 +137,8 @@ describe('recorded games', () => {
       units: [{ id: 'u0', star: 2, items: ['it1', 'unlisted'] }], traits: [],
     },
   });
-  async function connect(games: Games) {
-    const server = makeCoach(fixture(), games);
+  async function connect(games: Games, playing?: () => Promise<boolean>) {
+    const server = makeCoach(fixture(), games, playing);
     const client = new Client({ name: 'test', version: '1.0.0' });
     const [frontend, backend] = InMemoryTransport.createLinkedPair();
     await server.connect(backend);
@@ -211,6 +211,20 @@ describe('recorded games', () => {
     expect(all).toMatchObject({ keptGold: '2 of the 2 fights with gold kept from level 8 on cost health', lessons: ['Scout first.'] });
     expect(reply.content[0].text).not.toContain('SECRET');
     expect((await client.listPrompts()).prompts.map((p) => p.name)).toContain('compare_my_games');
+  });
+
+  it('answers nothing while a game is played, and again afterwards', async () => {
+    let playing = true;
+    const { client, call } = await connect({ list: () => [recording('new', { status: 'done' })], timeline: () => timeline, lessons: () => [], frame: async () => undefined }, async () => playing);
+    const tools = (await client.listTools()).tools;
+    for (const { name } of tools) {
+      const reply = await client.callTool({ name, arguments: name === 'view_recording' ? { seconds: [150] } : name === 'study_unit' ? { unit: 'u0' } : name === 'study_core' ? { units: ['u0'] } : name === 'study_item' ? { item: 'Item 0' }
+        : name === 'review_final_boards' ? { generatedAt: 1, boardIds: [1] } : name === 'compare_roll_plans' ? { level: 7, gold: 48, pairs: [3], goal: 1, limits: [2] } : {} });
+      expect(reply.isError, name).toBe(true);
+      expect((reply.content as { text: string }[])[0].text, name).toContain('in a TFT game');
+    }
+    playing = false;
+    expect((await call('review_recording')).json().recording).toBe('new');
   });
 
   it('refuses games that have not been read, which includes one being played', async () => {

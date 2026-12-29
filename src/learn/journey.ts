@@ -34,7 +34,7 @@ const configs = {
 export type Line = keyof typeof configs;
 export const lines: Record<Line, LineConfig> = configs;
 export const lineIds = Object.keys(lines) as Line[];
-const xpNeeded = [0, 0, 2, 6, 10, 20, 36, 60, 68, 68];
+export const xpNeeded = [0, 0, 2, 6, 10, 20, 36, 60, 68, 68];
 export const units = {
   tank: { cost: 2, goal: 3 }, holder: { cost: 2, goal: 3 }, support: { cost: 3, goal: 3 },
   carry: { cost: 4, goal: 3 }, wall: { cost: 4, goal: 3 },

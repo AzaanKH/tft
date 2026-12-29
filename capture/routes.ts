@@ -130,10 +130,18 @@ export async function route(
           return ok(store.saveNote(id, round, text, typeof at === 'number' && Number.isFinite(at) ? at : undefined));
         }
       }
+      if (parts[3] === 'guided') {
+        if (method === 'GET') return ok(chats.guided.get(id));
+        if (method === 'POST') return ok(await chats.guided.send(id, await body()));
+        if (method === 'DELETE') {
+          await chats.guided.clear(id);
+          return ok({});
+        }
+      }
       if (parts[3] === 'chat') { const answer = await chat(id, parts[4]); if (answer) return answer; }
       if (method === 'DELETE' && !parts[3]) {
         await chats.halt(id);
-        return ok({ removed: service.remove(id) });
+        return ok({ removed: await chats.guided.clear(id, () => service.remove(id)) });
       }
     }
     return { status: 404, json: { error: 'Not found.' } };

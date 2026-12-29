@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Sparkles, Swords, Trash2, Undo2, X } from 'lucide-react';
 import type { LinkedMatch, RecordingMeta } from '../capture/api';
-import { useCapture } from '../capture/useCapture';
+import type { Connection } from '../capture/useCapture';
 import type { ExplorerData } from '../explorer/data';
 import type { Board } from '../explorer/engine';
 import { costClass, ordinal, TraitIcon } from '../explorer/parts';
@@ -42,9 +42,9 @@ function useStrength(patch?: string) {
 }
 
 /** Two late boards, and which one ranked games say finishes higher. */
-export function WhoWins({ data, boards, compare, active }: { data?: ExplorerData; boards: Board[]; compare?: { recording: string }; /** False while another page is open. */ active: boolean }) {
+export function WhoWins({ data, boards, compare, active, connection }: { connection: Connection; data?: ExplorerData; boards: Board[]; compare?: { recording: string }; /** False while another page is open. */ active: boolean }) {
   const model = useStrength(data?.patch);
-  if (data && model) return <Compare data={data} model={model} ranked={boards} compare={compare} active={active}/>;
+  if (data && model) return <Compare data={data} model={model} ranked={boards} compare={compare} active={active} connection={connection}/>;
   if (data && model === undefined) return <p className="empty" role="status">Loading…</p>;
   return <div className="practice-empty">
     <h1>{data ? 'It hasn’t learned from this patch yet' : 'Ranked games needed'}</h1>
@@ -52,8 +52,7 @@ export function WhoWins({ data, boards, compare, active }: { data?: ExplorerData
   </div>;
 }
 
-function Compare({ data, model, ranked, compare, active }: { data: ExplorerData; model: StrengthModel; ranked: Board[]; compare?: { recording: string }; active: boolean }) {
-  const { connection } = useCapture();
+function Compare({ data, model, ranked, compare, active, connection }: { connection: Connection; data: ExplorerData; model: StrengthModel; ranked: Board[]; compare?: { recording: string }; active: boolean }) {
   const games = connection.status === 'online' ? connection.snapshot.recordings.filter(r => r.match) : [];
   const usual = useMemo(() => habits(data), [data]);
   const [match, setMatch] = useState<Match>(() => ({ boards: [lineBoard(data, usual, 'kayle'), lineBoard(data, usual, 'ahri')], from: ['kayle', 'ahri'] }));

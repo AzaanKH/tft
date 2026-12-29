@@ -119,7 +119,16 @@ a preview for every 90 seconds of it from ffmpeg through `GET /api/recordings/<i
 and if they are unavailable. Preview generation stops when a game starts or a recording starts. Hexline keeps the previews
 in `recordings/<time>.filmstrip.json` and removes them with the recording.
 
-To go over a recorded game with an AI, press **Review with AI** under the video. It uses your own Claude Code or Codex on this computer, with the sign-in you have there ([how it works](docs/learning.md#review-a-game-in-film-room), and [what Anthropic and OpenAI allow](docs/learning.md#what-anthropic-and-openai-allow)). Hexline is not made or endorsed by either company. To do it from another app, press **Connect an AI** in the header.
+For an interactive review, open a finished recording in **Film room** or **Match report** and press **Guided review**. If a game is missing, check **Read video** in **Capture**. Choose a signed-in Claude Code or Codex account. Starting a review sends the selected game's readings, selected frames (including any visible names), and your answers to that provider. A typical review uses 12–18 requests plus follow-ups. Account limits and charges may apply.
+
+- **Call** compares the opening shop with a later pause, allowing up to five seconds for loot and board transitions before detected spending. Zoom the bench, confirm a guess or add an orb unit. Untouched guesses remain unconfirmed. Pick a play, explain your reason and optionally set an item plan, upgrade targets and a gold floor. The question and the comparison of its plays each use a fresh session restricted to evidence available at the pause. A ranked export can supply build counts for identified item holders. Its patch can differ from the recording.
+- **Lens** lays out every play with what it gains, what it costs and when it is right. The coach's pick is open first, beside your call and what you did in the game, with what went wrong there. The coach makes the comparison without seeing the outcome or your answer, so with advance preparation enabled it is ready before you lock in. Your own play or reasoning is only sent when you ask about it. Jump to purchases, compare lineups, adjust a hypothetical gold floor or ask a suggested follow-up. Stop returns an unanswered question to the editor. Advance preparation covers the open decision, the one after it, the Trace and the item verdicts. It can use provider requests even if you leave early. What it made stays in the capture service until you get there. Failed preparation retries when you continue. **Try this decision again** replaces one call and its discussion after the new question arrives. The other calls stay saved. Generate Trace again after your new answer.
+- **Trace** opens with up to three changes for your next game: what went wrong, what to do instead, and a rule you can save to your lessons. Then come open questions to think over, and each decision as you played it, as you would play it now and as the coach would. It connects decisions with recorded purchases, equipment and the final board when available. When the fight bank is known, changing it preserves the recorded gold change through round end. The next level uses the visible XP bar. Further levels assume the same difference from the 19.2 XP table and carry spare XP forward. Confirm one pair per side and a floor to estimate roll odds after planned XP purchases under standard 19.2 shops. These scenarios cannot predict fights or placement. Edit the practice rule and save it to your lessons.
+- **Slam or greed?** in Trace goes through every finished item you made and every one you could have made but didn't, in the order of the game, with the video beside it. It shows the fights you started with an unbuilt item, the health lost in them, items you made rounds after you first could, and gold left when you were knocked out. All of that is read from the recording without AI. With advance preparation on, the coach then judges each one. In older reviews, or with it off, press **Judge them with AI** (1 request). The coach can only suggest items your components could make.
+
+Progress is stored per game in `data/guided`. Open the recording again to resume. If a new video reading changes the timeline, you can inspect the earlier answers before starting again. The old review is archived when the new one starts. **Start over** clears the current review. Saved lessons are separate. Guided requests disable local session history in the chosen AI app. The provider's own data retention settings still apply.
+
+For an open conversation about a round, open **Events** under the video and press **Review … with AI**. It uses your own Claude Code or Codex on this computer, with the sign-in you have there ([how it works](docs/learning.md#review-a-game-in-film-room), and [what Anthropic and OpenAI allow](docs/learning.md#what-anthropic-and-openai-allow)). Hexline is not made or endorsed by either company. To do it from another app, press **Connect an AI** in the header.
 
 It needs ffmpeg on PATH (or `FFMPEG_PATH`), and `RIOT_API_KEY` in `.env` plus your Riot ID (entered in the Capture
 tab) for linking. In the app, the page reaches it through the app's own `hexline://` protocol and IPC, with no network port. `npm run capture` instead listens on 127.0.0.1:5174 only, and the Vite dev server proxies `/api` to it. Only one of the two can use a recordings folder at a time: the second one says so and closes. It records the
@@ -131,9 +140,11 @@ screen and reads Riot's public API after the game: it never reads game memory, i
 - [Positioning](docs/learning.md#positioning) lets you fix ten boards that start in trouble, or place a full board and check it against rules with reasons.
 - [Openers](docs/learning.md#openers) takes your first units and components and shows which lines they lead to.
 - [Who wins?](docs/learning.md#who-wins) compares two late boards you can edit, using a model trained on your ranked games. It shows how often it was right when that sure. Load a game you recorded to see what would have helped, or try what an augment's items would do.
+- [Team planner](docs/learning.md#team-planner) takes a ready comp or one you build on a hex board and shows who holds what, which substitutes finished just as well, what an empty slot costs next to a different item, and which augments fit. It stays open during a game, as it only knows the comp.
 - [Line guides](docs/learning.md#line-guides) explain how to play six strong 19.2 lines, with their items, level timing, unlocks and how they finished in your ranked games. Four of them open straight into practice.
 - [Item bench](docs/learning.md#slam-or-greed) lets you slam or wait, replay the same component drop and check who supplies Shred, Sunder and anti-heal across five comps. [Board duel and Find the third](docs/learning.md#what-counts-as-evidence) include close finishes, example lineups and changes in teammate popularity. Quiz scores last for one session. Ratings and notes are stored locally.
-- Explorer: filter final boards by units (star level, held item), traits and items, with 95% intervals,
+- Explorer: pick a champion to see which items finished better, the same or worse at the same level and star, and fill
+  its three slots one at a time. Or filter final boards by units (star level, held items), traits and items, with 95% intervals,
   sample-size guidance, item spreads per unit among fully built copies, full builds, and an A/B comparison
   that flags level differences
 - Rank the lobby: order eight real final boards, then see each board's features next to how every board
@@ -249,20 +260,23 @@ The current renderer can be moved into the official sample's renderer process. K
 
 Riot's TFT policy encourages tools that help players improve over time and calls post-game analysis a good space. It also prohibits dynamic real-time recommendations based on the current game state, live opponent scouting/tracking, and prescriptions that dictate decisions. Overwolf's current TFT page additionally says augment data must not be displayed by third-party apps.
 
-Consequently, Hexline follows these rules:
+Consequently, Hexline follows these rules (Riot's checked on 24 December 2026):
 
 - Capture/status only during play; coaching unlocks after `match_end`.
 - Never read, store or show augments from a live game. Practice pages may use Riot's public augment list. Overwolf's rule above would apply to those pages if Hexline were ever shipped as an Overwolf app.
 - Discard opponent board, opponent identity, all-player item bench, and all-player board snapshots while the match is live.
 - Never show "roll now," "buy this," positioning alerts, or opponent predictions in the overlay.
-- Keep the user-facing Riot legal boilerplate visible in the eventual production app.
-- Register the product with Riot even if the prototype initially uses only Overwolf data.
+- Close what could be given a live board while a game is played: Learn except the line guides and the team planner, the AI chat, and every tool of the coach server. Explorer stays open, as it only shows ranked games from before. The planner takes a comp and nothing else. Never give it the shop, gold, components, health or augment offers of a live game.
+- Show Riot's legal notice at the bottom of the pages (`src/Legal.tsx`), in Riot's words.
+- Read pixels and Riot's API only. Since October 2026 Riot blocks unknown apps from reading the game's memory.
+- Keep the description of the product on Riot's developer portal up to date. Riot wants every product that serves players registered there, and new features added.
 - Keep Riot production keys server-side and use RSO for player-specific production match history.
 
 Official references:
 
 - [Riot TFT developer policy](https://developer.riotgames.com/docs/tft)
 - [Riot general policies](https://developer.riotgames.com/policies/general)
+- [Riot on third-party apps](https://support.riotgames.com/en-us/riot/events/third-party-applications)
 - [Overwolf TFT events](https://dev.overwolf.com/ow-native/live-game-data-gep/supported-games/teamfight-tactics/)
 - [Overwolf Electron first app](https://dev.overwolf.com/ow-electron/getting-started/onboarding-resources/first-app/)
 - [Overwolf Electron recorder](https://dev.overwolf.com/ow-electron/reference/Overwolf-electron-APIs/recorder/Overview/)

@@ -69,6 +69,18 @@ The model is pinned to 19.2. Level odds and base bag sizes come from [TFT Academ
 - Keep enough gold to buy the most expensive reachable target or two, pay 2g per refresh, and assume 1 interest per 10g left up to 5. The floor assumes the full refresh budget and purchase reserve are used. A miss or early hit can leave more gold. XP and future income are excluded.
 - Timing prompts divide HP by last damage, rounded up, to illustrate the cost of waiting if losses repeat. Two or fewer losses to elimination raises urgency, three to four invites a short search, and five or more leaves room to save. These are practice heuristics. They do not forecast combat or determine an optimal spend.
 
+## Team planner
+
+**Learn → Team planner** shows everything worth knowing about a comp before you play it. Pick one of the 23 ready comps or choose **Your own** and add champions. Drag them on the board to move them. Click one to take it off or to build the comp around it. The planner keeps your last comp.
+
+- **Who holds what.** The big items are the usual build: the item used most, then the one used most beside it, then the one used most beside those two. Only items anyone can build count. Hover over an item for its numbers. **All items in Explorer** opens the champion there.
+- **Which boards count.** All of them field the champion the comp is built around, and as many of its other champions as leaves 400 boards (or 100 for rare comps), but at least half of them. The page says how many. When fewer than 150 of those boards have a champion with every slot filled, its items come from every board with that champion, and the page says so.
+- **Better, worse or no clear difference.** An item is compared with other full builds on boards of the same level, with the champion at the same star. A plain average would credit an item for boards that were already ahead. An item needs 30 boards, a margin of at most half a place and a difference outside a 99% margin. With 95%, one or two of the thirty items on each champion would be called wrong by chance.
+- **Slam or wait.** For every champion that usually ends up full, two comparisons at the same level and star: another item in the last slot against the usual build, and that slot empty against another item. In the 19.2 games the first cost 0.04 places (±0.03) and the second 0.63 (±0.07). It is one answer for all comps, because a single comp has too few boards with a slot left empty. Final boards don't show when an item was built, and a player with an empty slot often got fewer items, so part of that gap is not about waiting.
+- **Augments.** TFT Academy's picks were read from its comp pages on December 29, 2026 and are kept by hand in `src/learn/augmentPicks.ts`. The second list matches what an augment hands out with the comp's items and with traits that three or more of its champions share. Riot leaves augments out of match history, so neither list comes with results.
+
+The planner shows no average placement for a comp. Boards that field all nine champions had to survive long enough to reach level 9, so big comps would always look best.
+
 ## Line guides
 
 **Learn → Line guides** explains how to play six lines from patch 19.2: Qiyana and Evelynn, Ashe with Lulu and Annie, Jax with Nasus and Seraphine, Draven with Kai’Sa and Braum, Kayle with Yorick, and Vayne with Zac and Graves. Each shows the units and their items, when to level, where to roll, what to do in each stage and what makes the line worth playing. **Practice this line** opens the matching Roll budget run. Under a run, **Read the Kayle guide** (or whichever line you are on) goes the other way. An unfinished run is kept if it is already on that line. Reading a guide does not count as an exercise.
@@ -181,6 +193,10 @@ Three quizzes read the newest export listed in `public/data/index.json`. The ins
 
 These thresholds are exercise design choices. They make an answer readable and rule out ties. They do not establish statistical significance. Final boards omit failed pivots, units sold earlier, components offered, health, positioning and the order of fights. Matching on level still leaves other differences. Popularity and final placement cannot identify the best play in a particular round.
 
+## While you are in a game
+
+Riot does not allow an app to help with a game while it is played. When Hexline sees that you are in one, Learn waits until it is over and then opens again as you left it. The [line guides](#line-guides) and the [team planner](#team-planner) stay open, as they say the same whatever happens in your game. **Review with AI** and the tools for connected AI apps wait too. In a browser without the capture service, Hexline cannot tell that you are playing.
+
 ## Using an LLM
 
 **Copy for coach** after a reveal puts the question context, your choice, observed evidence and a practice prompt on the clipboard. Paste it into a model to discuss the tradeoff. **Capture → Copy board for coach** does the same for your own linked final board, omitting account, match, recording and file identifiers. A linked match currently has no reliable patch field. Confirm the patch before comparing it with a snapshot.
@@ -244,7 +260,7 @@ Press **Hide what’s next** below the video to rethink a game without knowing h
 - **Hide again** hides a round you already revealed, and everything after it.
 - **Review with AI** and **Copy request** include what you wrote, marked as your reasoning, and ask the AI not to give away anything that is still hidden. The AI can read the whole game, so this relies on it following that request. Earlier talk about the game stays covered until you ask for it, and so does what you write while it is open. A message you were writing is put aside when you hide a round it could mention, and comes back once that round is revealed.
 
-Press **Review with AI** below the video. The chat runs through Claude Code or Codex on this computer, with the account you are signed in to there. It needs no API key, and it counts toward that plan's limits. If the app runs on an API key or another provider instead of a plan, a line in the message box says that answers may cost money. Pick the app under the message box. If you switch, the conversation carries on in the other one.
+Open **Events** below the video and press **Review … with AI**. The chat runs through Claude Code or Codex on this computer, with the account you are signed in to there. It needs no API key, and it counts toward that plan's limits. If the app runs on an API key or another provider instead of a plan, a line in the message box says that answers may cost money. Pick the app under the message box. If you switch, the conversation carries on in the other one.
 
 - Each message is sent with the moment the video is at, so “here” means what you are looking at.
 - Times in the answers move the video. **Looked at** lists the frames the AI opened.

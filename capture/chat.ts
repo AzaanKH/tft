@@ -7,6 +7,8 @@ import { ALL_GAMES, CHAT_APP_NAME, type Chat, type ChatApp, type ChatAppId, type
 import { clock, roundAt } from '../src/film/timeline';
 import { reason, runWith, type Run, type Server } from './apps';
 import { CHAT_CLIS } from './chatApps';
+import { createGuided } from './guided';
+import type { rankedReference } from './guideEvidence';
 import type { RecordingStore, SavedChat } from './store';
 
 /** A running AI app: `onLine` gets each line it prints, `done` settles once it has exited. */
@@ -108,6 +110,8 @@ const RETRY_MS = 2_000;
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export interface ChatOptions {
+  guideDir?: string;
+  reference?: () => ReturnType<typeof rankedReference> | undefined;
   store: RecordingStore;
   coach: () => Promise<Server>;
   gameRunning: () => boolean;
@@ -121,7 +125,8 @@ export interface ChatOptions {
  * signed in on this computer. Hexline keeps the text; the app keeps its own copy
  * with the frames it saw, and continues that one while it exists.
  */
-export function createChats({ store, coach, gameRunning, env = chatEnv(process.env), run = runWith(env, os.homedir()), start = startWith(env) }: ChatOptions) {
+export function createChats({ store, coach, gameRunning, guideDir, reference, env = chatEnv(process.env), run = runWith(env, os.homedir()), start = startWith(env) }: ChatOptions) {
+  const guided = createGuided({ store, coach, gameRunning, start, guideDir, reference });
   const live = new Map<string, Live>();
   const problems = new Map<string, string>();
   const unsaved = new Map<string, Unsaved>();
@@ -292,12 +297,12 @@ export function createChats({ store, coach, gameRunning, env = chatEnv(process.e
   }));
 
   const close = async () => {
-    await Promise.all([...live.keys()].map(halt));
+    await Promise.all([guided.close(), ...[...live.keys()].map(halt)]);
     // One last chance for what another program is in the way of.
     for (let i = 0; i < 12 && ![...unsaved.keys()].map(keep).every(Boolean); i += 1) await new Promise((resolve) => setTimeout(resolve, 250));
   };
 
-  return { get, send, halt, stop, clear, apps, close };
+  return { get, send, halt, stop, clear, apps, close, guided };
 }
 
 export type Chats = ReturnType<typeof createChats>;

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Legal } from '../Legal';
 import { LearnView } from '../learn/LearnView';
 import { boardsOf } from './engine';
 import { ExplorerView } from './ExplorerView';
@@ -12,7 +13,7 @@ export type LabSection = 'learn' | 'explorer' | 'lobby';
 function Page({ active, children }: { active: boolean; children: ReactNode }) {
   const [visited, setVisited] = useState(active);
   useEffect(() => { if (active) setVisited(true); }, [active]);
-  return active || visited ? <main hidden={!active} className="lab-scroll">{children}</main> : null;
+  return active || visited ? <main hidden={!active} className="lab-scroll">{children}<Legal /></main> : null;
 }
 
 export function LabArea({ section, compare }: { section: LabSection | null; compare?: { recording: string } }) {

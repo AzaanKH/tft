@@ -117,3 +117,4 @@
   .duel-units .unit-icon { flex-basis: 52px; }
   .result-heading { flex-wrap: wrap; }
 }
+.practice-empty .practice-empty__open { display: flex; flex-wrap: wrap; gap: 8px; }

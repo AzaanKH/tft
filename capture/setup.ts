@@ -2,6 +2,7 @@ import path from 'node:path';
 import { clientFromEnv } from '../kb/riotClient';
 import { createApps } from './apps';
 import { createChats } from './chat';
+import { referenceFrom } from './guideEvidence';
 import { claim } from './claim';
 import { duration, ffmpegVersion, filmstrip, meanLuma, probeEncoder, remuxToMp4, startRecording, thumbnail, unitPicture } from './ffmpeg';
 import { findMatch, otherBoards } from './link';
@@ -64,6 +65,7 @@ export async function createCapture(root: string, recordingsDir = path.join(root
     linkerProblem,
   }, path.join(root, 'data', 'capture-settings.json'));
   const apps = createApps(root);
-  const chats = createChats({ store, coach: apps.server, gameRunning: () => service.state().gameRunning });
+  const chats = createChats({ store, coach: apps.server, gameRunning: () => service.state().gameRunning,
+    guideDir: path.join(root, 'data', 'guided'), reference: referenceFrom(data) });
   return { service, store, apps, chats };
 }

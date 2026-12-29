@@ -5,10 +5,12 @@ import { useCapture } from '../capture/useCapture';
 import { CopyButton } from '../CopyButton';
 import { useExplorerData } from '../explorer/useExplorerData';
 import { ordinal } from '../explorer/parts';
+import { usePlace, visit } from '../place';
 import type { FilmStart } from '../report/MatchReport';
 import { Controls, useFullscreen } from './Controls';
 import { Events } from './Events';
 import { FinalLineup, GameBar, NoGames } from './GameBar';
+import { GuidedReview } from './GuidedReview';
 import { cutAt, findRound, laterRounds } from './hidden';
 import { useLit } from './Landscape';
 import { ReviewChat } from './ReviewChat';
@@ -39,6 +41,8 @@ export function FilmRoom({ recordingId, onSelect, start, onCapture }: {
 }) {
   const { connection } = useCapture();
   const [hide, setHide] = useState(remembered);
+  const guided = usePlace<boolean>('guided') ?? Boolean(start?.guided);
+  const setGuided = (on: boolean) => visit({ guided: on, step: undefined });
   /** The game that has been shown to its end although the rest of a game is hidden. */
   const [ended, setEnded] = useState<string>();
   const onHide = (on: boolean) => {
@@ -52,13 +56,15 @@ export function FilmRoom({ recordingId, onSelect, start, onCapture }: {
   const state = connection.status === 'online' ? connection.snapshot.state : undefined;
   return (
     <>
-      <GameBar film game={game} games={games} onSelect={onSelect} hideResults={(id) => hide && ended !== id} />
-      <Game key={`${game.id} ${game.read?.status === 'done' && game.read.version}`} game={game} busy={Boolean(state?.gameRunning || state?.current)} hide={hide} onHide={onHide} onEnded={setEnded} start={start?.recording === game.id ? start : undefined} />
+      <GameBar film game={game} games={games} onSelect={onSelect} hideResults={(id) => guided || (hide && ended !== id)} />
+      <Game key={`${game.id} ${game.read?.status === 'done' && game.read.version}`} game={game} guided={guided} onGuide={setGuided} busy={Boolean(state?.gameRunning || state?.current)} hide={hide} onHide={onHide} onEnded={setEnded} start={start?.recording === game.id ? start : undefined} />
     </>
   );
 }
 
 interface GameProps {
+  guided: boolean;
+  onGuide: (guided: boolean) => void;
   game: RecordingMeta;
   start?: FilmStart;
   busy: boolean;
@@ -73,13 +79,14 @@ function Game(props: GameProps) {
   const { game } = props;
   const { timeline, error } = useTimeline(game);
   if (timeline && !timeline.rounds.length) return <p className="empty">No rounds could be read from this video.</p>;
+  if (timeline && props.guided) return <GuidedReview id={game.id} timeline={timeline} busy={props.busy} onExit={() => props.onGuide(false)} />;
   return timeline ? <Film {...props} timeline={timeline} />
     : <p className="empty" role={error ? 'alert' : 'status'}>{error ? `This game's timeline could not be opened: ${error}` : 'Opening the game…'}</p>;
 }
 
 type View = 'events' | 'lobby' | 'units' | 'chat';
 
-function Film({ game, timeline, start, busy, hide, onHide, onEnded }: GameProps & { timeline: Timeline }) {
+function Film({ game, timeline, start, busy, hide, onHide, onEnded, onGuide }: GameProps & { timeline: Timeline }) {
   const { match } = game;
   const video = useRef<HTMLVideoElement>(null);
   const all = timeline.rounds;
@@ -271,7 +278,7 @@ function Film({ game, timeline, start, busy, hide, onHide, onEnded }: GameProps 
           {toggle('gold', 'Gold')}
           {!open && <button id="film-open-events" type="button" className="button button--plain" onClick={() => show('events')}>Events</button>}
           <CopyButton label="Copy request" text={request} />
-          {!open && <button id="film-open-chat" type="button" className="button button--primary" onClick={discuss}>Review with AI</button>}
+          {!open && <button className="button button--primary" onClick={() => onGuide(true)}>Guided review</button>}
         </div>
       </div>
 

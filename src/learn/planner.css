@@ -1,0 +1,69 @@
+/* The team planner: the comp on its board, then what goes on whom. */
+.practice .plan :is(ul, ol, dl, dd) { margin: 0; padding: 0; list-style: none; }
+.practice .plan > section { margin-top: 44px; }
+.practice .plan h2 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -.02em; }
+.practice .plan .plan-fine { max-width: 92ch; margin: 16px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+
+.plan-comps { display: flex; flex-wrap: wrap; gap: 4px; }
+.practice .plan-comps button { display: flex; align-items: center; gap: 8px; padding: 4px 13px 4px 4px; border: 0; border-radius: 12px; background: none; color: var(--muted); font-size: 14px; font-weight: 600; }
+.practice .plan-comps button:hover { color: var(--ink); background: color-mix(in oklab, var(--ink) 8%, transparent); }
+.practice .plan-comps [aria-pressed="true"] { background: color-mix(in oklab, var(--accent) 26%, transparent); color: var(--ink); }
+.plan-comps .unit-icon__art { border-radius: 9px; }
+.plan-comps i { display: grid; place-items: center; width: 30px; height: 30px; border: 1px dashed var(--edge); border-radius: 9px; }
+
+.plan-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 620px); align-items: start; gap: 24px clamp(28px, 4vw, 72px); margin-top: 26px; }
+.practice .plan-lead { max-width: 46ch; margin: 14px 0 20px; color: var(--ink); font-size: 18px; line-height: 1.4; }
+.practice .plan .plan-traits { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 22px; }
+.plan-traits li { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 600; }
+.practice .plan .plan-partners { margin-top: 26px; }
+.practice .plan .plan-partners h2 { font-size: 16px; color: var(--muted); font-weight: 600; letter-spacing: 0; }
+.plan-partners ul { display: flex; flex-wrap: wrap; gap: 8px; }
+.plan-partners li { margin-top: 10px; }
+.practice .plan-partners button { padding: 0; border: 0; background: none; }
+.plan-partners .unit-icon { width: 64px !important; }
+.plan-partners button:hover .unit-icon__art { background: var(--hover); translate: 0 -2px; }
+.plan-edit { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; min-height: 42px; margin-top: 14px; }
+.plan-edit .search { flex-basis: 320px; }
+
+.practice .plan .plan-holders { display: grid; gap: 12px; margin-top: 18px; }
+.plan-holder { display: grid; grid-template-columns: 92px 250px minmax(0, 1fr); align-items: start; gap: 16px 26px; padding: 20px 22px; border-radius: 22px; background: var(--surface); }
+.plan-holder .unit-icon__art { border-width: 3px; border-radius: 20px; }
+/* Side by side, so a champion takes one glance and not a scroll. */
+.plan-holder .item-groups { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px 30px; }
+.practice .plan-build h3 { margin: 0 0 10px; font-size: 20px; font-weight: 700; line-height: 1; letter-spacing: -.015em; }
+.plan-build ul { display: flex; gap: 12px; }
+.plan-build li > .item-icon { display: grid; border-radius: 12px; }
+/* The two components, below the item they make. */
+.plan-build li > span:last-child:not(.item-icon) { display: flex; justify-content: center; gap: 4px; margin-top: 6px; }
+.practice .plan-build p { margin: 12px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.practice .plan-build .text-button { display: inline; padding: 0; color: var(--accent); font-size: 13px; font-weight: 600; }
+
+/* The one answer about waiting. */
+.practice .plan > .plan-slam { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 18px clamp(28px, 5vw, 90px); margin-top: 52px; }
+.practice .plan .plan-slam h2 { font-size: clamp(34px, 4.2vw, 60px); font-weight: 750; font-stretch: 85%; line-height: 1; letter-spacing: -.035em; text-wrap: balance; }
+.plan-slam dl { display: flex; gap: 40px; }
+.plan-slam dl div { display: flex; flex-direction: column; width: 150px; }
+.plan-slam dd { font-size: 72px; font-weight: 750; font-stretch: 85%; line-height: .9; letter-spacing: -.05em; }
+.plan-slam div:last-child dd { color: var(--two); }
+.plan-slam dt { margin-top: 10px; color: var(--muted); font-size: 15px; line-height: 1.3; }
+.practice .plan-slam p { grid-column: 1 / -1; max-width: 100ch; margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
+
+.plan-augment-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 24px clamp(28px, 4vw, 72px); margin-top: 16px; }
+.practice .plan-augment-lists h3 { margin: 0; font-size: 18px; font-weight: 650; }
+.practice .plan-augment-lists p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+.plan-augment-lists a { color: var(--accent); font-weight: 600; }
+.practice .plan .plan-augments { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px 16px; margin-top: 14px; }
+.plan-augments li { display: flex; align-items: center; gap: 11px; }
+.plan-augments img { width: 42px; height: 42px; flex: none; object-fit: contain; }
+.plan-augments b { display: block; font-size: 15px; font-weight: 600; line-height: 1.2; }
+.plan-augments small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; line-height: 1.25; }
+
+@media (max-width: 1100px) {
+  .plan-head { grid-template-columns: minmax(0, 1fr); }
+  .plan-board { max-width: 620px; }
+  .plan-holder { grid-template-columns: 72px minmax(0, 1fr); }
+  .plan-holder > .unit-icon, .plan-holder > .unit-icon .unit-icon__art { width: 72px !important; }
+  .plan-holder > .unit-icon .unit-icon__art { height: 72px !important; }
+  .plan-holder .item-groups { grid-column: 1 / -1; }
+  .practice .plan > .plan-slam { grid-template-columns: minmax(0, 1fr); }
+}

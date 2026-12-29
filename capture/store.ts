@@ -42,7 +42,7 @@ const inUse = (error: unknown) => ['EBUSY', 'EPERM', 'EACCES'].includes((error a
 const blocked = (file: string) => new Error(`Another program is using ${path.basename(file)} in your recordings folder.`);
 
 /** Reads something the player wrote. A file that cannot be read is not the same as none, or the next save would replace all of it. */
-function readOwn<T>(file: string, what: string, valid: (x: unknown) => x is T): T | undefined {
+export function readOwn<T>(file: string, what: string, valid: (x: unknown) => x is T): T | undefined {
   if (!existsSync(file)) return undefined;
   try {
     const found: unknown = JSON.parse(readFileSync(file, 'utf8'));
@@ -50,11 +50,11 @@ function readOwn<T>(file: string, what: string, valid: (x: unknown) => x is T): 
   } catch (error) {
     if (inUse(error)) throw blocked(file);
   }
-  throw new Error(`${what} could not be read, so Hexline left the file as it is. To start over, move ${path.basename(file)} out of your recordings folder.`);
+  throw new Error(`${what} could not be read, so Hexline left the file as it is. To start over, move ${path.basename(file)} out of ${path.basename(path.dirname(file))}.`);
 }
 const PAUSE = new Int32Array(new SharedArrayBuffer(4));
 /** In one step, so that whatever goes wrong the file is either as it was or complete. */
-function writeOwn(file: string, content: object): void {
+export function writeOwn(file: string, content: object): void {
   const next = `${file}.new`;
   try {
     writeFileSync(next, JSON.stringify(content, null, 2));
@@ -69,7 +69,7 @@ function writeOwn(file: string, content: object): void {
   } catch (error) { throw inUse(error) ? blocked(file) : error; }
 }
 /** Along with what a save that failed left beside it. Nothing reads that, so it stops nothing. */
-function removeOwn(file: string): void {
+export function removeOwn(file: string): void {
   try { rmSync(file, { force: true }); }
   catch (error) { throw inUse(error) ? blocked(file) : error; }
   try { rmSync(`${file}.new`, { force: true }); } catch { /* the next save writes over it */ }

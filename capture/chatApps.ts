@@ -116,6 +116,8 @@ export const CHAT_CLIS: Record<ChatAppId, ChatCli> = {
         `mcp_servers.${NAME}.command=${toml(command)}`, `mcp_servers.${NAME}.args=${toml(args)}`,
         // Its tools only read, and there is nobody at a terminal to ask.
         `mcp_servers.${NAME}.default_tools_approval_mode="approve"`,
+        // Without these it starts answering before the coach is up, and says that it cannot see the video.
+        `mcp_servers.${NAME}.required=true`, `mcp_servers.${NAME}.startup_timeout_sec=60`,
       ].flatMap((setting) => ['-c', setting]),
       ...(session ? ['resume', session] : []), '-',
     ],

@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CaptureSnapshot, RecordingMeta, Timeline } from '../capture/api';
 import { fixture } from '../learn/fixture';
+import { resetPlace } from '../place';
 import { FilmRoom } from './FilmRoom';
 import { boxes } from './useDraft';
 import { queues } from './useNotes';
@@ -55,7 +56,9 @@ describe('hiding what happens next in the Film room', () => {
         : url.endsWith('/apps') ? [{ id: 'codex' }] : url.endsWith('/lessons') ? [] : url.endsWith('/chat') ? { messages: [] } : data));
     }));
   });
-  afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); resetPlace(); });
+  /** The chat opens from the events. */
+  const chat = () => { press('Events'); press(/^Review .* with AI$/); };
 
   const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }), { detail: 1 });
   /** Both the playback controls and the question have one. */
@@ -210,7 +213,7 @@ describe('hiding what happens next in the Film room', () => {
     const note = (stage: string, value: string) => fireEvent.change(screen.getByRole('textbox', { name: `What you would do in ${stage}` }), { target: { value } });
     const message = () => screen.getByLabelText('Message') as HTMLTextAreaElement;
     note('4-3', 'Roll to 50.');
-    press('Review with AI');
+    chat();
     await settle();
     note('4-3', 'Level first.');
     expect(message().value).toMatch(/“Level first\.” $/);
@@ -239,7 +242,7 @@ describe('hiding what happens next in the Film room', () => {
     const { container } = await open();
     const message = () => screen.getByLabelText('Message') as HTMLTextAreaElement;
     const type = (value: string) => fireEvent.change(message(), { target: { value } });
-    press('Review with AI');
+    chat();
     await settle();
     revealAndGo('4-3');
     revealAndGo('4-5');
@@ -267,7 +270,7 @@ describe('hiding what happens next in the Film room', () => {
 
   it('takes away only the message that was sent', async () => {
     await open();
-    press('Review with AI');
+    chat();
     await settle();
     const usual = vi.mocked(fetch).getMockImplementation()!;
     const answers: (() => void)[] = [];
@@ -462,7 +465,7 @@ describe('hiding what happens next in the Film room', () => {
     press('Previous round');
     expect(document.querySelector('.next q')!.textContent).toBe('Save.');
     pick('4-3');
-    press('Review with AI');
+    chat();
     await settle();
     expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toBe("Let's go over round 4-3. My own reasoning, written before I revealed it: “Roll to 50.” ");
     next();
@@ -506,7 +509,7 @@ describe('hiding what happens next in the Film room', () => {
   it('keeps messages and what they could mention while the player is on another page', async () => {
     const first = await open();
     const message = () => screen.getByLabelText('Message') as HTMLTextAreaElement;
-    press('Review with AI');
+    chat();
     await settle();
     press('Reveal 4-3');
     fireEvent.change(message(), { target: { value: 'I lost 13.' } });
@@ -514,7 +517,7 @@ describe('hiding what happens next in the Film room', () => {
     fireEvent.change(message(), { target: { value: 'Should I roll?' } });
     first.unmount();
     const { container } = await open();
-    press('Review with AI');
+    chat();
     await settle();
     expect(message().value).toBe('Should I roll?');
     expect(container.innerHTML).not.toMatch(/I lost 13/);
@@ -533,7 +536,7 @@ describe('hiding what happens next in the Film room', () => {
     });
     const message = () => screen.getByLabelText('Message') as HTMLTextAreaElement;
     const type = (value: string) => fireEvent.change(message(), { target: { value } });
-    const visit = async () => { const view = await open(); press('Review with AI'); await settle(); return view; };
+    const visit = async () => { const view = await open(); chat(); await settle(); return view; };
 
     let view = await visit();
     press('Show it anyway');
@@ -600,7 +603,7 @@ describe('hiding what happens next in the Film room', () => {
     vi.mocked(fetch).mockImplementation(async (url, init) => (down && !init && String(url).endsWith('/notes') ? new Response('{"4-3":19}', { status }) : usual(url, init)));
     await open(50, false);
     expect(screen.getByRole('alert').textContent).toContain('a review leaves them out');
-    press('Review with AI');
+    chat();
     await settle();
     const message = () => screen.getByLabelText('Message') as HTMLTextAreaElement;
     expect(message().value).not.toContain('My plan.');
@@ -631,7 +634,7 @@ describe('hiding what happens next in the Film room', () => {
 
   it('takes away the message that was sent, not another with the same words', async () => {
     await open();
-    press('Review with AI');
+    chat();
     await settle();
     const message = () => screen.getByLabelText('Message') as HTMLTextAreaElement;
     const type = (value: string) => fireEvent.change(message(), { target: { value } });

@@ -4,6 +4,7 @@ import { READ_LATE, type RecordingMeta, type Timeline } from '../capture/api';
 import type { ExplorerData } from '../explorer/data';
 import { ItemIcon, ordinal, UnitIcon } from '../explorer/parts';
 import { useExplorerData } from '../explorer/useExplorerData';
+import { Legal } from '../Legal';
 import { gameDate, gameTitle } from '../film/GameBar';
 import { GamesChat, left } from './GamesChat';
 import { compareGames, costLess, costMore, FULL_INTEREST, isKept, ROLLS_AT, sharedRounds, type Fight, type Lens, type Played, type StageLoss } from './habits';
@@ -62,7 +63,7 @@ export function AcrossGames({ games: all, onOpen, onWatch, children }: { childre
     const compared = compareGames(played);
     return { ...compared, rounds: sharedRounds(compared.fights) };
   }, [played]);
-  const page = (content: ReactNode, beside?: ReactNode) => <div className="habits-page"><main className="report"><div className="report-page">{children}{content}</div></main>{beside}</div>;
+  const page = (content: ReactNode, beside?: ReactNode) => <div className="habits-page"><main className="report"><div className="report-page">{children}{content}</div><Legal /></main>{beside}</div>;
   if (!played) return page(<p className="empty" role="status">Opening your games…</p>);
   const missing = games.length - played.length;
   const again = missing > 0 && <p role="alert">{many(missing, 'game')} could not be opened. <button type="button" className="text-button" onClick={() => setTries(tries + 1)}>Try again</button></p>;

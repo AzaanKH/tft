@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CaptureSnapshot, RecordingMeta, RosterUnit, Timeline } from '../capture/api';
 import { fixture } from '../learn/fixture';
+import { resetPlace } from '../place';
 import { FilmRoom } from './FilmRoom';
 import { groundPath, healthPath, roomyLabels } from './Landscape';
 import { leveledTo, placeByHealth, roundAt, standings } from './timeline';
@@ -136,7 +137,7 @@ describe('Film room', () => {
     Element.prototype.scrollIntoView = () => {};
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(timeline))));
   });
-  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); resetPlace(); });
 
   const recording = (read?: RecordingMeta['read']): RecordingMeta => ({
     id: 'a', file: 'a.mp4', startedAt: 0, encoder: 'h264_nvenc', monitor: 0, trigger: 'auto', status: 'unmatched', read,
@@ -381,7 +382,8 @@ describe('Film room', () => {
     await act(async () => {});
     expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url)).filter((url) => url.startsWith('/api'))).toEqual(['/api/recordings/a/timeline', '/api/recordings/a/filmstrip', '/api/recordings/a/units', '/api/recordings/a/notes']);
     pick('4-3');
-    press('Review with AI');
+    press('Events');
+    press(/^Review .* with AI$/);
     await act(async () => {});
     expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toBe("Let's go over round 4-3. ");
     expect(screen.getByText('At 1:30, round 4-3')).toBeTruthy();
@@ -412,10 +414,11 @@ describe('Film room', () => {
     expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toBe('About 4-3');
     expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Review with AI' }));
     press('Close panel');
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Review with AI' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Events' }));
     // Hexline wrote that message, so it follows the player to another round.
     pick('5-3');
-    press('Review with AI');
+    press('Events');
+    press(/^Review .* with AI$/);
     expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toBe("Let's go over round 5-3. ");
   });
 

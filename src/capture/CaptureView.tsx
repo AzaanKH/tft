@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CopyButton } from '../CopyButton';
+import { Legal } from '../Legal';
 import { Check, Circle, Clapperboard, Clock, Link2, LoaderCircle, MonitorPlay, Play, ScanText, Square, Trash2, TriangleAlert, X } from 'lucide-react';
 import type { ExplorerData } from '../explorer/data';
 import { ordinal, UnitIcon } from '../explorer/parts';
@@ -25,6 +26,7 @@ export function CaptureView({ onOpenFilm }: { onOpenFilm: (id: string) => void }
           {connection.status === 'connecting' && <p className="empty" role="status">Connecting to the recorder…</p>}
           {connection.status === 'online' && <Online snapshot={connection.snapshot} call={call} data={data} onOpenFilm={onOpenFilm} />}
         </div>
+        <Legal />
       </main>
     </>
   );

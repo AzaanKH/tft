@@ -25,7 +25,8 @@ export function boardsOf(data: ExplorerData): Board[] {
 }
 
 export type Filter =
-  | { kind: 'unit'; id: number; minStar: number; item?: number; exclude?: boolean }
+  /** `items` are all held by one copy. The same item twice means two of them. */
+  | { kind: 'unit'; id: number; minStar: number; items?: number[]; exclude?: boolean }
   /** Trait active at tier `minTier` or higher. */
   | { kind: 'trait'; id: number; minTier: number; exclude?: boolean }
   /** Item held by any unit on the board. */
@@ -40,11 +41,22 @@ export interface Scope {
 
 export const OPEN_SCOPE: Scope = { minTier: -1, minLevel: 0, maxLevel: 99 };
 
+/** Takes `taken` out of `items`, or gives nothing when one is missing. */
+export function without(items: number[], taken: number[]): number[] | undefined {
+  const left = [...items];
+  for (const item of taken) {
+    const at = left.indexOf(item);
+    if (at < 0) return;
+    left.splice(at, 1);
+  }
+  return left;
+}
+
 function holds(board: Board, f: Filter): boolean {
   switch (f.kind) {
     case 'unit':
       return board.units.some(([u, star, items]) =>
-        u === f.id && star >= f.minStar && (f.item === undefined || items.includes(f.item)));
+        u === f.id && star >= f.minStar && (!f.items || without(items, f.items) !== undefined));
     case 'trait':
       return board.traits.some(([t, , tier]) => t === f.id && tier >= f.minTier);
     case 'item':
@@ -102,6 +114,10 @@ export interface Row extends Summary {
   share: number;
   /** avg minus the selection's own average: negative finishes better. */
   delta: number;
+  /** The 95% margin of `delta`, when it is not that of `avg`. */
+  noise?: number;
+  /** Whether `delta` is a difference to go by, when that takes more than leaving the margin. */
+  clear?: boolean;
 }
 
 function rowsFrom(groups: Map<string, Board[]>, total: number, base: Summary): Row[] {

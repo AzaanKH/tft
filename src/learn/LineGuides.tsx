@@ -68,8 +68,8 @@ function Finishes({ stats, names, note }: { stats: GuideStats; names: string; no
   </section>;
 }
 
-export function LineGuides({ data, boards, id, select, practice }: {
-  data?: ExplorerData; boards: Board[]; id: string; select: (id: string) => void; practice: (line: Line) => void;
+export function LineGuides({ data, boards, id, select, practice, plan }: {
+  data?: ExplorerData; boards: Board[]; id: string; select: (id: string) => void; practice: (line: Line) => void; plan: (line: Line) => void;
 }) {
   const guide = guides.find(g => g.id === id) ?? guides[0];
   const stats = useMemo(() => data && guideStats(data, boards, guide), [data, boards, guide]);
@@ -90,6 +90,7 @@ export function LineGuides({ data, boards, id, select, practice }: {
         <h1>{guide.title}</h1>
         <p>{guide.pace}</p>
         <button className="button button--primary" onClick={() => practice(guide.practice)}>Practice this line <ArrowRight size={16}/></button>
+        <button className="button guide-plan" onClick={() => plan(guide.practice)}>Items and augments</button>
       </div>
       <div className="guide-team">
         <ul className="guide-core" aria-label="Core units and their items">{guide.core.map(([name, items]) => <Champion key={name} data={data} name={name} items={items}/>)}</ul>

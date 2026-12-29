@@ -3,6 +3,7 @@ import { CaptureView } from './capture/CaptureView';
 import { ConnectAi } from './connect/ConnectDialog';
 import { LabArea, type LabSection } from './explorer/LabArea';
 import { FilmRoom } from './film/FilmRoom';
+import { usePlace, visit } from './place';
 import { MatchReport, type FilmStart } from './report/MatchReport';
 
 type Section = 'film' | 'report' | 'capture' | LabSection;
@@ -16,25 +17,29 @@ const SECTIONS: [Section, string][] = [
   ['capture', 'Capture'],
 ];
 
-export function App() {
-  const [section, setSection] = useState<Section>('learn');
+interface Page {
+  section: Section;
   /** The game that Film room and Match report show. */
-  const [recordingId, setRecordingId] = useState<string>();
+  recordingId?: string;
   /** Match report shows what your games have in common. */
-  const [across, setAcross] = useState(false);
+  across?: boolean;
   /** Where another page asked Film room to open. */
-  const [start, setStart] = useState<FilmStart>();
+  start?: FilmStart;
+}
+const HOME: Page = { section: 'learn' };
+
+export function App() {
+  const page = usePlace<Page>('page') ?? HOME;
+  const { section, recordingId, across = false, start } = page;
   /** The game that Match report asked Who wins? to open. */
   const [compare, setCompare] = useState<{ recording: string }>();
-  const go = (next: Section) => {
-    setStart(undefined);
-    setSection(next);
-  };
-  const openFilm = (at: FilmStart) => {
-    setRecordingId(at.recording);
-    setStart(at);
-    setSection('film');
-  };
+  // Another page or game starts outside the guided review, unless it asks for it.
+  const open = (changes: Partial<Page>) => visit({ page: { ...page, ...changes }, guided: undefined, step: undefined });
+  const go = (next: Section) => open({ section: next, start: undefined });
+  const openFilm = (at: FilmStart) => open({ section: 'film', recordingId: at.recording, start: at });
+  /** Another game in the same view, which a guided review stays in. */
+  const select = (id: string) => visit({ page: { ...page, recordingId: id }, step: undefined });
+  const setAcross = (on: boolean) => visit({ page: { ...page, across: on } });
   const lab = section === 'learn' || section === 'explorer' || section === 'lobby' ? section : null;
 
   return (
@@ -52,8 +57,8 @@ export function App() {
       <div className="app-page">
         <LabArea section={lab} compare={compare} />
         {section === 'capture' && <CaptureView onOpenFilm={(id) => openFilm({ recording: id })} />}
-        {section === 'film' && <FilmRoom recordingId={recordingId} onSelect={setRecordingId} start={start} onCapture={() => go('capture')} />}
-        {section === 'report' && <MatchReport recordingId={recordingId} onSelect={setRecordingId} across={across} onAcross={setAcross} onFilm={openFilm} onCompare={(recording) => { setCompare({ recording }); go('learn'); }} onCapture={() => go('capture')} />}
+        {section === 'film' && <FilmRoom recordingId={recordingId} onSelect={select} start={start} onCapture={() => go('capture')} />}
+        {section === 'report' && <MatchReport recordingId={recordingId} onSelect={select} across={across} onAcross={setAcross} onFilm={openFilm} onCompare={(recording) => { setCompare({ recording }); go('learn'); }} onCapture={() => go('capture')} />}
       </div>
     </div>
   );

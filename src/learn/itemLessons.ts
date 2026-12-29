@@ -28,6 +28,16 @@ const recipes: Recipe[] = [
 export const craftables = recipes.map(([, , item]) => item);
 /** The components an item is built from, by name. */
 export const recipeParts = (item: string) => recipes.filter(([, , made]) => made === item).flatMap(([a, b]) => [components[a], components[b]]);
+/** Every item these components make, by name. Those in `lent` sit on units: they join one from the list, never each other. */
+export function itemsFrom(loose: string[], lent: string[] = []) {
+  const count = (list: string[], part: string) => list.filter((i) => i === part).length;
+  return recipes.flatMap(([a, b, item]) => {
+    const [x, y] = [components[a], components[b]];
+    const ok = x === y ? count(loose, x) + Math.min(1, count(lent, x)) > 1 && count(loose, x) > 0
+      : (loose.includes(x) && (loose.includes(y) || lent.includes(y))) || (loose.includes(y) && lent.includes(x));
+    return ok ? [item] : [];
+  });
+}
 export function combine(a: Part, b: Part) {
   return recipes.find(([x, y]) => (a === x && b === y) || (a === y && b === x))![2];
 }
