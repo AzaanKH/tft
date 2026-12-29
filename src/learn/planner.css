@@ -38,6 +38,21 @@
 .practice .plan-build p { margin: 12px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
 .practice .plan-build .text-button { display: inline; padding: 0; color: var(--accent); font-size: 13px; font-weight: 600; }
 
+/* Items a game hands out: who wants which. */
+.plan-special { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); align-items: start; gap: 28px clamp(28px, 4vw, 64px); margin-top: 16px; }
+.plan-special table { width: 100%; border-collapse: collapse; }
+.practice .plan-special :is(thead th, h3) { margin: 0; padding: 0 0 10px; color: var(--muted); font-size: 15px; font-weight: 600; text-align: left; }
+.plan-special :is(tbody th, td) { padding: 7px 22px 7px 0; vertical-align: middle; }
+.plan-special tbody th { width: 170px; text-align: left; }
+.plan-special tbody th > span:last-child { display: inline-block; max-width: 90px; margin-left: 12px; font-size: 16px; font-weight: 650; line-height: 1.15; text-align: left; vertical-align: middle; }
+.plan-special tbody th .unit-icon { vertical-align: middle; }
+.plan-special td ul { display: flex; flex-wrap: wrap; gap: 7px; }
+.plan-special td li, .plan-special td .item-icon { display: block; border-radius: 11px; }
+.plan-special [data-verdict="better"] { box-shadow: 0 0 0 3px var(--good); }
+.plan-special [data-verdict="worse"] { box-shadow: 0 0 0 3px var(--bad); }
+.practice .plan-special td p { margin: 0; color: var(--muted); font-size: 14px; }
+.practice .plan .plan-emblems { display: grid; gap: 12px; }
+
 /* The one answer about waiting. */
 .practice .plan > .plan-slam { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 18px clamp(28px, 5vw, 90px); margin-top: 52px; }
 .practice .plan .plan-slam h2 { font-size: clamp(34px, 4.2vw, 60px); font-weight: 750; font-stretch: 85%; line-height: 1; letter-spacing: -.035em; text-wrap: balance; }
@@ -65,5 +80,6 @@
   .plan-holder > .unit-icon, .plan-holder > .unit-icon .unit-icon__art { width: 72px !important; }
   .plan-holder > .unit-icon .unit-icon__art { height: 72px !important; }
   .plan-holder .item-groups { grid-column: 1 / -1; }
-  .practice .plan > .plan-slam { grid-template-columns: minmax(0, 1fr); }
+  .practice .plan > .plan-slam, .plan-special { grid-template-columns: minmax(0, 1fr); }
+  .practice .plan .plan-emblems { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 }

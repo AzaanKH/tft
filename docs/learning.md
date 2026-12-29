@@ -77,9 +77,35 @@ The model is pinned to 19.2. Level odds and base bag sizes come from [TFT Academ
 - **Which boards count.** All of them field the champion the comp is built around, and as many of its other champions as leaves 400 boards (or 100 for rare comps), but at least half of them. The page says how many. When fewer than 150 of those boards have a champion with every slot filled, its items come from every board with that champion, and the page says so.
 - **Better, worse or no clear difference.** An item is compared with other full builds on boards of the same level, with the champion at the same star. A plain average would credit an item for boards that were already ahead. An item needs 30 boards, a margin of at most half a place and a difference outside a 99% margin. With 95%, one or two of the thirty items on each champion would be called wrong by chance.
 - **Slam or wait.** For every champion that usually ends up full, two comparisons at the same level and star: another item in the last slot against the usual build, and that slot empty against another item. In the 19.2 games the first cost 0.04 places (±0.03) and the second 0.63 (±0.07). It is one answer for all comps, because a single comp has too few boards with a slot left empty. Final boards don't show when an item was built, and a player with an empty slot often got fewer items, so part of that gap is not about waiting.
+- **Radiants, artifacts and emblems.** Radiants and artifacts are counted on every board with the champion, as one comp has too few. They come in order of use, from ten boards up, and only those that pass the same test as other items get a green or red edge. Emblems come from the comp's own boards.
 - **Augments.** TFT Academy's picks were read from its comp pages on December 29, 2026 and are kept by hand in `src/learn/augmentPicks.ts`. The second list matches what an augment hands out with the comp's items and with traits that three or more of its champions share. Riot leaves augments out of match history, so neither list comes with results.
 
 The planner shows no average placement for a comp. Boards that field all nine champions had to survive long enough to reach level 9, so big comps would always look best.
+
+## Emblems
+
+**Learn → Emblems** goes from emblems to comps. Click up to five emblems, two of the same if you have them, and it lists the comps that use the most of them: the usual team, who wears each emblem and the trait level it reaches. **Open in team planner** takes the comp there. With nothing picked, the page lists every emblem with the comps that play it.
+
+- **A comp** is named after the champion with the most damage items on a board. Items count as damage or defence by their components.
+- **When an emblem counts.** Only when its trait would have been a step lower without it. An emblem on a board that had the trait anyway, or never reached it, was just an item. K/DA adds up stars, so its emblem is worth the stars of its wearer.
+- **When a comp uses it.** On at least 20 of its boards and 2% of them, or 10 boards for a second copy. A comp is said to use several at once when at least five boards did. Otherwise the page says that no comp does.
+- **Better or worse** compares the boards that used as many of your emblems at once as the comp is listed for with the same comp without them, at the same level and with its carry at the same star. Comps are not compared with each other: one that rerolls a cheap champion stays on a low level by choice, so it would look better than it is.
+
+### Three random emblems
+
+The Trait Tree gives three random emblems. In a test with 400 random hands, only one had a comp that really used all three, so there is mostly nothing to look up. When no comp used all of your emblems at once, the page looks at where they would fit instead:
+
+- **Room for an emblem.** Hexline takes the emblems off every real board, counts its traits and checks whether yours would have raised one. If not, it counts how many champions of the trait were missing. K/DA counts stars, taken as two for each champion.
+- **The order.** Comps are sorted by how many champions they are short of using all of your emblems, on average over their boards. The team shown comes from the boards with the most room, and the traits and missing champions beside it are counted on that team. Carries of nearly the same team count as one comp, and the page names the others.
+- **Was it right?** Checked on the 19.2 players who wore three different emblems: at the same level, those on one of the first two comps for their emblems finished 0.26 places better (±0.20) than everyone else. For all five comps it was 0.18 (±0.19), which is not a clear difference. So the order is a hint about what fits, not a ranking of strength.
+- **Using all three.** Of the boards that wore three emblems, whichever they were, those where all three raised a trait finished 0.38 places better (±0.19) at the same level than those where two did. That compares players' own choices, so it doesn't prove that a third emblem is what helped.
+- **Deal me a Trait Tree** gives you a random hand to practice with.
+
+**By comp** turns the list around: every comp with the emblems that would raise a trait on at least 60% of its boards. Look for the row with the most of yours.
+
+The rosters come from the same file as [Who wins?](#who-wins). Without it (`npm run kb -- strength`), this part and **By comp** are missing.
+
+Emblems stays open during a game, like Explorer: you look up stats from ranked games that were played before. Hexline never reads your emblems from the game.
 
 ## Line guides
 
@@ -195,7 +221,7 @@ These thresholds are exercise design choices. They make an answer readable and r
 
 ## While you are in a game
 
-Riot does not allow an app to help with a game while it is played. When Hexline sees that you are in one, Learn waits until it is over and then opens again as you left it. The [line guides](#line-guides) and the [team planner](#team-planner) stay open, as they say the same whatever happens in your game. **Review with AI** and the tools for connected AI apps wait too. In a browser without the capture service, Hexline cannot tell that you are playing.
+Riot does not allow an app to help with a game while it is played. When Hexline sees that you are in one, Learn waits until it is over and then opens again as you left it. The [line guides](#line-guides), the [team planner](#team-planner) and [Emblems](#emblems) stay open, as they only look up what was known before your game. **Review with AI** and the tools for connected AI apps wait too. In a browser without the capture service, Hexline cannot tell that you are playing.
 
 ## Using an LLM
 

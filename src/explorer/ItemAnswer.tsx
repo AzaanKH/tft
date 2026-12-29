@@ -1,6 +1,7 @@
 import { Plus, X } from 'lucide-react';
 import type { Choice, Choices, Verdict } from './choices';
 import type { ExplorerData } from './data';
+import { itemLabel } from '../learn/matchup';
 import { ItemIcon, UnitIcon, pct } from './parts';
 
 const GROUPS: { verdict: Verdict; name: string }[] = [
@@ -13,7 +14,7 @@ const COMMON = .03;
 
 const places = (diff: number) => `${Math.abs(diff).toFixed(2)} places ${diff < 0 ? 'better' : 'worse'}`;
 export const said = (data: ExplorerData, c: Choice) =>
-  `${data.items[c.item].name}: on ${pct(c.share)}, ${c.n.toLocaleString()} boards, ${places(c.gap.diff)} (±${c.gap.ci.toFixed(2)})`;
+  `${itemLabel(data.items[c.item].name)}: on ${pct(c.share)}, ${c.n.toLocaleString()} boards, ${places(c.gap.diff)} (±${c.gap.ci.toFixed(2)})`;
 
 /** Items sorted by how their boards finished, the most used first in each group. */
 export function ItemGroups({ data, items, size = 44, onPick, hide = [], most = 99 }: {
@@ -32,7 +33,7 @@ export function ItemGroups({ data, items, size = 44, onPick, hide = [], most = 9
               <li key={c.item}>
                 <button aria-label={said(data, c)} title={said(data, c)} disabled={!onPick} onClick={() => onPick?.(c.item)}>
                   <ItemIcon data={data} item={c.item} size={size} />
-                  {verdict !== 'same' && <span>{data.items[c.item].name} <b>{Math.abs(c.gap.diff).toFixed(1)}</b></span>}
+                  {verdict !== 'same' && <span>{itemLabel(data.items[c.item].name)} <b>{Math.abs(c.gap.diff).toFixed(1)}</b></span>}
                 </button>
               </li>
             ))}</ul>

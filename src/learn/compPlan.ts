@@ -1,8 +1,9 @@
-import { itemChoices, usualBuilds, waiting, type Choices, type Waiting } from '../explorer/choices';
+import { itemChoices, usualBuilds, waiting, type Choice, type Choices, type Waiting } from '../explorer/choices';
 import type { ExplorerData } from '../explorer/data';
-import { traitBreakpoints, traitRows, unitRows, type Board } from '../explorer/engine';
+import { unitRows, type Board } from '../explorer/engine';
 import type { Augment } from './augments';
 import { unitNamed } from './challenges';
+import { emblemsIn, indexUses, usualTraits, type Role } from './emblemComps';
 import { props } from './hexes';
 
 /** Boards needed before the numbers are about this comp. Rare comps make do with the second. */
@@ -40,6 +41,8 @@ export interface Holder {
   /** The choices come from every board with this champion, as too few of these boards have it full. */
   anywhere: boolean;
 }
+/** What a champion does with the items nobody can build. Too rare to count in one comp, so every board with the champion counts. */
+export interface Special { unit: number; radiant: Choice[]; artifact: Choice[] }
 export interface Plan {
   /** Boards the comp's numbers come from. */
   n: number;
@@ -50,6 +53,9 @@ export interface Plan {
   traits: { trait: number; units: number; share: number }[];
   /** Champions these boards often add. */
   partners: { unit: number; share: number }[];
+  specials: Special[];
+  /** Emblems that raised a trait on these boards. */
+  emblems: Role[];
 }
 
 const everywhere = new WeakMap<Board[], ReturnType<typeof usualBuilds>>();
@@ -75,20 +81,19 @@ export function planFor(data: ExplorerData, boards: Board[], names: string[], le
     const build = anywhere ? buildsAnywhere(data, boards).find((b) => b.unit === unit)?.items ?? items : items;
     return { unit, build, choices: itemChoices(data, pool, unit), anywhere };
   });
-  const need = traitBreakpoints(boards);
-  // Each trait once, at the highest tier that half of the boards reached.
-  const tiers = traitRows(here).map((r) => { const [trait, tier] = r.key.split(':').map(Number); return { trait, tier, n: r.n }; });
-  const traits = [...new Set(tiers.map((t) => t.trait))].flatMap((trait) => {
-    const mine = tiers.filter((t) => t.trait === trait).sort((a, b) => b.tier - a.tier);
-    let reached = 0;
-    for (const { tier, n } of mine) {
-      reached += n;
-      if (reached >= here.length / 2) return [{ trait, units: need.get(`${trait}:${tier}`) ?? 1, share: reached / here.length }];
-    }
-    return [];
-  }).sort((a, b) => b.units - a.units || b.share - a.share);
+  const traits = usualTraits(here, indexUses(data, boards).need);
   const partners = units.filter((r) => !team.includes(+r.key) && r.share >= .15).sort((a, b) => b.share - a.share).slice(0, 8).map((r) => ({ unit: +r.key, share: r.share }));
-  return { n: here.length, shared: near.shared, of: team.length, holders, traits, partners };
+  return { n: here.length, shared: near.shared, of: team.length, holders, traits, partners, specials: specialsFor(data, boards, holders), emblems: emblemsIn(data, boards, here).slice(0, 8) };
+}
+
+/** Radiants and artifacts seen on each holder, the most used first. A handful of boards is no habit. */
+export function specialsFor(data: ExplorerData, boards: Board[], holders: Holder[], least = 10): Special[] {
+  return holders.flatMap(({ unit, anywhere, choices }) => {
+    const { items } = anywhere ? choices : itemChoices(data, boards, unit);
+    const of = (kind: string) => items.filter((c) => data.items[c.item].kind === kind && c.n >= least).slice(0, 5);
+    const special = { unit, radiant: of('radiant'), artifact: of('artifact') };
+    return special.radiant.length || special.artifact.length ? [special] : [];
+  });
 }
 
 /** Whether the last item is worth waiting for, over every champion that usually ends up full. */

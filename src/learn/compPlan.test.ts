@@ -3,7 +3,7 @@ import type { ExplorerData, ExportBoard } from '../explorer/data';
 import { boardsOf } from '../explorer/engine';
 import { augmentPicks } from './augmentPicks';
 import { addTo, isReady, leads, moveIn, paths, readyComp, removeFrom } from './comps';
-import { close, fits, planFor } from './compPlan';
+import { close, fits, planFor, specialsFor } from './compPlan';
 import { destination, type Path } from './openings';
 
 const names = ['Lead', 'Tank', 'Mage', 'Extra', 'Other'];
@@ -41,6 +41,15 @@ describe('the plan', () => {
   it('has nothing to say about a comp nobody plays, or one without a known lead', () => {
     expect(planFor(data, boardsOf(data), ['Mage'], 'Mage')).toBeUndefined();
     expect(planFor(data, boardsOf(data), ['Lead'], 'Nobody')).toBeUndefined();
+  });
+  it('lists radiants and artifacts for whoever holds items, from every board with them', () => {
+    const rare = make([...some(60, [0, 1]), ...some(12, [0, 2]), ...some(3, [0, 3])]);
+    rare.items.push({ id: 'r', name: 'Radiant Bow', kind: 'radiant' }, { id: 'a', name: 'Dawncore', kind: 'artifact' });
+    rare.boards.slice(60, 72).forEach((b) => { b[3] = [[0, 2, [0, 1, 5]]]; });
+    rare.boards.slice(72).forEach((b) => { b[3] = [[0, 2, [0, 1, 6]]]; });
+    const { holders } = planFor(rare, boardsOf(rare), ['Lead', 'Tank'], 'Lead', [50], 50)!;
+    // Three boards with an artifact are no habit.
+    expect(specialsFor(rare, boardsOf(rare), holders)).toMatchObject([{ unit: 0, radiant: [{ item: 5, n: 12 }], artifact: [] }]);
   });
   it('finds augments by what they hand out', () => {
     const give = (name: string, ...gifts: string[]) => ({ id: name, name, text: '', gifts: gifts.map((g) => ({ what: 'item' as const, name: g, count: 1 })) });

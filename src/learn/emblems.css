@@ -1,0 +1,54 @@
+/* From emblems to comps: a tray to pick from, then the comps. */
+.practice .emblems ul { margin: 0; padding: 0; list-style: none; }
+.practice .emblems h2 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -.02em; text-wrap: balance; }
+.practice .emblems h3 { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.1; letter-spacing: -.015em; }
+.practice .emblems p { max-width: 76ch; margin: 6px 0 0; color: var(--muted); font-size: 15px; line-height: 1.45; }
+.practice .emblems > section { margin-top: 44px; }
+.emblem-stand-in { display: grid; place-items: center; background: var(--surface); }
+
+.practice .emblems .emblem-tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px 4px; margin-top: 26px; }
+.practice .emblem-tray button { position: relative; display: grid; justify-items: center; gap: 7px; width: 100%; padding: 8px 2px; border: 0; border-radius: 16px; background: none; color: var(--muted); font-size: 13px; font-weight: 600; line-height: 1.15; }
+.practice .emblem-tray button:not(:disabled):hover { background: color-mix(in oklab, var(--ink) 8%, transparent); color: var(--ink); }
+.practice .emblem-tray [data-held="true"] { background: color-mix(in oklab, var(--accent) 26%, transparent); color: var(--ink); }
+.emblem-tray .item-icon { border-radius: 14px; }
+.emblem-tray b { position: absolute; top: 4px; right: 8px; color: var(--ink); font-size: 15px; }
+.emblem-held { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 18px; }
+.emblem-held .item-icon { border-radius: 7px; }
+
+.practice .emblems .emblem-comps { display: grid; gap: 12px; margin-top: 18px; }
+.emblem-comp { display: grid; grid-template-columns: 92px minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; gap: 16px 26px; padding: 20px 22px; border-radius: 22px; background: var(--surface); }
+.emblem-comp > .unit-icon .unit-icon__art { border-width: 3px; border-radius: 20px; }
+.practice .emblems .emblem-team { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; }
+.practice .emblems .emblem-roles { display: grid; gap: 12px; }
+.emblem-roles li, .plan-emblems li { display: flex; align-items: center; gap: 12px; }
+.emblem-roles .item-icon, .plan-emblems .item-icon, .emblem-sheet > li > .item-icon { flex: none; border-radius: 12px; }
+.emblem-roles [data-used="false"] { opacity: .55; }
+:is(.emblem-roles, .plan-emblems) b { display: block; font-size: 15px; font-weight: 600; line-height: 1.2; }
+:is(.emblem-roles, .plan-emblems) small { display: block; margin-top: 2px; color: var(--muted); font-size: 13px; line-height: 1.25; }
+.practice .emblem-comp > div:last-child > p { margin-top: 14px; }
+.emblem-comp [data-verdict="better"] b { color: var(--good); }
+.emblem-comp [data-verdict="worse"] b { color: var(--bad); }
+.practice .emblems .emblem-fine { max-width: 92ch; margin-top: 16px; font-size: 14px; }
+
+.practice .emblems .emblem-sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr)); gap: 30px clamp(28px, 4vw, 64px); margin-top: 24px; }
+.emblem-sheet > li { display: flex; align-items: flex-start; gap: 16px; }
+.practice .emblems .emblem-sheet ul { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0 0 -13px; }
+.practice .emblem-sheet button { padding: 0; border: 0; background: none; }
+.emblem-sheet .unit-icon { width: 76px !important; }
+.emblem-sheet button:hover .unit-icon__art { background: var(--hover); translate: 0 -2px; }
+
+.emblem-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.practice .emblems .emblem-chart { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 640px), 1fr)); gap: 6px clamp(20px, 2vw, 40px); margin-top: 22px; }
+.emblem-chart > li { display: grid; grid-template-columns: 162px minmax(0, 1fr); align-items: center; gap: 12px; padding: 8px 0; }
+.practice .emblem-chart button { display: flex; align-items: center; gap: 13px; padding: 0; border: 0; background: none; color: var(--ink); font-size: 17px; font-weight: 650; text-align: left; }
+.emblem-chart button:hover .unit-icon__art { background: var(--hover); }
+.practice .emblems .emblem-chart ul { display: flex; flex-wrap: wrap; gap: 10px 2px; }
+.emblem-chart ul li { display: grid; justify-items: center; gap: 5px; width: 82px; color: var(--muted); font-size: 12px; line-height: 1.15; }
+.emblem-chart .item-icon { border-radius: 11px; }
+
+@media (max-width: 1000px) {
+  .emblem-comp { grid-template-columns: 72px minmax(0, 1fr); }
+  .emblem-comp > .unit-icon, .emblem-comp > .unit-icon .unit-icon__art { width: 72px !important; }
+  .emblem-comp > .unit-icon .unit-icon__art { height: 72px !important; }
+  .emblem-comp > div:last-child { grid-column: 1 / -1; }
+}

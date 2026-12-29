@@ -13,9 +13,10 @@ import { DecisionRun } from './DecisionRun';
 import { LineGuides } from './LineGuides';
 import { Openers } from './Openers';
 import { Planner } from './Planner';
+import { Emblems } from './Emblems';
 import { WhoWins } from './WhoWins';
 import { guides } from './guides';
-import { readyComp } from './comps';
+import { readyComp, type Comp } from './comps';
 import type { Path } from './openings';
 import type { Line } from './journey';
 import { CopyButton } from '../CopyButton';
@@ -36,6 +37,7 @@ type Mode = typeof modes[number]['id'];
 /** These pages are for looking things up, so they do not count as an exercise. */
 const library = [
   { id: 'plan', name: 'Team planner', skill: 'Items, augments and substitutes for a comp' },
+  { id: 'emblems', name: 'Emblems', skill: 'What you can play with the emblems you have' },
   { id: 'openers', name: 'Openers', skill: 'Where your first units can go' },
   { id: 'guides', name: 'Line guides', skill: 'How to play six strong lines' },
   { id: 'wins', name: 'Who wins?', skill: 'Compare two late boards' },
@@ -149,7 +151,12 @@ export function LearnView({ data, boards, compare, active = true }: { /** False 
   const study = useMemo(() => indexBoards(boards), [boards]);
   // Riot does not allow help with a game while it is played, and these pages could be given its boards, units and gold.
   // The guides and the planner say the same whatever happens in a game, which is allowed. The planner asks for a comp and nothing else.
-  const paused = mode !== 'guides' && mode !== 'plan' && connection.status === 'online' && connection.snapshot.state.gameRunning;
+  // Emblems looks up ranked stats like Explorer does: the player picks what to look up, and nothing is read from the game.
+  // Losing the capture service says nothing about the game, so what it said last holds until it is back.
+  const [playing, setPlaying] = useState(false);
+  const running = connection.status === 'online' ? connection.snapshot.state.gameRunning : playing;
+  if (running !== playing) setPlaying(running);
+  const paused = playing && mode !== 'guides' && mode !== 'plan' && mode !== 'emblems';
   const current = paused ? undefined : modes.find(m => m.id === mode);
   function select(id: Page) {
     visit({ learn: id });
@@ -158,6 +165,7 @@ export function LearnView({ data, boards, compare, active = true }: { /** False 
   useEffect(() => { if (compare) select('wins'); }, [compare]);
   function openGuide(id: string) { setGuide(id); select('guides'); }
   function planComp(path: Path) { visit({ comp: readyComp(path) }); select('plan'); }
+  function planTeam(comp: Comp) { visit({ comp }); select('plan'); }
   function practiceLine(line: Line) { setStart({ line }); select('budget'); }
   function drill(id: Mode, name: string) {
     const props = {
@@ -215,6 +223,7 @@ export function LearnView({ data, boards, compare, active = true }: { /** False 
       {visited.includes('openers') && <div hidden={mode !== 'openers'}><Openers data={data} onGuide={openGuide} onPractice={practiceLine}/></div>}
       {visited.includes('wins') && <div hidden={mode !== 'wins'}><WhoWins data={data} boards={boards} compare={compare} active={active && !paused} connection={connection}/></div>}
       {mode === 'plan' && <Planner data={data} boards={boards} onGuide={openGuide}/>}
+      {mode === 'emblems' && <Emblems data={data} boards={boards} onPlan={planTeam}/>}
       {mode === 'guides' && <LineGuides data={data} boards={boards} id={guide} select={setGuide} practice={practiceLine} plan={planComp}/>}
     </div>
     {current && <FeedbackBox mode={current.id} name={current.name}/>}

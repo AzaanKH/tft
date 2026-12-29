@@ -17,6 +17,8 @@ import { recipeParts } from './itemLessons';
 import { destination, type Path } from './openings';
 import { fits, planFor, waitingAnywhere, type Holder, type Plan } from './compPlan';
 import { useAugments } from './useAugments';
+import { EmblemIcon } from './Emblems';
+import type { Choice } from '../explorer/choices';
 import './planner.css';
 
 const TEAM = 10;
@@ -43,7 +45,7 @@ function HolderRow({ data, holder, open }: { data: ExplorerData; holder: Holder;
       })}</ul>
       <p>{choices.all.n.toLocaleString()} boards{holder.anywhere && `, any comp with ${name}`}. <button className="text-button" onClick={open}>All items in Explorer</button></p>
     </div>
-    <ItemGroups data={data} items={choices.items} size={38} hide={build} most={7}/>
+    <ItemGroups data={data} items={choices.items.filter((c) => !['radiant', 'artifact'].includes(data.items[c.item].kind))} size={38} hide={build} most={7}/>
   </li>;
 }
 
@@ -60,6 +62,38 @@ function SlamOrWait({ data, boards }: { data: ExplorerData; boards: Board[] }) {
     </dl>
     <p>Every champion that usually ends up full, against itself at the same level and star. A different item: {other.n.toLocaleString()} boards, ±{other.ci.toFixed(2)}. An empty slot: {empty.n.toLocaleString()} boards, ±{empty.ci.toFixed(2)}.
       {' '}These are final boards. Someone missing an item often got fewer of them, so not all of the gap is about waiting. They also can’t show when an item was built.</p>
+  </section>;
+}
+
+function Rare({ data, items, none }: { data: ExplorerData; items: Choice[]; none: string }) {
+  if (!items.length) return <p>{none}</p>;
+  return <ul>{items.map((c) => <li key={c.item} data-verdict={c.verdict} title={said(data, c)} aria-label={said(data, c)}><ItemIcon data={data} item={c.item} size={46}/></li>)}</ul>;
+}
+
+/** What to do with the items a game hands you. */
+function Specials({ data, plan }: { data: ExplorerData; plan: Plan }) {
+  const { specials, emblems } = plan;
+  if (!specials.length && !emblems.length) return null;
+  return <section aria-labelledby="plan-special">
+    <h2 id="plan-special">Radiants, artifacts and emblems</h2>
+    <div className="plan-special">
+      {specials.length > 0 && <table>
+        <thead><tr><th scope="col">Champion</th><th scope="col">Radiants</th><th scope="col">Artifacts</th></tr></thead>
+        <tbody>{specials.map(({ unit, radiant, artifact }) => <tr key={unit}>
+          <th scope="row"><UnitIcon data={data} unit={unit} size={52}/><span>{data.units[unit].name}</span></th>
+          <td><Rare data={data} items={radiant} none="Too few boards"/></td>
+          <td><Rare data={data} items={artifact} none="Too few boards"/></td>
+        </tr>)}</tbody>
+      </table>}
+      {emblems.length > 0 && <div>
+        <h3>Emblems</h3>
+        <ul className="plan-emblems">{emblems.map((role) => <li key={role.item} title={`${role.n.toLocaleString()} of these boards`}>
+          <EmblemIcon data={data} item={role.item} trait={role.trait} size={46}/>
+          <span><b>{role.step} {data.traits[role.trait].name}</b><small>on {role.on.map((u) => data.units[u].name).join(' or ')}</small></span>
+        </li>)}</ul>
+      </div>}
+    </div>
+    <p className="plan-fine">The most used come first, and a green or red edge marks one that finished clearly better or worse on that champion. Most have too few boards to tell. Radiants and artifacts are counted in any comp with the champion. An emblem counts only where its trait would have been a step lower without it.</p>
   </section>;
 }
 
@@ -179,6 +213,7 @@ export function Planner({ data, boards, onGuide }: { data?: ExplorerData; boards
       </section>
       <SlamOrWait data={data} boards={boards}/>
     </>}
+    {plan && <Specials data={data} plan={plan}/>}
     <Augments data={data} plan={plan} path={path}/>
   </article>;
 }

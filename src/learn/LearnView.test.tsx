@@ -61,6 +61,52 @@ describe('Learn', () => {
     expect(screen.getByRole('button', { name: 'Try a rival' })).toBeTruthy();
   });
 
+  it('goes from emblems to a comp in the planner, also during a game', async () => {
+    let push = (_: boolean) => {}, drop = () => {};
+    vi.stubGlobal('EventSource', class {
+      onmessage?: (event: { data: string }) => void;
+      onerror?: () => void;
+      constructor() {
+        push = gameRunning => act(() => this.onmessage?.({ data: JSON.stringify({ state: { gameRunning }, recordings: [] }) }));
+        drop = () => act(() => this.onerror?.());
+      }
+      close() {}
+    });
+    const rock = { ...data, traits: [{ id: 'rock', name: 'Rock' }], units: ['Archer', 'Tank', 'Filler'].map((name, i) => ({ id: name, name, cost: i + 1 })),
+      items: [{ id: 'd', name: 'Deathblade', kind: 'other' }, { id: 'r', name: 'Rock Emblem', kind: 'emblem' }],
+      boards: Array.from({ length: 30 }, (_, i): typeof data.boards[number] => [0, i % 8 + 1, 8, [[0, 2, [0, 0, 0]], [1, 2, [1]], [2, 1, []]], [[0, 2, 1]]]) };
+    // Two of each trait are needed. The team has one Jazz champion, and no Pop.
+    const extra = { ...rock, traits: ['Rock', 'Jazz', 'Pop'].map(name => ({ id: name, name })), items: [...rock.items, { id: 'j', name: 'Jazz Emblem', kind: 'emblem' }, { id: 'p', name: 'Pop Emblem', kind: 'emblem' }],
+      units: [...rock.units, { id: 'Popper', name: 'Popper', cost: 1 }], boards: Array.from({ length: 7 }, () => rock.boards).flat() };
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ traits: [{ name: 'Rock', units: ['Tank'], steps: [2] }, { name: 'Jazz', units: ['Filler'], steps: [2] }, { name: 'Pop', units: ['Popper'], steps: [2] }] }) })));
+    const { unmount } = render(<LearnView data={extra} boards={boardsOf(extra)}/>);
+    click('Emblems');
+    fireEvent.click(await screen.findByRole('button', { name: 'By comp' }));
+    expect([...screen.getByRole('list', { name: 'Emblems Archer’s comp has room for' }).children].map(li => li.textContent)).toEqual(['Jazz', 'Rock']);
+    for (const name of ['Rock', 'Jazz', 'Pop']) click(`Add ${name} Emblem`);
+    expect(screen.getByRole('heading', { name: 'Comps with the most room for all three' })).toBeTruthy();
+    expect(screen.getByText('2 Jazz')).toBeTruthy();
+    expect(screen.getByText('2 Pop with one more champion').nextSibling?.textContent).toBe('Popper');
+    unmount();
+    resetPlace();
+
+    render(<LearnView data={rock} boards={boardsOf(rock)}/>);
+    click('Emblems');
+    expect(screen.getByRole('heading', { name: 'Who plays each emblem' })).toBeTruthy();
+    push(true);
+    click('Add Rock Emblem');
+    expect(screen.getByRole('heading', { name: 'Comps that use a Rock Emblem' })).toBeTruthy();
+    expect(screen.getByText('on Tank')).toBeTruthy();
+    // The practice pages still wait, also when the capture service is lost during the game.
+    click('Roll budget');
+    expect(screen.getByRole('heading', { name: 'Practice waits for your game' })).toBeTruthy();
+    drop();
+    expect(screen.getByRole('heading', { name: 'Practice waits for your game' })).toBeTruthy();
+    click('Emblems');
+    click('Open in team planner');
+    expect(await screen.findByRole('heading', { name: 'Archer comp' })).toBeTruthy();
+  });
+
   it('plans a comp of your own from ranked boards, and opens one champion in Explorer', async () => {
     const wide = { ...data, matches: Array.from({ length: 80 }, (): [number, number] => [0, 0]) };
     wide.boards = [...data.boards, ...data.boards.map(([m, ...rest]) => [m + 40, ...rest] as typeof data.boards[number])];

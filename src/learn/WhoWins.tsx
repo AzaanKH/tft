@@ -1,3 +1,4 @@
+import { useStrength } from './useStrength';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Sparkles, Swords, Trash2, Undo2, X } from 'lucide-react';
 import type { LinkedMatch, RecordingMeta } from '../capture/api';
@@ -28,18 +29,6 @@ const placeOf = (from: string): number | undefined => from.startsWith('seat:') ?
 /** Every board of one of your games, best placement first. */
 const seats = (game: LinkedMatch) => [{ placement: game.placement, level: game.level, units: game.units, mine: true }, ...(game.lobby ?? []).map(p => ({ ...p, mine: false }))].sort((a, b) => a.placement - b.placement);
 const has = (name: string, search: string) => name.toLowerCase().includes(search.trim().toLowerCase());
-
-function useStrength(patch?: string) {
-  const [model, setModel] = useState<StrengthModel | null>();
-  useEffect(() => {
-    if (!patch) return;
-    let live = true;
-    fetch(`./data/strength-${patch}.json`).then(r => r.ok ? r.json() as Promise<StrengthModel> : null).catch(() => null)
-      .then(found => { if (live) setModel(found); });
-    return () => { live = false; };
-  }, [patch]);
-  return model;
-}
 
 /** Two late boards, and which one ranked games say finishes higher. */
 export function WhoWins({ data, boards, compare, active, connection }: { connection: Connection; data?: ExplorerData; boards: Board[]; compare?: { recording: string }; /** False while another page is open. */ active: boolean }) {
