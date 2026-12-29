@@ -191,6 +191,7 @@ export function createChats({ store, coach, gameRunning, guideDir, reference, en
     let [current, error, foreign]: (string | undefined)[] = [known];
 
     const server = await coach();
+    if (gameRunning()) reply.stopped = true;
     if (!reply.stopped) {
       const process = start(cli.command, cli.args(server, instructionsFor(id), known), promptFor(id, messages, known !== undefined, reply.hiddenFrom), (line) => {
         let event: object;
@@ -261,9 +262,11 @@ export function createChats({ store, coach, gameRunning, guideDir, reference, en
     const limit = Math.min(asked.messages.at(-1)!.hiddenFrom ?? Infinity, hiddenNow ?? Infinity);
     const reply: Live = { app, text: '', doing: 'Thinking', looked: [], stopped: false, hiddenFrom: limit === Infinity ? undefined : limit, done: Promise.resolve() };
     live.set(id, reply);
+    // Everything about a game waits once one starts.
+    const timer = setInterval(() => { if (gameRunning()) void halt(id); }, 1000);
     reply.done = answer(id, reply, asked)
       .catch((error: unknown) => { problems.set(id, messageOf(error)); })
-      .finally(() => live.delete(id));
+      .finally(() => { clearInterval(timer); live.delete(id); });
     return get(id);
   }
 

@@ -276,7 +276,9 @@ export function itemFrames(t: Timeline, { decisions, unspent }: ItemLedger) {
 
 /** The ledger with rounds as the coach knows them. */
 const itemFacts = (t: Timeline, { decisions, unspent }: ItemLedger) => ({
-  decisions: decisions.map(({ index, until, made, at: _, ...d }, decision) => ({ decision, ...d, stage: t.rounds[index].stage, until: t.rounds[until].stage,
+  decisions: decisions.map(({ index, until, made, rounds, at: _, ...d }, decision) => ({ decision, ...d, stage: t.rounds[index].stage, until: t.rounds[until].stage,
+    // Only worth saying when the components changed on the way.
+    couldAt: rounds?.some(r => r.could.length !== d.could.length) ? rounds.map(r => ({ stage: t.rounds[r.index].stage, could: r.could })) : undefined,
     madeLater: made?.map(m => ({ item: m.item, possibleFrom: t.rounds[m.since].stage, madeAt: t.rounds[m.index].stage })) })),
   unspent: unspent && { gold: unspent.gold, stage: t.rounds[unspent.index].stage },
 });
@@ -288,7 +290,7 @@ export async function judgeItems(ask: Ask, t: Timeline, ledger: ItemLedger, cont
   const seconds = itemFrames(t, ledger);
   const result = await ask(itemVerdicts, [
     'Judge how the player used items in this game. decisions was read from the recording and is complete. Return exactly one verdict per decision, with its number in decision.',
-    'slam means items that were new going into that fight. hold means loose components that could have made an item, over all fights from stage to until. idle means finished items nobody held. could lists the only items the components allowed. Several can compete for one component. madeLater lists items that were possible from one round and only made in a later one: waiting for an item that was already possible gained nothing unless its holder or its components had a better use in between.',
+    'slam means items that were new going into that fight. hold means loose components that could have made an item, over all fights from stage to until. idle means finished items nobody held. could lists the only items the components allowed, and couldAt what they allowed in each round when that changed. Several can compete for one component. madeLater lists items that were possible from one round and only made in a later one: waiting for an item that was already possible gained nothing unless its holder or its components had a better use in between.',
     'verdict is good when the choice was right on what could be known then, bad when a specific other play was clearly better, and unclear when it is close or the evidence does not settle it. Losing a fight alone does not make a slam bad, and winning one does not make a hold good. Weigh health lost, streak, whether the holder could use it, what the components were being saved for and whether that item was ever made.',
     'why gives the deciding fact of this game in one plain sentence under 30 words, starting from what the player could see then. That an item lasted to the end is support, never the only reason. Never claim an item would have won a fight or saved an exact amount of health. Components that the player got later were not available earlier.',
     'instead is null unless verdict is bad. Its item must be one from could of the same decision, stage a round from stage to until in which its components were there, and holder a champion on the board in that round or null.',
@@ -305,7 +307,7 @@ export async function judgeItems(ask: Ask, t: Timeline, ledger: ItemLedger, cont
   }
   for (const v of result.verdicts) {
     const d = ledger.decisions[v.decision];
-    const possible = t.rounds.slice(d.index, d.until + 1).some(r => r.stage === v.instead?.stage) && d.could.includes(v.instead!.item);
+    const possible = (d.rounds ?? [d]).some(r => t.rounds[r.index].stage === v.instead?.stage && r.could.includes(v.instead.item));
     if (v.instead && (v.verdict !== 'bad' || !possible)) v.instead = null;
   }
   return { ...result, ledger };

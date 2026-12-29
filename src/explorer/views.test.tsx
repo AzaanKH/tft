@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { resetPlace } from '../place';
+import { resetPlace, visit } from '../place';
 import type { ExplorerData } from './data';
 import { boardsOf } from './engine';
-import { ExplorerView } from './ExplorerView';
+import { ExplorerView, itemsOn } from './ExplorerView';
 import { RankLobby } from './RankLobby';
 
 afterEach(() => { cleanup(); resetPlace(); });
@@ -140,6 +140,30 @@ describe('Explorer', () => {
     expect(table()).toEqual([expect.stringContaining('Rageblade'), expect.stringContaining('Last Whisper')]);
     fireEvent.click(screen.getByRole('button', { name: 'Take Infinity Edge off' }));
     expect(screen.getAllByLabelText('Open slot')).toHaveLength(3);
+  });
+
+  it('goes back out of a comparison, and to the level before', async () => {
+    render(<ExplorerView data={data} boards={boards} />);
+    const back = async () => { history.back(); await new Promise((done) => setTimeout(done, 20)); };
+    const pause = () => new Promise((done) => setTimeout(done, 5));
+    fireEvent.change(screen.getByLabelText('Level'), { target: { value: '9' } });
+    await pause();
+    fireEvent.click(screen.getByRole('button', { name: /Compare two choices/ }));
+    expect(screen.getByRole('tab', { name: 'Choice B' }).getAttribute('aria-selected')).toBe('true');
+    await act(back);
+    expect(screen.queryByRole('tab', { name: 'Choice B' })).toBeNull();
+    expect(screen.getByLabelText('Level')).toHaveProperty('value', '9');
+    await act(back);
+    expect(screen.getByLabelText('Level')).toHaveProperty('value', 'any');
+  });
+
+  it('has nothing left to offer once the build is full, and says so by leaving the table out', () => {
+    render(<ExplorerView data={data} boards={boards} />);
+    act(() => visit({ explore: itemsOn(0, [0, 1, 2]) }));
+    expect(screen.getByText(/4 boards with every slot filled/)).toBeTruthy();
+    expect(screen.queryByText(/No boards match/)).toBeNull();
+    act(() => visit({ explore: itemsOn(0, [0, 0, 0]) }));
+    expect(screen.getByText(/No boards match/)).toBeTruthy();
   });
 
   it('goes to the search with a slash', () => {

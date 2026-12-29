@@ -5,8 +5,9 @@ import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { guidedServer } from '../coach/guided';
 import { decisionAt, decisionFrames } from '../src/film/hidden';
+import { itemLedger } from '../src/film/items';
 import type { Timeline } from '../src/capture/api';
-import { compReference, replayEvidence } from './guideTurns';
+import { compReference, judgeItems, replayEvidence } from './guideTurns';
 import { createChats, type Start } from './chat';
 import { RecordingStore } from './store';
 
@@ -422,6 +423,25 @@ it('judges every item decision beside the trace, keeps only plays that were poss
   // Asked for again, with an item the components could not make, and with a decision that is not there.
   expect((await run({ type: 'items' })).guide?.items?.verdicts[0].instead).toBeNull();
   expect((await run({ type: 'items' })).problem).toContain('every item');
+});
+
+it('does not let the coach suggest an item before its components were there', async () => {
+  const game: Timeline = { ...t, rounds: [{ ...t.rounds[0], bench: { items: ['Chain Vest', 'Tear Of The Goddess'] } },
+    { stage: '4-2', start: 60, end: 110, board: { at: 80, hexes: [3] }, bench: { items: ['Chain Vest', 'Tear Of The Goddess', 'Chain Vest'] } }] };
+  const ledger = itemLedger(game, undefined, i => i);
+  const context = { game: async () => ({ rounds: [] }), bench: () => [], board: async () => ({}) } as unknown as Parameters<typeof judgeItems>[3];
+  const judge = async (stage: string) => {
+    let input = '';
+    const ask = (async (_: unknown, ...rest: unknown[]) => {
+      input = JSON.stringify(rest);
+      return { summary: '', next: '', verdicts: [{ decision: 0, verdict: 'bad', why: '', instead: { item: 'Bramble Vest', holder: null, stage } }] };
+    }) as unknown as Parameters<typeof judgeItems>[0];
+    return { instead: (await judgeItems(ask, game, ledger, context)).verdicts[0].instead, sent: () => input };
+  };
+  const early = await judge('4-1');
+  expect(early.instead).toBeNull();
+  expect(early.sent()).toContain(JSON.stringify([{ stage: '4-1', could: ["Protector's Vow"] }, { stage: '4-2', could: ["Protector's Vow", 'Bramble Vest'] }]));
+  expect((await judge('4-2')).instead).toMatchObject({ stage: '4-2' });
 });
 
 it('shows what it read about the items without a request, and judges them only when asked', async () => {

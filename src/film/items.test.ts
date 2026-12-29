@@ -47,6 +47,12 @@ it('does not take lent items, or items that come back into sight, for new ones',
   expect(decisions.map((d) => d.items)).toEqual([["Thief's Gloves"]]);
 });
 
+it('does not take an item that sat on the bench apart when a unit gets it', () => {
+  const t = game([round('4-1', 0, ["Protector's Vow"], [90, 80]), round('4-2', 1, ['B.F. Sword'], [80, 80]), round('4-3', 2, [], [80, 80])]);
+  const { decisions } = read(t, worn(undefined, ["Protector's Vow"], ["Protector's Vow", 'Deathblade']));
+  expect(decisions.filter((d) => d.kind === 'slam')).toMatchObject([{ index: 1, items: ["Protector's Vow"], could: [] }, { index: 2, items: ['Deathblade'] }]);
+});
+
 it('counts the gold of the last fight only when it was the last, and not the income after it', () => {
   const gold: Timeline['gold'] = [[2, 14], [20, 24], [50, 30]];
   expect(read(game([round('4-6', 0, [], [3, -6])], gold)).unspent).toEqual({ index: 0, gold: 24, at: 20 });

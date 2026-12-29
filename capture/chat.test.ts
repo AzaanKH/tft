@@ -348,6 +348,23 @@ describe('review chat', () => {
     expect(chats.get(ID).messages).toEqual([]);
   });
 
+  it('stops an answer when a game starts, also before the app was running', async () => {
+    const options = { gameRunning: false };
+    const { chats, calls, settle } = setup(options);
+    chats.send(ID, 'claude-code', { text: 'Why here?' });
+    await settle();
+    say('You could').forEach(calls[0].line);
+    options.gameRunning = true;
+    await vi.waitFor(() => expect(chats.get(ID).answering).toBeUndefined(), 2000);
+    expect(calls[0].stopped).toBe(true);
+    expect(chats.get(ID).messages.at(-1)).toMatchObject({ text: 'You could', stopped: true });
+    options.gameRunning = false;
+    chats.send(ID, 'claude-code', { text: 'And here?' });
+    options.gameRunning = true;
+    await settle();
+    expect(calls).toHaveLength(1);
+  });
+
   it('tells the app what the player has hidden, and keeps that with the message', async () => {
     const { chats, calls, settle } = setup();
     chats.send(ID, 'claude-code', { text: 'Roll here?', second: 121, hiddenFrom: 121 });

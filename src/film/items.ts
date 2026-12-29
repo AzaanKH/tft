@@ -14,6 +14,8 @@ const decision = z.object({
   items: z.array(z.string()),
   /** Items the components at hand could have made instead. */
   could: z.array(z.string()),
+  /** For a hold, what the components of each round could make then. Those of a later round were not there yet. */
+  rounds: z.array(z.object({ index: z.int().nonnegative(), could: z.array(z.string()) })).optional(),
   /** Items made during or right after a hold that its components could have made in an earlier fight: the round they first could, and the one they were. */
   made: z.array(z.object({ item: z.string(), since: z.int().nonnegative(), index: z.int().nonnegative() })).optional(),
   /** Who held the new items, where a name is known. */
@@ -42,6 +44,8 @@ const tally = (list: string[]) => list.reduce((counts, i) => counts.set(i, (coun
 export function itemLedger(t: Timeline, units: ReadUnits | undefined, name: (id: string) => string, holder?: (index: number, hex: number) => string | undefined): ItemLedger {
   const slams: ItemDecision[] = [], runs: ItemDecision[] = [];
   const most = new Map<string, number>();
+  /** As many copies as were ever seen at once, on units and the bench. One more was made since. */
+  const owned = new Map<string, number>();
   const open: Partial<Record<'hold' | 'idle', ItemDecision>> = {};
   /** What lay there in the fight before. */
   const before: Partial<Record<'hold' | 'idle', string[]>> = {};
@@ -68,16 +72,20 @@ export function itemLedger(t: Timeline, units: ReadUnits | undefined, name: (id:
     const now = worn.flatMap((u) => u.items).filter((i) => made.has(i));
     const fresh = [...tally(now)].flatMap(([item, n]) => Array<string>(Math.max(0, n - (most.get(item) ?? 0))).fill(item));
     for (const [item, n] of tally(now)) most.set(item, Math.max(n, most.get(item) ?? 0));
+    // An item that only moved from the bench to a unit was made before, so its components were not at hand here.
+    const all = tally([...now, ...bench.filter((i) => made.has(i))]);
+    const built = [...tally(fresh)].flatMap(([item, n]) => Array<string>(Math.max(0, Math.min(n, all.get(item)! - (owned.get(item) ?? 0)))).fill(item));
+    for (const [item, n] of all) owned.set(item, Math.max(n, owned.get(item) ?? 0));
 
     const counts = +r.stage[0] > 1;
-    for (const item of new Set(fresh)) {
+    for (const item of new Set(built)) {
       const first = since.get(item);
       if (open.hold && first !== undefined) (open.hold.made ??= []).push({ item, since: first, index });
       since.delete(item);
     }
     if (counts) fights += 1;
     if (counts && fresh.length) {
-      const could = itemsFrom([...fresh.flatMap(recipeParts), ...loose]).filter((i) => !fresh.includes(i));
+      const could = !built.length ? [] : itemsFrom([...built.flatMap(recipeParts), ...loose]).filter((i) => !fresh.includes(i));
       const holders = worn.flatMap((u) => (u.items.some((i) => fresh.includes(i)) ? [holder?.(index, u.hex)] : [])).filter((n) => n !== undefined);
       slams.push({ kind: 'slam', index, until: index, at, items: fresh, could, fights: 1, lost, ...(holders.length ? { holders: [...new Set(holders)] } : {}) });
     }
@@ -86,12 +94,13 @@ export function itemLedger(t: Timeline, units: ReadUnits | undefined, name: (id:
       const known = before[kind]?.some((i) => items.includes(i)) ? open[kind] : undefined;
       before[kind] = items;
       if (!counts || !on) { delete open[kind]; return; }
-      if (!known) runs.push(open[kind] = { kind, index, until: index, at, items, could, fights: 1, lost });
+      if (!known) runs.push(open[kind] = { kind, index, until: index, at, items, could, fights: 1, lost, ...(kind === 'hold' && { rounds: [{ index, could }] }) });
       else {
         known.until = index;
         known.fights += 1;
         known.lost += lost;
         known.could = [...new Set([...known.could, ...could])];
+        known.rounds?.push({ index, could });
         for (const [item, n] of tally(items)) {
           const have = known.items.filter((i) => i === item).length;
           known.items.push(...Array<string>(Math.max(0, n - have)).fill(item));

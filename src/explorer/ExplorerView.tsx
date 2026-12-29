@@ -4,7 +4,7 @@ import { usePlace, visit } from '../place';
 import { itemChoices, usualBuilds, verdictOf, type Build, type Choices } from './choices';
 import type { ExplorerData } from './data';
 import {
-  compare, holderRows, itemRows, select, summarize, traitBreakpoints, traitRows, unitRows,
+  OPEN_SCOPE, compare, holderRows, itemRows, select, summarize, traitBreakpoints, traitRows, unitRows,
   type Board, type Filter, type Row, type Scope, type Summary,
 } from './engine';
 import { ItemAnswer } from './ItemAnswer';
@@ -26,6 +26,9 @@ export interface Explore {
   tab: Tab;
   /** Whose items to show: a unit, everyone's (null), or undefined to follow the filters. */
   focus?: number | null;
+  /** Which of two choices is being edited, while they are compared. */
+  editing?: Choice;
+  scope?: Scope;
 }
 const NONE: number[] = [];
 const START: Explore = { A: [], B: [], tab: 'units' };
@@ -40,9 +43,8 @@ export function ExplorerView({ data, boards }: { data: ExplorerData; boards: Boa
   const { tab, focus: itemUnit } = explore;
   const filters: Record<Choice, Filter[]> = explore;
   const show = (changes: Partial<Explore>) => visit({ explore: { ...explore, ...changes } });
-  const [comparing, setComparing] = useState(false);
-  const [editing, setEditing] = useState<Choice>('A');
-  const [scope, setScope] = useState<Scope>({ minTier: -1, minLevel: 0, maxLevel: 99 });
+  const { editing = 'A', scope = OPEN_SCOPE } = explore;
+  const comparing = explore.editing !== undefined;
   const [heldItem, setHeldItem] = useState<number | undefined>();
   const [showSmall, setShowSmall] = useState(false);
   const [fullOnly, setFullOnly] = useState(true);
@@ -112,11 +114,9 @@ export function ExplorerView({ data, boards }: { data: ExplorerData; boards: Boa
   };
 
   const startCompare = () => {
-    show({ B: filters.A.map((x) => ({ ...x })) });
-    setComparing(true);
-    setEditing('B');
+    show({ B: filters.A.map((x) => ({ ...x })), editing: 'B' });
   };
-  const stopCompare = () => { setComparing(false); setEditing('A'); };
+  const stopCompare = () => show({ editing: undefined });
 
   return (
     <div className="lab-page">
@@ -124,7 +124,7 @@ export function ExplorerView({ data, boards }: { data: ExplorerData; boards: Boa
         {comparing && (
           <div className="pick choice-switch" role="tablist" aria-label="Which choice you are editing">
             {(['A', 'B'] as Choice[]).map((c) => (
-              <button key={c} role="tab" aria-selected={editing === c} className={`choice-${c}`} onClick={() => setEditing(c)}>
+              <button key={c} role="tab" aria-selected={editing === c} className={`choice-${c}`} onClick={() => show({ editing: c })}>
                 Choice {c}
               </button>
             ))}
@@ -137,7 +137,7 @@ export function ExplorerView({ data, boards }: { data: ExplorerData; boards: Boa
         ))}
         {!active.length && <span className="filter-row__hint">No filters: showing every board.</span>}
         <span className="filter-row__spacer" />
-        <ScopeControls data={data} boards={boards} scope={scope} setScope={setScope} />
+        <ScopeControls data={data} boards={boards} scope={scope} setScope={(next) => show({ scope: next })} />
         {comparing
           ? <button className="button" onClick={stopCompare}><X size={15} /> End comparison</button>
           : <button className="button" onClick={startCompare}><ArrowLeftRight size={15} /> Compare two choices</button>}
@@ -147,7 +147,7 @@ export function ExplorerView({ data, boards }: { data: ExplorerData; boards: Boa
         <nav className="quick" aria-label="Items on a champion">
           <span>What goes on</span>
           {quick.map(({ unit }) => (
-            <button key={unit} aria-label={`Items on ${data.units[unit].name}`} onClick={() => show(itemsOn(unit))}>
+            <button key={unit} aria-label={`Items on ${data.units[unit].name}`} onClick={() => show({ ...itemsOn(unit), focus: undefined })}>
               <UnitIcon data={data} unit={unit} size={44} />
             </button>
           ))}
@@ -221,8 +221,9 @@ export function ExplorerView({ data, boards }: { data: ExplorerData; boards: Boa
           </p>
         )}
 
-        <ResultTable data={data} tab={tab === 'holders' ? 'units' : tab} rows={rows} sort={sort} setSort={setSort} showSmall={showSmall}
-          breakpoints={breakpoints} onPick={pick} deltaHead={choices ? 'vs other items' : undefined} shareHead={tab === 'holders' ? 'Holds it' : tab === 'items' && focusUnit !== undefined ? 'Held by' : 'Played'} />
+        {/* With every slot filled, or gloves on, there is nothing left to add. */}
+        {!(choices?.all.n && !rows.length) && <ResultTable data={data} tab={tab === 'holders' ? 'units' : tab} rows={rows} sort={sort} setSort={setSort} showSmall={showSmall}
+          breakpoints={breakpoints} onPick={pick} deltaHead={choices ? 'vs other items' : undefined} shareHead={tab === 'holders' ? 'Holds it' : tab === 'items' && focusUnit !== undefined ? 'Held by' : 'Played'} />}
 
         {builds.length > 0 && (
           <>
