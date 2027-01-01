@@ -12,6 +12,7 @@ import { knockedOut } from '../film/timeline';
 import { useTimeline } from '../film/useTimeline';
 import { HealthMap } from './HealthMap';
 import { AcrossGames } from './AcrossGames';
+import { KeepsHappening } from './KeepsHappening';
 import { InTheShop } from './InTheShop';
 import { WhatWaited } from './WhatWaited';
 import { WhereTheyStood } from './WhereTheyStood';
@@ -21,12 +22,14 @@ import './report.css';
 /** Where to open Film room: a moment of a game and, for the review chat, the start of a message. */
 export interface FilmStart { recording: string; guided?: true; second?: number; draft?: string; /** Opens on naming your units. */ naming?: true }
 
+export type Across = boolean | 'trends';
+
 interface Props {
   recordingId?: string;
   onSelect: (id: string) => void;
-  /** Whether it shows what your games have in common instead of one of them. */
-  across?: boolean;
-  onAcross: (across: boolean) => void;
+  /** Whether it shows your last games side by side, or what keeps happening in all of them, instead of one game. */
+  across?: Across;
+  onAcross: (across: Across) => void;
   onFilm: (start: FilmStart) => void;
   /** Opens this game's final boards in Who wins? */
   onCompare: (recording: string) => void;
@@ -44,7 +47,9 @@ export function MatchReport({ recordingId, onSelect, across, onAcross, onFilm, o
   const both = read.length > 1 && <div className="pick report-view" role="group" aria-label="What to report on">
     <button type="button" aria-pressed={!across} onClick={() => onAcross(false)}>One game</button>
     <button type="button" aria-pressed={across === true} onClick={() => onAcross(true)}>Your last games</button>
+    <button type="button" aria-pressed={across === 'trends'} onClick={() => onAcross('trends')}>What keeps happening</button>
   </div>;
+  if (both && across === 'trends') return <KeepsHappening games={read} onWatch={(recording, second) => onFilm({ recording, second })}>{both}</KeepsHappening>;
   if (both && across) return (
     <AcrossGames games={read} onOpen={(id) => { onSelect(id); onAcross(false); }} onWatch={(recording, second) => onFilm({ recording, second })}>{both}</AcrossGames>
   );

@@ -4,7 +4,7 @@ import { ConnectAi } from './connect/ConnectDialog';
 import { LabArea, type LabSection } from './explorer/LabArea';
 import { FilmRoom } from './film/FilmRoom';
 import { usePlace, visit } from './place';
-import { MatchReport, type FilmStart } from './report/MatchReport';
+import { MatchReport, type Across, type FilmStart } from './report/MatchReport';
 
 type Section = 'film' | 'report' | 'capture' | LabSection;
 
@@ -22,7 +22,7 @@ interface Page {
   /** The game that Film room and Match report show. */
   recordingId?: string;
   /** Match report shows what your games have in common. */
-  across?: boolean;
+  across?: Across;
   /** Where another page asked Film room to open. */
   start?: FilmStart;
 }
@@ -39,7 +39,7 @@ export function App() {
   const openFilm = (at: FilmStart) => open({ section: 'film', recordingId: at.recording, start: at });
   /** Another game in the same view, which a guided review stays in. */
   const select = (id: string) => visit({ page: { ...page, recordingId: id }, step: undefined });
-  const setAcross = (on: boolean) => visit({ page: { ...page, across: on } });
+  const setAcross = (on: Across) => visit({ page: { ...page, across: on } });
   const lab = section === 'learn' || section === 'explorer' || section === 'lobby' ? section : null;
 
   return (

@@ -165,6 +165,8 @@ screen and reads Riot's public API after the game: it never reads game memory, i
 - **Your last games** in Match report compares up to ten games on one line of rounds: health lost next to the rest of the lobby, components
   left on the bench, gold kept from level 8 on, and level. It names a stage only if it went the same way in most of at least three games (`src/report/habits.ts`). **Review with AI** talks about them in a conversation of its own;
   the AI gets the same comparison from the coach tool `compare_games`
+- **What keeps happening** in Match report looks at every read game. It tells apart what went with worse finishes and what did not, and says
+  what to do instead, with the rounds behind it. It takes three games. The rules are in `src/report/trends.ts`, and `compare_games` gives the AI the same list.
 - Typed GEP payload normalization and round segmentation
 - Policy gates that discard live opponent data and all augment data
 - Deterministic heuristics for common review patterns such as greedy Stage 4 losses, unused completed items, expensive losses, and clean stabilization

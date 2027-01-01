@@ -252,6 +252,44 @@ describe('Match report', () => {
       expect(screen.queryByLabelText('Message')).toBeNull();
     });
 
+    it('shows what keeps happening with what to do instead, and opens the rounds behind it', async () => {
+      const ids = ['d', 'e', 'f', 'g', 'h', 'i'];
+      const stages = ['4-1', '4-2', '4-3', '4-5'];
+      ids.forEach((id, i) => { games[id] = played(stages.map((stage, n) => [stage, 95 - 5 * n, 8, i % 2 && n ? 3 : 30, 0])); });
+      const sent: unknown[] = [];
+      vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+        const id = /recordings\/(.)\/timeline/.exec(url)?.[1];
+        if (init?.method === 'POST') sent.push([url, JSON.parse(init.body as string)]);
+        return new Response(JSON.stringify(id ? games[id] : url === '/api/chat/games' ? { messages: [] } : url === '/api/chat/apps' ? [{ id: 'claude-code' }] : url === '/api/lessons' ? [] : url.endsWith('index.json') ? { patches: ['19.2'] } : data));
+      }));
+      render(<MatchReport across="trends" onSelect={() => {}} onAcross={() => {}} onFilm={onFilm} onCompare={onCompare} onCapture={onCapture} />);
+      push({ recordings: ids.map((id, i) => game({ id, match: { ...match, placement: i % 2 ? 7 : 2 }, read: { status: 'done', version: 9 } })) });
+      const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+      await settle();
+      const broke = within(screen.getByRole('region', { name: 'You roll to under 10 gold and stay there' }));
+      expect(broke.getByText(/3 of 6 games\. You finished/).textContent).toBe('It happened in 3 of 6 games. You finished 7.0 on average in those, and 2.0 in the others.');
+      const tape = broke.getAllByRole('button', { name: /^Watch/ });
+      expect(tape.map((b) => b.textContent)).toEqual(['7', '7', '7']);
+      fireEvent.click(tape[0]);
+      expect(onFilm).toHaveBeenLastCalledWith({ recording: 'e', second: 28 });
+      fireEvent.click(broke.getByRole('button', { name: 'Save to lessons' }));
+      await settle();
+      expect(sent).toEqual([['/api/lessons', { recording: 'i', text: expect.stringContaining('stop at 10 gold') }]]);
+      fireEvent.click(broke.getByRole('button', { name: 'Ask the coach about my rounds' }));
+      await settle();
+      expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toContain('You roll to under 10 gold');
+      // Nothing is sent before the player does.
+      expect(sent).toHaveLength(1);
+      ids.forEach((id) => { delete games[id]; });
+    });
+
+    it('asks for more games before it speaks of anything that keeps happening', async () => {
+      render(<MatchReport across="trends" onSelect={() => {}} onAcross={() => {}} onFilm={onFilm} onCompare={onCompare} onCapture={onCapture} />);
+      push({ recordings: ['a', 'b'].map((id) => game({ id, match, read: { status: 'done', version: 9 } })) });
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^It takes 3 games/);
+    });
+
     it('needs two games', async () => {
       await across(['a']);
       expect(screen.queryByRole('group', { name: 'What to report on' })).toBeNull();

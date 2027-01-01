@@ -13,7 +13,7 @@ import type { Lens, Played } from './habits';
 /** What the chart showed, whether the conversation was open and what was being written: all still there after a look at a round in Film room. */
 export const left = { lens: 'health' as Lens, open: false, draft: '' };
 
-const ABOUT: Record<Lens, string> = {
+export const ABOUT: Record<Lens, string> = {
   health: 'What did the rounds that cost me the most have in common?',
   items: 'Which components could I have used sooner?',
   gold: 'What did I do with my gold after level 8?',
@@ -26,8 +26,8 @@ const LINK = /\[\[([^[\]]*)\]\]/;
 const UNFINISHED = /\[\[[^[\]]*\]?$|\[$/;
 
 /** Talking about what your games have in common. Rounds in the answers open their own game. */
-export function GamesChat({ games, played, lens, data, onWatch, onClose }: {
-  games: RecordingMeta[]; played: Played[]; lens: Lens; data?: ExplorerData;
+export function GamesChat({ games, played, starter, data, onWatch, onClose }: {
+  games: RecordingMeta[]; played: Played[]; starter: string; data?: ExplorerData;
   onWatch: (recording: string, second: number) => void; onClose: () => void;
 }) {
   const review = useChat(ALL_GAMES);
@@ -56,7 +56,7 @@ export function GamesChat({ games, played, lens, data, onWatch, onClose }: {
       <header><h2>Review with AI</h2><button type="button" aria-label="Close" title="Close" onClick={onClose}><X size={18} /></button></header>
       <ChatPanel review={review} about="your last games"
         intro="It compares your games round by round, looks at the videos, and asks what you were thinking. Rounds in its answers open that game."
-        starters={['What keeps happening in my games?', ABOUT[lens], 'What do I already do well?']}
+        starters={['What keeps happening in my games?', starter, 'What do I already do well?']}
         lessons={review.lessons} body={(text, lesson) => <Answer text={text.replace(UNFINISHED, '')} link={link} lesson={lesson} />}
         draft={draft} onDraft={write} onAsk={ask} onRetry={() => void review.retry()}
         place={`Your last ${played.length} games`} placeholder="Ask about your games, or say what you were trying to do" />

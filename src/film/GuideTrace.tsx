@@ -160,7 +160,7 @@ function Experiment({ timeline, step, link, revisit, lineups, replay }: {
 }
 
 /** Adds one rule to the player's lessons. */
-function SaveRule({ id, rule }: { id: string; rule: string }) {
+export function SaveRule({ id, rule }: { id: string; rule: string }) {
   const [status, set] = useState<'saving' | 'saved'>();
   const [error, fail] = useState('');
   const save = async () => {

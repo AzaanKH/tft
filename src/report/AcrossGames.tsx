@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { useMemo, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { MessageSquare } from 'lucide-react';
-import { READ_LATE, type RecordingMeta, type Timeline } from '../capture/api';
+import { READ_LATE, type RecordingMeta } from '../capture/api';
 import type { ExplorerData } from '../explorer/data';
 import { ItemIcon, ordinal, UnitIcon } from '../explorer/parts';
 import { useExplorerData } from '../explorer/useExplorerData';
 import { Legal } from '../Legal';
 import { gameDate, gameTitle } from '../film/GameBar';
-import { GamesChat, left } from './GamesChat';
-import { compareGames, costLess, costMore, FULL_INTEREST, isKept, ROLLS_AT, sharedRounds, type Fight, type Lens, type Played, type StageLoss } from './habits';
+import { ABOUT, GamesChat, left } from './GamesChat';
+import { compareGames, costLess, costMore, FULL_INTEREST, isKept, ROLLS_AT, sharedRounds, type Fight, type Lens, type StageLoss } from './habits';
+import { usePlayed } from './played';
 import { carriers } from './report';
 import './habits.css';
 
@@ -33,30 +34,15 @@ const MARK: Record<Lens, (fight: Fight, before?: Fight) => Mark | undefined> = {
   },
 };
 
-async function open(id: string): Promise<Played | undefined> {
-  try {
-    const response = await fetch(`/api/recordings/${id}/timeline`);
-    const timeline = await response.json() as Timeline;
-    return response.ok && timeline.rounds?.length ? { id, timeline } : undefined;
-  } catch { return undefined; }
-}
-
 /** What your last games have in common, and what only one of them shows. It says what happened, not whether it was right. */
 export function AcrossGames({ games: all, onOpen, onWatch, children }: { children?: ReactNode; /** Every game that has been read, the newest first. */ games: RecordingMeta[]; onOpen: (id: string) => void; onWatch: (recording: string, second: number) => void }) {
   const games = all.slice(0, GAMES);
-  const [played, setPlayed] = useState<Played[]>();
-  const [tries, setTries] = useState(0);
+  const { played, retry } = usePlayed(games);
   const [lens, setLens] = useState<Lens>(left.lens);
   const [talking, setTalking] = useState(left.open);
   const say = (open: boolean) => { left.open = open; setTalking(open); };
   const explorer = useExplorerData();
   const data = explorer.status === 'ready' ? explorer.data : undefined;
-  const key = games.map((g) => `${g.id} ${g.read?.status === 'done' && g.read.version}`).join();
-  useEffect(() => {
-    let live = true;
-    void Promise.all(games.map((g) => open(g.id))).then((found) => { if (live) setPlayed(found.filter((g) => g !== undefined)); });
-    return () => { live = false; };
-  }, [key, tries]);
 
   const found = useMemo(() => {
     if (!played?.length) return undefined;
@@ -66,7 +52,7 @@ export function AcrossGames({ games: all, onOpen, onWatch, children }: { childre
   const page = (content: ReactNode, beside?: ReactNode) => <div className="habits-page"><main className="report"><div className="report-page">{children}{content}</div><Legal /></main>{beside}</div>;
   if (!played) return page(<p className="empty" role="status">Opening your games…</p>);
   const missing = games.length - played.length;
-  const again = missing > 0 && <p role="alert">{many(missing, 'game')} could not be opened. <button type="button" className="text-button" onClick={() => setTries(tries + 1)}>Try again</button></p>;
+  const again = missing > 0 && <p role="alert">{many(missing, 'game')} could not be opened. <button type="button" className="text-button" onClick={retry}>Try again</button></p>;
   if (!found) return page(<div className="habits">{again}</div>);
 
   const { fights, stages, titles, rounds, waited, kept, hurt } = found;
@@ -126,7 +112,7 @@ export function AcrossGames({ games: all, onOpen, onWatch, children }: { childre
         ))}</ul>
       </section>}
     </div>,
-    talking && played.length > 1 && <GamesChat games={games} played={played} lens={lens} data={data} onWatch={onWatch} onClose={() => say(false)} />,
+    talking && played.length > 1 && <GamesChat games={games} played={played} starter={ABOUT[lens]} data={data} onWatch={onWatch} onClose={() => say(false)} />,
   );
 }
 

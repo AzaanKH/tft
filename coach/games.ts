@@ -7,6 +7,7 @@ import { clock, knockedOut, placeByHealth, roundAt, standings } from '../src/fil
 import { findMoments, lobbyLevel } from '../src/film/moments';
 import { carriers } from '../src/report/report';
 import { compareGames, isKept, type Fight, type Played } from '../src/report/habits';
+import { findTrends, lately, type Trend } from '../src/report/trends';
 import { boughtByRound, copiesOf, shopsByRound } from '../src/report/shops';
 import { isComponent } from '../src/report/waits';
 
@@ -165,6 +166,13 @@ export function registerGames(server: McpServer, games: Games, data: ExplorerDat
         items === undefined ? 'item bench not read' : items.length ? `waiting: ${items.join(', ')}` : 'no component waiting',
       ].join('; ');
     };
+    const every = finished().flatMap(({ id, match }) => { const timeline = games.timeline(id); return timeline?.rounds.length ? [{ id, timeline, place: match?.placement }] : []; });
+    const trends = findTrends(every, itemName);
+    const trendText = (t: Trend) => ({
+      pattern: t.title, happenedIn: `${t.times} of ${t.of} games, ${lately(t).times} of the last ${lately(t).of}`,
+      averageFinish: t.finish && { with: +t.finish.with.toFixed(1), without: +t.finish.without.toFixed(1) },
+      examples: t.games.filter((g) => g.examples?.length).slice(-5).map((g) => ({ recording: g.id, finished: g.place, rounds: g.examples!.map((e) => `${e.stage}: ${e.says}`) })),
+    });
     return text({
       source: {
         scope: 'Read from the player’s own screen recordings, one look per second, after the games. Newest game first. Every round from 2-1 on is here except carousels.',
@@ -172,6 +180,11 @@ export function registerGames(server: McpServer, games: Games, data: ExplorerDat
         stages: 'Health lost in a stage by the player, and on average by the opponents of the same game who were still in. Later stages cost everyone more, so compare the two and not the stages.',
       },
       findings: Object.values(titles),
+      trends: {
+        about: 'What keeps happening over all recorded games, the same as on the page “What keeps happening”. Finishes with and without a pattern happened together, which does not prove a cause. Do not call the second list mistakes.',
+        withWorseFinishes: trends.costly.map((t) => ({ ...trendText(t), tryInstead: t.instead })),
+        withoutWorseFinishes: trends.fine.map(trendText),
+      },
       ...(kept ? { keptGold: `${hurt} of the ${kept} fights with gold kept from level 8 on cost health` } : {}),
       healthByStage: stages.map((s) => ({ stage: s.stage, games: s.games.map((g) => ({ recording: g.id, player: g.you, others: Math.round(g.others) })) })),
       satOutTwoFightsOrMore: waited.map((w) => ({ item: itemName(w.id), fights: w.fights, games: w.games })),
