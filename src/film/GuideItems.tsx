@@ -59,7 +59,7 @@ export function GuideItems({ timeline, ledger, review, judging, locked, judge, r
                   <span>Make <strong>{said.instead.item}</strong>{said.instead.holder && <> for {said.instead.holder}</>} at {said.instead.stage}.</span></p>}
                 {!said?.instead && d.could.length > 0 && <p className="guide-slam-instead"><span>{d.kind === 'slam' ? 'Other options' : 'Could have made'}</span><Items names={d.could.slice(0, SHOWN)} size={26} />
                   {d.could.length > SHOWN && <span>and {d.could.length - SHOWN} more</span>}</p>}
-                {d.made?.map((m) => <p key={m.item}><strong>{m.item}</strong> could be made from {rounds[m.since].stage}. You made it at {rounds[m.index].stage}.</p>)}
+                {d.made?.map((m) => <p key={m.item}><strong>{m.item}</strong> could be made from {rounds[m.since].stage}. You had it by {rounds[m.index].stage}.</p>)}
                 <small>{[d.holders?.length && 'On ' + d.holders.join(' and '), d.fights > 1 && d.fights + ' fights',
                   d.lost ? d.lost + ' health lost' + (d.fights > 1 ? ' over them' : ' in this fight') : 'No health lost'].filter(Boolean).join(', ')}</small>
               </div>}

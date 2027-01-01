@@ -114,6 +114,9 @@ export function itemLedger(t: Timeline, units: ReadUnits | undefined, name: (id:
     if (open.hold !== running) since = new Map();
     if (open.hold) for (const item of could) if (!since.has(item)) since.set(item, index);
     const waiting = bench.filter((i) => made.has(i));
+    // Items can go on once the fight has begun. Worn by the next one, nobody can say they sat that fight out.
+    const idle = open.idle;
+    if (idle?.fights === 1 && idle.items.every((i) => now.includes(i) && !waiting.includes(i))) runs.splice(runs.indexOf(idle), 1);
     run('idle', waiting, [], waiting.length > 0);
   });
   const last = t.rounds.length - 1;

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { guideAction, reviewed, savedGuide, type Guide, type GuideState, type Step } from '../src/film/guide';
+import { guideAction, opened, reviewed, savedGuide, type Guide, type GuideState, type Step } from '../src/film/guide';
 import { decisionAt, cutAt } from '../src/film/hidden';
 import { playable, rollState } from '../src/film/trace';
 import type { ChatOptions, Start } from './chat';
@@ -98,10 +98,10 @@ export function createGuided({ store, coach, start, gameRunning, guideDir, refer
     const replay: GuideState['replay'] = {};
     if (guide) {
       const units = store.units(id);
-      for (const s of guide.steps) if (s.answer) replay[s.index] = replayEvidence(t, s.index, guide.steps, units);
+      for (const s of guide.steps) if (opened(s)) replay[s.index] = replayEvidence(t, s.index, guide.steps, units);
       const fights = units?.fought ?? [];
       const through = guide.trace ? t.rounds.length - 1 : Math.max(-1,
-        ...guide.steps.filter(s => s.call).map(s => s.answer ? s.index : s.index - 1));
+        ...guide.steps.filter(s => s.call).map(s => opened(s) ? s.index : s.index - 1));
       for (let i = 0; i <= through; i++) {
         const r = t.rounds[i];
         const fight = fights.find(f => f.at >= r.start && f.at < r.end);
@@ -184,9 +184,11 @@ export function createGuided({ store, coach, start, gameRunning, guideDir, refer
     return { t, units, guard, ask, context: gameEvidence(store, id, t, units, reference?.()) };
   }
 
-  /** Puts what was made in advance for an answered step on the page. */
-  function publish(step: Step) {
-    if (!step.ahead || !step.answer) return;
+  /** Puts what was made in advance on the page, for a step that is answered or skipped. */
+  function publish(step: Step, skip?: boolean) {
+    if (!step.ahead || !(step.answer || skip)) return;
+    step.call ??= step.ahead.call;
+    delete step.ahead.call;
     step.assessment ??= step.ahead.assessment;
     step.lens ??= step.ahead.lens;
     if (reviewed(step)) delete step.ahead;
@@ -217,7 +219,7 @@ export function createGuided({ store, coach, start, gameRunning, guideDir, refer
         if (made.call) target.second = step.second;
         if (made.call && session.wanted === index) target.call = made.call;
         else target.ahead = { ...target.ahead, ...made };
-        publish(target);
+        publish(target, g.skip);
       });
     };
     return track(id, session, key, urgent ? work() : slot(index, session.abort.signal, work));
@@ -238,11 +240,28 @@ export function createGuided({ store, coach, start, gameRunning, guideDir, refer
         // The player can ask something, or answer again, while it is written.
         if (!g.steps.every(reviewed)) return;
         g.stale = talk(g.steps) !== before;
-        if (session.wanted === 'trace') g.trace = made;
-        else g.traceAhead = made;
+        if (session.wanted === 'trace') {
+          g.trace = made;
+          delete g.skip;
+        } else g.traceAhead = made;
       });
     };
     return track(id, session, 'trace', urgent ? work() : slot(Infinity, session.abort.signal, work));
+  }
+
+  /** Makes everything the trace is drawn from, a few requests at a time, and then the trace. */
+  async function straight(id: string, session: Session) {
+    session.doing = 'Reading every decision';
+    session.wanted = 'trace';
+    const left = (index: number) => missing(load(id).guide!.steps.find(s => s.index === index)!);
+    const results = await Promise.allSettled(load(id).guide!.steps.map(async ({ index }) => {
+      if (left(index)[0] === 'call') await need(id, session, index, 'call', false);
+      await Promise.all(left(index).map(kind => need(id, session, index, kind, false)));
+    }));
+    const failure = results.find(r => r.status === 'rejected');
+    if (failure) throw failure.reason;
+    session.doing = 'Tracing the decisions through the game';
+    await needTrace(id, session, true);
   }
 
   /** Judges the items. It needs nothing the player says, only that the whole game may be shown. */
@@ -314,7 +333,7 @@ export function createGuided({ store, coach, start, gameRunning, guideDir, refer
     if (waiting.has(id)) throw new Error('Save the last answer before continuing.');
     const { t, version, guide: previous, archived } = load(id);
     if (previous && action.type === 'start') throw new Error('This game already has a review.');
-    const guide: Guide | undefined = action.type === 'start' ? { app: action.app, preload: action.preload, steps: [], version } : previous;
+    const guide: Guide | undefined = action.type === 'start' ? { app: action.app, preload: action.preload, skip: action.skip, steps: [], version } : previous;
     if (!guide) throw new Error('Start a new review first.');
     if (archived) writeOwn(path.join(dir, id + '.archive.' + Date.now() + '.json'), archived);
     const pending = guide.steps.find(s => s.discussion.some(d => !d.reply));
@@ -323,11 +342,12 @@ export function createGuided({ store, coach, start, gameRunning, guideDir, refer
     // An overview from before it named what to change can be made again too.
     if (action.type === 'rebuild' && (!guide.trace || (!guide.stale && guide.trace.improve) || pending)) throw new Error('No overview to rebuild.');
     const update = action.type === 'recoach' ? guide.steps.find(s => s.index === action.index) : undefined;
-    if (action.type === 'recoach' && (!update?.answer || !reviewed(update) || pending || unfinished)) throw new Error('Finish the current decision first.');
+    if (action.type === 'recoach' && (!update || !reviewed(update) || pending || unfinished)) throw new Error('Finish the current decision first.');
     const redo = action.type === 'redo' ? guide.steps.find(s => s.index === action.index) : undefined;
     if (action.type === 'redo' && (!redo || !reviewed(redo) || pending || unfinished)) throw new Error('Finish the current decision first.');
     if (action.type === 'items' && (!guide.trace || pending || !readable(id))) throw new Error('There are no items to judge yet.');
     if (guide.trace && !pending && !redo && !update && action.type !== 'ask' && action.type !== 'rebuild' && action.type !== 'items') throw new Error('This review is complete.');
+    if (action.type === 'trace' && pending) throw new Error('Finish the open question first.');
     const session = open(id, version);
     session.failed.clear();
     session.wanted = undefined;
@@ -349,7 +369,15 @@ export function createGuided({ store, coach, start, gameRunning, guideDir, refer
         if (!reviewed(chosen)) throw new Error('Finish the review of this round first.');
         chosen.discussion.push({ question: action.question });
       }
-    } else if (current?.call && !current.answer) throw new Error('Make your call first.');
+    } else if (action.type === 'trace') {
+      guide.skip = true;
+      for (const s of guide.steps) publish(s, true);
+      if (guide.traceAhead && guide.steps.every(reviewed)) {
+        guide.trace = guide.traceAhead;
+        delete guide.traceAhead;
+        delete guide.skip;
+      }
+    } else if (!guide.skip && current?.call && !opened(current)) throw new Error('Make your call first.');
     else if (action.type === 'continue' && !pending && !unfinished) {
       // What was made in advance arrives in this response.
       const next = guide.steps.find(s => !s.call);
@@ -381,6 +409,7 @@ export function createGuided({ store, coach, start, gameRunning, guideDir, refer
         const steps = await plan(ask, t, units);
         session.abort.signal.throwIfAborted();
         edit(id, version, g => { g.steps = steps; });
+        if (guide.skip) return straight(id, session);
         return question(steps[0].index);
       }
       if (action.type === 'items') {
@@ -414,6 +443,7 @@ export function createGuided({ store, coach, start, gameRunning, guideDir, refer
           delete g.trace;
           delete g.traceAhead;
           delete g.stale;
+          delete g.skip;
         });
       }
       const talking = guide.steps.find(s => s.discussion.some(d => !d.reply));
@@ -427,6 +457,7 @@ export function createGuided({ store, coach, start, gameRunning, guideDir, refer
           if (g.trace || g.traceAhead) g.stale = true;
         });
       }
+      if (guide.skip) return straight(id, session);
       const step = guide.steps.find(s => !reviewed(s));
       if (step?.call) {
         if (step.answer) await wait('Finishing the comparison', missing(step).map(kind => [step.index, kind]));

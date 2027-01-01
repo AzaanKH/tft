@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Expand, EyeOff, Pause, Play, RotateCcw } from 'lucide-react';
 import { CHAT_APP_NAME, READ_LATE, type ChatApp, type ChatAppId, type RoundReading, type Timeline } from '../capture/api';
-import { reviewed, type Answer, type GuideAction, type GuideState, type ReplayEvidence, type Step } from './guide';
+import { opened, reviewed, type Answer, type GuideAction, type GuideState, type ReplayEvidence, type Step } from './guide';
 import { Plays, Recorded } from './GuidePlays';
 import { GuideTrace } from './GuideTrace';
 import { usePlace, visit } from '../place';
@@ -67,7 +67,7 @@ export function GuidedReview({ id, timeline, busy, onExit }: { id: string; timel
   const active = incomplete >= 0 ? incomplete : steps.findLastIndex(s => s.call);
   const preparing = steps.findIndex(s => s.index === state?.preparing);
   const waitingForReply = steps.findIndex(s => s.discussion.some(d => !d.reply));
-  const pos = selected ?? (preparing >= 0 ? preparing : waitingForReply >= 0 ? waitingForReply : guide?.trace ? steps.length : active);
+  const pos = selected ?? (preparing >= 0 ? preparing : waitingForReply >= 0 ? waitingForReply : guide?.trace || guide?.skip ? steps.length : active);
   const step = steps[pos];
   const working = !!state?.doing || pending;
   const locked = working || busy || !!state?.unsaved;
@@ -91,7 +91,7 @@ export function GuidedReview({ id, timeline, busy, onExit }: { id: string; timel
     act({ type: 'continue' });
   };
   const top = useRef<HTMLElement>(null);
-  useEffect(() => { top.current?.scrollTo?.(0, 0); }, [pos, !!step?.answer]);
+  useEffect(() => { top.current?.scrollTo?.(0, 0); }, [pos, !!step && opened(step)]);
   const unfinished = waitingForReply >= 0 || (!guide?.trace && (!step || !!step.answer && !reviewed(step)));
   const first = timeline.rounds.findIndex(r => r.stage === '2-1');
   return <main className="guided" ref={top}>
@@ -101,8 +101,10 @@ export function GuidedReview({ id, timeline, busy, onExit }: { id: string; timel
         <button className="text-button" onClick={onExit}><ArrowLeft size={17} />Film room</button>
         <nav aria-label="Review progress">
           {steps.map((s, i) => <button key={s.index} className="button button--plain" aria-current={i === pos ? 'step' : undefined}
-            disabled={!s.call} onClick={() => select(i)}>{reviewed(s) && <Check size={15} />}{s.call ? timeline.rounds[s.index].stage : 'Call ' + (i + 1)}</button>)}
-          {steps.length > 0 && <button className="button button--plain" disabled={!guide?.trace} aria-current={guide?.trace && !step ? 'step' : undefined} onClick={() => select(steps.length)}>Trace</button>}
+            disabled={!s.call || (!!guide?.skip && !reviewed(s))} onClick={() => select(i)}>{reviewed(s) && <Check size={15} />}{s.call ? timeline.rounds[s.index].stage : 'Call ' + (i + 1)}</button>)}
+          {steps.length > 0 && !guide?.trace && !guide?.skip && <button className="button button--plain" disabled={locked || waitingForReply >= 0}
+            title="Skip the questions that are left and see what to change" onClick={() => act({ type: 'trace' })}>Go straight to the trace</button>}
+          {guide?.trace && <button className="button button--plain" aria-current={!step ? 'step' : undefined} onClick={() => select(steps.length)}>Trace</button>}
         </nav>
         {(guide || error) && <button className="text-button" disabled={working} onClick={() => reset(!confirm)}><RotateCcw size={15} />Start over</button>}
       </header>
@@ -129,8 +131,13 @@ export function GuidedReview({ id, timeline, busy, onExit }: { id: string; timel
       {state && !step && !guide?.trace && <div className="guide-columns guide-intro">
         <div>
           <span className="guide-kicker">Guided review</span>
-          <h1>What would you play?</h1>
-          <p>Pause at the decisions that shaped this game. Make your call before you see what happened.</p>
+          {guide?.skip ? <>
+            <h1>Straight to the trace</h1>
+            <p>{steps.length ? steps.filter(reviewed).length + ' of ' + steps.length + ' decisions are read.' : 'The coach is picking the decisions that mattered.'} The trace opens here when it is ready.</p>
+          </> : <>
+            <h1>What would you play?</h1>
+            <p>Pause at the decisions that shaped this game. Make your call before you see what happened.</p>
+          </>}
           <Replay id={id} round={timeline.rounds[Math.max(0, first)]} second={cutAt(timeline, Math.max(0, first)).second} />
         </div>
         <aside className="guide-card">
@@ -175,6 +182,7 @@ function ChooseApp({ act, locked }: { act: Act; locked: boolean }) {
       <small>Starting sends this game’s readings, selected frames (including visible names) and your answers to {CHAT_APP_NAME[app.id]}. Typically 12–18 requests plus follow-ups. {app.billed ? 'Your account may be billed per request.' : 'Uses your account limits.'} Progress is saved on this PC.</small>
       <label className="guide-opt"><input type="checkbox" checked={preload} onChange={e => enable(e.target.checked)} />Prepare the coach’s answers and the next decision while I think</label>
       <button className="button button--primary" disabled={locked} onClick={() => act({ type: 'start', app: app.id, preload })}>Start guided review <ArrowRight size={17} /></button>
+      <button className="button" disabled={locked} onClick={() => act({ type: 'start', app: app.id, preload, skip: true })}>Go straight to the trace</button>
     </> : (apps || error) && <button className="button" onClick={check}>Check again</button>}
   </>;
 }
@@ -192,11 +200,13 @@ function Decision({ id, timeline, step, act, locked, latest, last, next, lineups
   const round = timeline.rounds[index];
   const at = cutAt(timeline, index, second).visible.rounds.at(-1)!;
   const { opening, pause } = decisionWindow(timeline, index);
-  const current = answer ? Math.max(pause, second) : second;
+  /** Answered, or skipped on the way to the trace. */
+  const shown = opened(step);
+  const current = shown ? Math.max(pause, second) : second;
   const previous = timeline.rounds.slice(0, index).findLast(r => r.board);
   const nextRound = timeline.rounds[index + 1];
   const nextBuy = replay?.nextBuy;
-  const nextBoard = answer && nextBuy && nextRound?.board && replay.newWithoutPurchase.length
+  const nextBoard = shown && nextBuy && nextRound?.board && replay.newWithoutPurchase.length
     ? { stage: nextBuy.stage, at: nextRound.board.at + READ_LATE, name: nextBuy.name } : undefined;
   const lineup = timeline.rounds.slice(0, index).map((_, i) => lineups[i]).findLast(Boolean) ?? [];
   const shop = timeline.shops?.findLast(s => s.at >= round.start - .5 && s.at <= second)?.cards ?? [];
@@ -221,15 +231,15 @@ function Decision({ id, timeline, step, act, locked, latest, last, next, lineups
   const pending = step.discussion.some(d => !d.reply);
   return <>
     <div className="guide-heading">
-      <span className="guide-kicker">{round.stage} &nbsp; / &nbsp; {answer ? 'Lens' : 'Call'}</span>
+      <span className="guide-kicker">{round.stage} &nbsp; / &nbsp; {shown ? 'Lens' : 'Call'}</span>
       <h1>{answer ? play : call!.question}</h1>
     </div>
     <div className="guide-columns">
       <div className="guide-left">
-        <Replay id={id} round={round} nextBoard={nextBoard} second={current} opening={opening} prior={previous} revealed={!!answer} evidence={lens?.second}
-          buys={answer ? timeline.shops?.flatMap(s => s.bought.flatMap(([i, when]) => when >= current && when < (round.board?.at ?? round.end) && s.cards[i] ? [{ name: s.cards[i], when }] : [])) : undefined} />
-        <Lineup before={lineup} after={answer ? lineups[index] : undefined} />
-        {answer && <div className="guide-facts">
+        <Replay id={id} round={round} nextBoard={nextBoard} second={current} opening={opening} prior={previous} revealed={shown} evidence={lens?.second}
+          buys={shown ? timeline.shops?.flatMap(s => s.bought.flatMap(([i, when]) => when >= current && when < (round.board?.at ?? round.end) && s.cards[i] ? [{ name: s.cards[i], when }] : [])) : undefined} />
+        <Lineup before={lineup} after={shown ? lineups[index] : undefined} />
+        {shown && <div className="guide-facts">
           <b>Round end</b>
           {round.levelEnd != null && <span>Level {at.levelStart ?? '–'} → {round.levelEnd}</span>}
           {round.goldEnd != null && <span>{at.goldStart ?? '–'} → {round.goldEnd}g</span>}
@@ -238,7 +248,7 @@ function Decision({ id, timeline, step, act, locked, latest, last, next, lineups
         {lens && <Brief text={lens.focus} />}
       </div>
       <aside className="guide-card">
-        {!answer ? <>
+        {!shown ? <>
           <div className="guide-facts">
             {at.levelStart != null && <span>Level {at.levelStart}</span>}
             {at.goldStart != null && <span>{at.goldStart}g</span>}
@@ -247,9 +257,9 @@ function Decision({ id, timeline, step, act, locked, latest, last, next, lineups
           </div>
           <MakeCall at={at} targets={targets} step={step} act={act} locked={locked} />
         </> : <>
-          <div><small>Your reasoning</small><Brief text={answer.reason} />
+          {answer && <div><small>Your reasoning</small><Brief text={answer.reason} />
             <small>{[answer.loot && (answer.lootSource ?? 'Reward') + ' · ' + answer.loot, answer.frontline && 'Frontline · ' + answer.frontline, answer.backline && 'Backline · ' + answer.backline,
-              answer.stop && 'Stop after ' + answer.stop, answer.floor != null && 'Keep ' + answer.floor + 'g', answer.items].filter(Boolean).join(' / ')}</small></div>
+              answer.stop && 'Stop after ' + answer.stop, answer.floor != null && 'Keep ' + answer.floor + 'g', answer.items].filter(Boolean).join(' / ')}</small></div>}
           <ReplayLink replay={replay} level={round.levelEnd} />
           {oldCoaching && <div className="guide-floor">
             <b>{step.refreshed === false ? 'Coaching predates your correction' : 'Older coaching'}</b>
@@ -259,7 +269,7 @@ function Decision({ id, timeline, step, act, locked, latest, last, next, lineups
           </div>}
           {otherLoot && <div className="guide-floor">
             <b>You added a reward</b>
-            <small>The coach compared these plays before you named {answer.loot}. Checking them again takes two AI requests.</small>
+            <small>The coach compared these plays before you named {answer?.loot}. Checking them again takes two AI requests.</small>
             {canRedo ? <button className="button" disabled={locked} onClick={() => act({ type: 'recoach', index })}>Compare again</button>
               : <small>Finish the open decision or question first.</small>}
           </div>}

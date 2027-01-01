@@ -74,17 +74,18 @@ const step = z.object({
   ahead: z.object({ call: callSchema.optional(), assessment: assessment.optional(), lens: lens.optional() }).optional(),
 });
 export const savedGuide = z.object({
-  version: z.string(), app, preload: z.boolean().optional(), steps: z.array(step).max(5), trace: overview.optional(), traceAhead: overview.optional(),
+  version: z.string(), app, preload: z.boolean().optional(), /** On the way to the trace, without the questions that are left. */ skip: z.boolean().optional(), steps: z.array(step).max(5), trace: overview.optional(), traceAhead: overview.optional(),
   /** The verdicts with the ledger they were made from. */
   items: itemVerdicts.extend({ ledger: itemLedgerSchema }).optional(), stale: z.boolean().optional(),
 });
 export const guideAction = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('start'), app, preload: z.boolean().optional() }),
+  z.object({ type: z.literal('start'), app, preload: z.boolean().optional(), skip: z.boolean().optional() }),
   z.object({ type: z.literal('answer'), index, answer }),
   z.object({ type: z.literal('redo'), index }),
   z.object({ type: z.literal('recoach'), index }),
   z.object({ type: z.literal('ask'), index, question: line }),
   z.object({ type: z.literal('continue') }),
+  z.object({ type: z.literal('trace') }),
   z.object({ type: z.literal('rebuild') }),
   z.object({ type: z.literal('items') }),
   z.object({ type: z.literal('stop') }),
@@ -93,6 +94,8 @@ export const guideAction = z.discriminatedUnion('type', [
 export type Step = z.infer<typeof step>;
 /** Both halves of the coaching are there. */
 export const reviewed = (s: Step) => Boolean(s.lens && s.assessment);
+/** Its outcome may be shown: the player answered, or skipped the question. */
+export const opened = (s: Step) => Boolean(s.answer) || reviewed(s);
 export type Answer = z.infer<typeof answer>;
 export type Guide = z.infer<typeof savedGuide>;
 export type GuideAction = z.infer<typeof guideAction>;

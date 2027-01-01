@@ -64,3 +64,10 @@ it('counts the items of a champion that was copied once', () => {
   units.units.push({ from: 0, pictures: [], rounds: [[0, 9]], held: [{ items: ['Void Staff', 'Blue Buff'] }] });
   expect(read(game([round('6-1', 0, [], [16, 16])]), units).decisions[0].items).toEqual(['Void Staff', 'Blue Buff']);
 });
+
+it('does not say an item sat out a fight it may have been put on in', () => {
+  const t = game([round('4-2', 0, ['Jeweled Gauntlet'], [24, 24]), round('4-3', 1, [], [24, 24])]);
+  const idle = (u?: ReadUnits) => read(t, u).decisions.filter((d) => d.kind === 'idle');
+  expect(idle(worn([], ['Jeweled Gauntlet']))).toEqual([]);
+  expect(idle(worn([], []))).toHaveLength(1);
+});

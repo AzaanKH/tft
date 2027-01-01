@@ -98,7 +98,7 @@ it('uses separate restricted calls, resumes from disk, checks a challenge and ti
   expect((await run({ type: 'ask', index: 0, question: 'What about components?' })).guide?.steps[0].discussion[0].reply).toBe('Keep the bow');
   expect(calls[2].input).toContain('Save bow');
   expect((await run(next)).guide?.trace?.pivot).toBe(0);
-  expect(calls.map(c => c.seconds)).toEqual(['11,16', '16,25,36,56', '16,25,36,56', '-']);
+  expect(calls.map(c => c.seconds)).toEqual(['11,16', '16,25,36,46,56', '16,25,36,46,56', '-']);
   expect(calls.at(-1)?.input).toContain('Keep the bow');
   expect(calls.at(-1)?.input).toContain('Deathblade');
   store.saveTimeline(id, { ...t, hp: [] });
@@ -164,7 +164,7 @@ it('rejects unseen evidence and impossible timestamps and retries only missing s
   expect((await run(next)).guide?.steps[0].call).toEqual(call);
   expect((await run(answer)).problem).toContain('outside');
   expect((await run(next)).guide?.steps[0].lens).toEqual(observation);
-  expect(calls.map(c => c.seconds)).toEqual(['-', '11,16', '11,16', '11,16', '16,25,36,56', '16,25,36,56']);
+  expect(calls.map(c => c.seconds)).toEqual(['-', '11,16', '11,16', '11,16', '16,25,36,46,56', '16,25,36,46,56']);
 });
 
 it('prepares only the next decision and keeps later boards out of the first two calls', async () => {
@@ -453,4 +453,38 @@ it('shows what it read about the items without a request, and judges them only w
   expect((await run(answer)).items).toBeUndefined();
   expect((await run(next)).items).toMatchObject({ waited: 1, decisions: [{ could: ['Red Buff'] }] });
   expect(of('items')).toHaveLength(0);
+});
+
+it('goes straight to the trace past unanswered questions, and resumes there after a failure', async () => {
+  longer();
+  const later = (second: number) => ({ ...observation, second });
+  const { run, calls, guided, of } = setup({ indices: [0, 1, 2] }, call, verdict, observation, call, call, verdict, verdict, later(86), fails('footage'), later(136),
+    { ...overview, links: [0, 1, 2].map(index => ({ ...overview.links[0], index })) });
+  await run(begin);
+  await run(answer);
+  const stuck = await run({ type: 'trace' });
+  expect(stuck.problem).toBeTruthy();
+  expect(stuck.guide).toMatchObject({ skip: true });
+  const { guide } = await run(next);
+  expect(guide?.trace?.story).toBe('Overview');
+  expect(guide?.skip).toBeUndefined();
+  expect(guide?.steps.map(s => [!!s.call, !!s.answer, !!s.lens, !!s.assessment])).toEqual([[true, true, true, true], [true, false, true, true], [true, false, true, true]]);
+  expect(Object.keys(guided.get(id).replay!)).toEqual(['0', '1', '2']);
+  // Only the request that failed was made again.
+  expect(calls).toHaveLength(1 + 3 * 3 + 1 + 1);
+  expect(of('trace')).toHaveLength(1);
+});
+
+it('starts straight to the trace without waiting for an answer', async () => {
+  const { run } = setup({ indices: [0] }, call, verdict, observation, overview);
+  expect((await run({ ...begin, skip: true })).guide).toMatchObject({ trace: overview, steps: [{ call, lens: observation }] });
+});
+
+it('tells the coach that items can go on during the fight, and shows it that fight', async () => {
+  const { run, of } = setup({ indices: [0] }, call, verdict, observation);
+  await run(begin);
+  await run(answer);
+  const [footage] = of('footage');
+  expect(footage.seconds.split(',')).toContain('46');
+  expect(JSON.parse(footage.input).evidence).toHaveProperty('equipmentAtFightStart');
 });

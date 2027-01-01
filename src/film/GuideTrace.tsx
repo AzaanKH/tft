@@ -125,7 +125,7 @@ function Experiment({ timeline, step, link, revisit, lineups, replay }: {
         {step.answer?.loot && <small>{step.answer.lootSource ?? 'Reward'} · {step.answer.loot}</small>}
         <div><b>{start.stage} · What carried forward</b><Brief text={link.impact} /></div>
         <div><b>Another path</b><Brief text={link.alternative} /></div>
-        <details><summary>Your call · {play}</summary><p>{answer?.reason}</p>
+        <details><summary>{answer ? 'Your call · ' + play : 'In the game'}</summary>{answer && <p>{answer.reason}</p>}
           {step.lens && <Brief text={step.lens.observed} />}</details>
         <button className="text-button" onClick={revisit}>Revisit this decision <ArrowRight size={16} /></button>
       </div>

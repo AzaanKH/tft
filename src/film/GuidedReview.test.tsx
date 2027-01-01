@@ -386,3 +386,26 @@ it('lists slams and greeds with the costliest mistake open, and asks for verdict
   fireEvent.click(screen.getByRole('button', { name: /24 gold unspent/ }));
   expect(screen.getByText(/still in your bank/)).toBeTruthy();
 });
+
+it('goes straight to the trace, and opens a skipped decision with its coaching', async () => {
+  const sent: GuideAction[] = [];
+  let guide: Guide = { app: 'codex', version: 'one', steps: [structuredClone(step)] };
+  vi.stubGlobal('fetch', async (_: string, init?: RequestInit) => {
+    if (init?.method === 'POST') {
+      sent.push(JSON.parse(String(init.body)));
+      guide = { ...guide, steps: [{ ...step, assessment: { judgment: 'Good', tradeoff: 'Less gold' }, lens: { observed: 'Bought XP', alternative: 'Roll', focus: 'Slot', second: 56 } }],
+        trace: { story: 'A short game.', strength: 'Tempo', pivot: 0, lesson: 'Check costs', links: [{ index: 0, impact: 'Earlier slot', alternative: 'Hold' }] } };
+    }
+    return Response.json({ guide });
+  });
+  render(<GuidedReview timeline={timeline} id="game" busy={false} onExit={() => {}} />);
+  await screen.findByText('Roll now');
+  press('Go straight to the trace');
+  await screen.findByText('Where the game turned');
+  expect(sent).toEqual([{ type: 'trace' }]);
+  expect(screen.queryByText(/undefined/)).toBeNull();
+  press('Revisit this decision');
+  expect(screen.getByText('Bought XP')).toBeTruthy();
+  expect(screen.queryByText('Lock in & reveal')).toBeNull();
+  expect(screen.queryByText('Your reasoning')).toBeNull();
+});
