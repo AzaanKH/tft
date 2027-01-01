@@ -260,7 +260,7 @@ describe('Match report', () => {
       vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
         const id = /recordings\/(.)\/timeline/.exec(url)?.[1];
         if (init?.method === 'POST') sent.push([url, JSON.parse(init.body as string)]);
-        return new Response(JSON.stringify(id ? games[id] : url === '/api/chat/games' ? { messages: [] } : url === '/api/chat/apps' ? [{ id: 'claude-code' }] : url === '/api/lessons' ? [] : url.endsWith('index.json') ? { patches: ['19.2'] } : data));
+        return new Response(JSON.stringify(id ? games[id] : url === '/api/focus' ? null : url === '/api/corrections' ? [] : url === '/api/chat/games' ? { messages: [] } : url === '/api/chat/apps' ? [{ id: 'claude-code' }] : url === '/api/lessons' ? [] : url.endsWith('index.json') ? { patches: ['19.2'] } : data));
       }));
       render(<MatchReport across="trends" onSelect={() => {}} onAcross={() => {}} onFilm={onFilm} onCompare={onCompare} onCapture={onCapture} />);
       push({ recordings: ids.map((id, i) => game({ id, match: { ...match, placement: i % 2 ? 7 : 2 }, read: { status: 'done', version: 9 } })) });
@@ -272,9 +272,9 @@ describe('Match report', () => {
       expect(tape.map((b) => b.textContent)).toEqual(['7', '7', '7']);
       fireEvent.click(tape[0]);
       expect(onFilm).toHaveBeenLastCalledWith({ recording: 'e', second: 28 });
-      fireEvent.click(broke.getByRole('button', { name: 'Save to lessons' }));
+      fireEvent.click(broke.getByRole('button', { name: 'Make this my focus' }));
       await settle();
-      expect(sent).toEqual([['/api/lessons', { recording: 'i', text: expect.stringContaining('stop at 10 gold') }]]);
+      expect(sent).toEqual([['/api/focus', { pattern: 'broke', rule: expect.stringContaining('stop at 10 gold') }]]);
       fireEvent.click(broke.getByRole('button', { name: 'Ask the coach about my rounds' }));
       await settle();
       expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toContain('You roll to under 10 gold');

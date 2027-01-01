@@ -7,8 +7,10 @@ import { clock } from './timeline';
 const SPEEDS = [0.5, 1, 1.5, 2, 4];
 
 /** Plays the video and moves it from round to round. */
-export function Controls({ video, rounds, round, time, duration, playing, later = [], onSeek, onLater, onTogglePlay }: {
+export function Controls({ video, still, rounds, round, time, duration, playing, later = [], onSeek, onLater, onTogglePlay }: {
   video: RefObject<HTMLVideoElement | null>;
+  /** There are only pictures, which nobody can play. */
+  still?: boolean;
   rounds: RoundReading[];
   round: RoundReading;
   time: number;
@@ -41,12 +43,12 @@ export function Controls({ video, rounds, round, time, duration, playing, later 
   return (
     <div className="controls" role="group" aria-label="Playback">
       <button aria-label="Previous round" title="Previous round" disabled={index === 0} onClick={step(-1)}><SkipBack size={19} /></button>
-      <button aria-label={playing ? 'Pause' : 'Play'} title={playing ? 'Pause' : 'Play'} onClick={onTogglePlay}>{playing ? <Pause size={21} fill="currentColor" /> : <Play size={21} fill="currentColor" />}</button>
+      {!still && <button aria-label={playing ? 'Pause' : 'Play'} title={playing ? 'Pause' : 'Play'} onClick={onTogglePlay}>{playing ? <Pause size={21} fill="currentColor" /> : <Play size={21} fill="currentColor" />}</button>}
       <button aria-label="Next round" title="Next round" disabled={index === rounds.length - 1} onClick={step(1)}><SkipForward size={19} /></button>
       <span className="controls-time">{clock(time)}{duration !== undefined && <> <span>/ {clock(duration)}</span></>}</span>
       <RoundSelect rounds={[...rounds, ...later.map((stage) => ({ stage }))]} value={round.stage}
         onChange={(i) => { if (i! < rounds.length) onSeek(rounds[i!].start); else onLater?.(later[i! - rounds.length]); }} />
-      <span className="controls-volume">
+      {!still && <><span className="controls-volume">
         <button aria-label={silent ? 'Unmute' : 'Mute'} title={silent ? 'Unmute' : 'Mute'} onClick={() => {
           if (silent) sound(volume || 1);
           else if (video.current) video.current.muted = true;
@@ -56,7 +58,7 @@ export function Controls({ video, rounds, round, time, duration, playing, later 
       <select aria-label="Speed" value={speed} onChange={(e) => { if (video.current) video.current.playbackRate = Number(e.target.value); }}>
         {[...new Set([...SPEEDS, speed])].sort((a, b) => a - b).map((s) => <option key={s} value={s}>{s}×</option>)}
       </select>
-      <button aria-label="Full screen" title="Full screen" onClick={() => void video.current?.requestFullscreen()}><Maximize size={18} /></button>
+      <button aria-label="Full screen" title="Full screen" onClick={() => void video.current?.requestFullscreen()}><Maximize size={18} /></button></>}
     </div>
   );
 }

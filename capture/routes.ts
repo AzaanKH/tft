@@ -1,4 +1,4 @@
-import { ALL_GAMES, CHAT_APP_NAME, isRound, type ChatAppId } from '../src/capture/api';
+import { ALL_GAMES, AUGMENT_ROUNDS, CHAT_APP_NAME, isRound, type ChatAppId } from '../src/capture/api';
 import type { Apps } from './apps';
 import type { Chats } from './chat';
 import type { CaptureService } from './service';
@@ -58,6 +58,8 @@ export async function route(
           riotId: typeof b.riotId === 'string' ? b.riotId : undefined,
           autoRecord: typeof b.autoRecord === 'boolean' ? b.autoRecord : undefined,
           monitor: typeof b.monitor === 'number' ? b.monitor : undefined,
+          keepVideos: typeof b.keepVideos === 'number' || b.keepVideos === null ? b.keepVideos : undefined,
+          patch: typeof b.patch === 'string' && typeof b.start === 'number' ? { patch: b.patch.trim(), start: b.start } : undefined,
         }));
       }
     }
@@ -82,11 +84,76 @@ export async function route(
       }
     }
 
+    if (parts[1] === 'corrections') {
+      if (method === 'GET') return ok(store.corrections());
+      if (method === 'DELETE' && parts[2]) return ok(store.removeCorrection(parts[2]));
+      if (method === 'POST') {
+        const { recording, text, claim, stage, always, pattern } = await body();
+        const said = typeof text === 'string' ? text.trim() : '';
+        if (!said || said.length > MAX_LESSON) throw new Error(`Say what is true in 1 to ${MAX_LESSON} characters.`);
+        if (typeof recording !== 'string' || (recording !== ALL_GAMES && !store.has(recording))) throw new Error('No such recording.');
+        const round = typeof stage === 'string' && isRound(stage) ? stage : undefined;
+        const all = store.addCorrection({
+          recording, text: said, always: always !== false, ...(round ? { stage: round } : {}),
+          ...(typeof claim === 'string' && claim.trim() ? { claim: claim.trim().slice(0, MAX_NOTE) } : {}), ...(typeof pattern === 'string' ? { pattern: pattern.slice(0, MAX_NAME) } : {}),
+        });
+        if (recording !== ALL_GAMES && typeof pattern !== 'string') chats.guided.outdate(recording, round);
+        return ok(all);
+      }
+    }
+
+    if (parts[1] === 'focus') {
+      if (method === 'GET') return ok(store.focus() ?? null);
+      if (method === 'DELETE') return ok(store.saveFocus() ?? null);
+      if (method === 'POST') {
+        const { rule, pattern, stage, recording, kept } = await body();
+        const now = store.focus();
+        // Whether one game kept to it, in the player's word.
+        if (typeof recording === 'string' && typeof kept === 'boolean') {
+          if (!now || !store.has(recording)) throw new Error('There is no focus for this game.');
+          return ok(store.saveFocus({ ...now, said: { ...now.said, [recording]: kept } }));
+        }
+        const text = typeof rule === 'string' ? rule.trim() : '';
+        if (!text || text.length > MAX_LESSON) throw new Error(`A focus is 1 to ${MAX_LESSON} characters long.`);
+        return ok(store.saveFocus({ rule: text, since: store.list()[0]?.id ?? '', ...(typeof pattern === 'string' ? { pattern } : {}), ...(typeof stage === 'string' ? { stage } : {}) }));
+      }
+    }
+
     if (parts[1] === 'recordings') {
       const id = parts[2];
       if (!id && method === 'GET') return ok(service.recordings());
       const meta = id ? store.get(id) : undefined;
       if (!meta) return { status: 404, json: { error: 'No such recording.' } };
+      if (method === 'GET' && parts[3] === 'picture') {
+        const second = Number(parts[4]);
+        if (!Number.isFinite(second) || second < 0) throw new Error('No such moment.');
+        const picture = await service.picture(id, second);
+        return picture ? ok(picture) : { status: 503, json: { error: 'No picture of this moment right now.' } };
+      }
+      if (method === 'POST' && parts[3] === 'pictures') {
+        await service.keepPictures(id);
+        return ok(store.get(id));
+      }
+      if (method === 'POST' && parts[3] === 'keep') return ok(service.setKeepVideo(id, (await body()).keep === true));
+      if (parts[3] === 'facts') {
+        if (method === 'GET') return ok(store.facts(id));
+        if (method === 'POST') {
+          const { augments, plan } = await body();
+          const names = Array.isArray(augments) ? augments.slice(0, AUGMENT_ROUNDS.length).map((a) => (typeof a === 'string' ? a.trim().slice(0, 80) : '')) : undefined;
+          const facts = store.saveFacts(id, { ...(names?.some(Boolean) ? { augments: names } : {}), ...(typeof plan === 'string' && plan.trim() ? { plan: plan.trim().slice(0, MAX_LESSON) } : {}) });
+          chats.guided.outdate(id);
+          return ok(facts);
+        }
+      }
+      if (parts[3] === 'fights') {
+        if (method === 'GET') return ok(chats.fights.get(id));
+        if (method === 'POST') {
+          const { app, round } = await body();
+          if (typeof app !== 'string' || !Object.hasOwn(CHAT_APP_NAME, app)) throw new Error('Hexline cannot review through that app.');
+          if (typeof round !== 'string' || !isRound(round)) throw new Error('No such round.');
+          return ok(chats.fights.look(id, round, app as ChatAppId));
+        }
+      }
       if (method === 'GET' && parts[3] === 'video') return { status: 200, file: store.pathOf(meta.file) };
       if (method === 'GET' && parts[3] === 'filmstrip') {
         const strip = await service.filmstrip(meta);
@@ -141,6 +208,7 @@ export async function route(
       if (parts[3] === 'chat') { const answer = await chat(id, parts[4]); if (answer) return answer; }
       if (method === 'DELETE' && !parts[3]) {
         await chats.halt(id);
+        await chats.fights.halt(id);
         return ok({ removed: await chats.guided.clear(id, () => service.remove(id)) });
       }
     }

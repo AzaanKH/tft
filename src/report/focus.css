@@ -1,0 +1,11 @@
+.focus { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px 20px; margin-bottom: 30px; padding: 20px 24px; border-radius: 20px; background: color-mix(in oklab, var(--two) 17%, var(--sky)); }
+.focus > svg { flex: none; margin-top: 2px; color: var(--two); }
+.focus > div:nth-child(2) { flex: 1 1 420px; min-width: 0; }
+.report-page .focus h2, .focus h2 { max-width: 46ch; margin: 0 0 4px; font-size: 22px; font-weight: 650; line-height: 1.25; letter-spacing: -.02em; text-wrap: balance; }
+.focus p { max-width: 72ch; margin: 0; font-size: 15px; line-height: 1.5; }
+.focus ol { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0 0; padding: 0; list-style: none; }
+.focus li { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: color-mix(in oklab, var(--ink) 14%, transparent); font-size: 13px; font-weight: 700; }
+.focus li[data-kept=true] { background: var(--good); color: var(--dark); }
+.focus li[data-kept=false] { background: var(--bad); color: var(--dark); }
+.focus-says { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.focus-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }

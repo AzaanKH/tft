@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { Step } from './guide';
+import { Claim } from '../report/told';
 import { Brief } from './GuideVisuals';
 
 type Merits = { gain: string; risk: string; when: string };
@@ -47,13 +48,13 @@ export function Plays({ step }: { step: Step }) {
 }
 
 /** What the recording shows, and what was wrong with it. */
-export function Recorded({ step }: { step: Step }) {
+export function Recorded({ step, id, stage }: { step: Step; id: string; stage: string }) {
   const { lens } = step;
   return <section className="guide-recorded" aria-label="In the game">
     <b>In the game</b>
     {!lens ? <p role="status">The coach is still checking the recording…</p> : <>
       <p>{lens.observed}</p>
-      {lens.wrong ? <p data-wrong><strong>What went wrong: </strong>{lens.wrong}</p>
+      {lens.wrong ? <Claim recording={id} stage={stage} text={lens.wrong}><p data-wrong><strong>What went wrong: </strong>{lens.wrong}</p></Claim>
         : lens.wrong === null && <p>The coach found nothing wrong with this play.</p>}
       <p><strong>Try instead: </strong>{lens.alternative}</p>
     </>}

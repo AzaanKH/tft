@@ -128,7 +128,8 @@ export async function duration(video: string): Promise<number | undefined> {
 export function still(input: string, atSeconds: number, graph: string, signal?: AbortSignal): Promise<Buffer | undefined> {
   return new Promise((resolve) => {
     const child = spawn(ffmpegPath(), [
-      '-hide_banner', '-loglevel', 'error', '-ss', String(atSeconds), '-i', input,
+      // A kept picture has no time to seek in: ffmpeg returns nothing even for second 0.
+      '-hide_banner', '-loglevel', 'error', ...(atSeconds > 0 ? ['-ss', String(atSeconds)] : []), '-i', input,
       '-filter_complex', graph, '-map', '[out]', '-frames:v', '1', '-c:v', 'mjpeg', '-q:v', '3', '-f', 'image2pipe', '-',
     ], { windowsHide: true, signal });
     const chunks: Buffer[] = [];

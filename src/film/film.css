@@ -191,3 +191,8 @@
   .film-game { grid-template-rows: auto; }
   .film-panel { height: 70dvh; }
 }
+
+/* A game kept without its video: pictures instead. */
+.film-stills { position: relative; display: grid; place-items: center; width: 100%; height: 100%; border-radius: 16px; overflow: hidden; background: #000; color: var(--muted); }
+.film-stills img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.film-stills small { position: absolute; left: 14px; bottom: 12px; padding: 4px 10px; border-radius: 8px; background: #17122ed9; color: var(--ink); font-size: 14px; }

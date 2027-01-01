@@ -1,0 +1,30 @@
+.tell { container-type: inline-size; }
+.told-claim { display: grid; gap: 6px; justify-items: start; min-width: 0; }
+.told-flag { display: inline-flex; align-items: center; gap: 6px; padding: 3px 0; border: 0; background: none; color: var(--muted); font-size: 13px; font-weight: 600; }
+.trend > .told-flag { margin-top: 12px; }
+.told-flag:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.told-claim .told-gone, p.told-gone { max-width: 62ch; margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
+.told-form { display: grid; gap: 12px; width: min(100%, 520px); margin-top: 4px; padding: 16px; border-radius: 16px; background: var(--raised); font-size: 15px; }
+.told-form label { font-weight: 600; }
+.told-form textarea { display: block; width: 100%; margin-top: 6px; padding: 9px 12px; border: 1px solid var(--edge); border-radius: 10px; background: var(--sky); font-weight: 450; line-height: 1.4; resize: vertical; }
+.told-form fieldset { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0; border: 0; }
+.told-form legend { margin-bottom: 4px; color: var(--muted); font-size: 14px; }
+.told-form fieldset label, .guided .told-form fieldset label { display: flex; align-items: center; gap: 7px; font-weight: 450; }
+.told-form fieldset input, .guided .told-form fieldset input { display: inline; width: auto; margin: 0; }
+.told-form > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.told-form [role=alert] { margin: 0; color: var(--bad); }
+
+.tell { margin-top: 42px; }
+.tell > p { max-width: 68ch; margin: 0 0 16px; color: var(--muted); font-size: 15px; line-height: 1.5; }
+.tell form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 18px; max-width: 980px; font-size: 15px; }
+.tell label { font-weight: 600; }
+.tell label small { color: var(--muted); font-weight: 450; }
+.tell :is(input, textarea) { display: block; width: 100%; margin-top: 6px; padding: 9px 12px; border: 1px solid var(--edge); border-radius: 10px; font-weight: 450; }
+.tell textarea { resize: vertical; line-height: 1.4; }
+.tell-plan { grid-column: 1 / -1; }
+.tell form > div { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; color: var(--muted); }
+.tell h3 { margin: 28px 0 8px; font-size: 16px; font-weight: 650; }
+.tell ul { display: grid; gap: 10px; max-width: 980px; margin: 0; padding: 0; list-style: none; }
+.tell li { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; font-size: 15px; line-height: 1.45; }
+.tell li small { display: block; color: var(--muted); font-size: 14px; }
+@container (max-width: 760px) { .tell form { grid-template-columns: minmax(0, 1fr); } }

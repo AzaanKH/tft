@@ -6,6 +6,8 @@ import type { Guide, GuideState, ReplayEvidence, Step } from './guide';
 import { BankBars, Brief, Lineup, ReplayLink } from './GuideVisuals';
 import { cutAt } from './hidden';
 import { GuideItems } from './GuideItems';
+import { Claim } from '../report/told';
+import { FocusButton } from '../report/Focus';
 import { levelOffer, planningGold, project, saveForNine, targetOdds } from './trace';
 import { request } from './useChat';
 
@@ -31,8 +33,8 @@ export function GuideTrace({ id, guide, trace, timeline, revisit, lineups, repla
       {trace.improve.map((fix, i) => <li key={i}>
         <button type="button" title="Open this decision" aria-label={'Open ' + rounds[fix.index].stage} onClick={() => revisit(guide.steps.findIndex(s => s.index === fix.index))}>{rounds[fix.index].stage}</button>
         <div>
-          <p><strong>What went wrong</strong>{fix.wrong}</p>
-          <p><strong>Do this instead</strong>{fix.instead}</p>
+          <Claim recording={id} stage={rounds[fix.index].stage} text={fix.wrong}><p><strong>What went wrong</strong>{fix.wrong}</p>
+            <p><strong>Do this instead</strong>{fix.instead}</p></Claim>
         </div>
         <SaveRule id={id} rule={fix.next} />
       </li>)}
@@ -42,7 +44,7 @@ export function GuideTrace({ id, guide, trace, timeline, revisit, lineups, repla
       {trace.think.map((t, i) => <button type="button" className="button" key={i} onClick={() => revisit(guide.steps.findIndex(s => s.index === t.index), t.question)}>
         <b>{rounds[t.index].stage}</b><span>{t.question}</span><ArrowRight size={16} aria-hidden="true" /></button>)}
     </div>}
-    {ledger && (ledger.decisions.length > 0 || ledger.unspent) && <GuideItems timeline={timeline} ledger={ledger} review={guide.items} judging={judging} locked={locked} judge={judge} replay={video}
+    {ledger && (ledger.decisions.length > 0 || ledger.unspent) && <GuideItems id={id} timeline={timeline} ledger={ledger} review={guide.items} judging={judging} locked={locked} judge={judge} replay={video}
       rule={text => <SaveRule id={id} rule={text} />} />}
     {(trace.improve || ledger) && <h2 className="guide-rest">Decision by decision</h2>}
     <div className="guide-stages">
@@ -52,7 +54,7 @@ export function GuideTrace({ id, guide, trace, timeline, revisit, lineups, repla
         <small>{rounds[s.index].hpEnd ?? '–'} HP</small>
       </button>)}
     </div>
-    <Experiment replay={replay?.[from]} lineups={lineups} key={from} timeline={timeline} step={guide.steps[position]} link={link} revisit={() => revisit(position)} />
+    <Experiment id={id} replay={replay?.[from]} lineups={lineups} key={from} timeline={timeline} step={guide.steps[position]} link={link} revisit={() => revisit(position)} />
     <div className="guide-columns guide-end">
       <div><span className="guide-kicker">Takeaways</span><h2>What to keep doing</h2><Brief text={trace.strength} /></div>
       <Lesson id={id} lesson={trace.lesson} />
@@ -60,8 +62,8 @@ export function GuideTrace({ id, guide, trace, timeline, revisit, lineups, repla
   </>;
 }
 
-function Experiment({ timeline, step, link, revisit, lineups, replay }: {
-  replay?: ReplayEvidence;
+function Experiment({ id, timeline, step, link, revisit, lineups, replay }: {
+  id: string; replay?: ReplayEvidence;
   lineups: NonNullable<GuideState['lineups']>;
   timeline: Timeline; step: Step; link: Trace['links'][number]; revisit: () => void;
 }) {
@@ -97,7 +99,7 @@ function Experiment({ timeline, step, link, revisit, lineups, replay }: {
   return <div className="guide-columns guide-trace">
     <div>
       {best != null && <dl className="guide-lines">{lines.map(([who, line]) => <div key={who}><dt>{who}</dt><dd>{line}</dd></div>)}</dl>}
-      {step.lens?.wrong && <p className="guide-wrong"><strong>What went wrong: </strong>{step.lens.wrong}</p>}
+      {step.lens?.wrong && <Claim recording={id} stage={rounds[from].stage} text={step.lens.wrong}><p className="guide-wrong"><strong>What went wrong: </strong>{step.lens.wrong}</p></Claim>}
       <div className="guided-actions">
         <h2>Whole game</h2>
         <button className="button" aria-pressed={metric === 'hp'} onClick={() => pick('hp')}>HP</button>
@@ -175,6 +177,7 @@ export function SaveRule({ id, rule }: { id: string; rule: string }) {
     {error && <p role="alert">{error}</p>}
     <button type="button" className="button" disabled={!!status} onClick={() => void save()}>
       {status === 'saved' ? <><Check size={15} />Saved to lessons</> : <><Bookmark size={15} />Save to lessons</>}</button>
+    <FocusButton rule={rule} />
   </div>;
 }
 

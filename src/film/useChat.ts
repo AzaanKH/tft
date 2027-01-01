@@ -13,7 +13,8 @@ export async function request<T>(path: string, method = 'GET', body?: object): P
   return result;
 }
 
-const remembered = () => { try { return localStorage.getItem(APP_KEY); } catch { return null; } };
+/** The AI app the player picked last. */
+export const remembered = () => { try { return localStorage.getItem(APP_KEY); } catch { return null; } };
 
 /**
  * Whether the player asked to see earlier talk that can give away what is hidden. That was about what had been said by

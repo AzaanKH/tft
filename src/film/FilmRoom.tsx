@@ -19,6 +19,7 @@ import { RoundChart } from './RoundChart';
 import { RoundFacts } from './RoundFacts';
 import { SeekBar, useFrames } from './SeekBar';
 import { Standings } from './Standings';
+import { Stills, VideoGone } from './Stills';
 import { clock, roundAt } from './timeline';
 import { useUncovered } from './useChat';
 import { useDraft } from './useDraft';
@@ -79,7 +80,7 @@ function Game(props: GameProps) {
   const { game } = props;
   const { timeline, error } = useTimeline(game);
   if (timeline && !timeline.rounds.length) return <p className="empty">No rounds could be read from this video.</p>;
-  if (timeline && props.guided) return <GuidedReview id={game.id} timeline={timeline} busy={props.busy} onExit={() => props.onGuide(false)} />;
+  if (timeline && props.guided) return <VideoGone.Provider value={Boolean(game.videoGone)}><GuidedReview id={game.id} timeline={timeline} busy={props.busy} onExit={() => props.onGuide(false)} /></VideoGone.Provider>;
   return timeline ? <Film {...props} timeline={timeline} />
     : <p className="empty" role={error ? 'alert' : 'status'}>{error ? `This game's timeline could not be opened: ${error}` : 'Opening the game…'}</p>;
 }
@@ -201,7 +202,10 @@ function Film({ game, timeline, start, busy, hide, onHide, onEnded, onGuide }: G
   }, [cut, playing, hold]);
 
   const togglePlay = () => {
-    if (!video.current) return;
+    if (!video.current) {
+      if (asked) document.getElementById('next-note')?.focus();
+      return;
+    }
     if (asked && video.current.paused && time >= cut!.second - 0.05) {
       document.getElementById('next-note')?.focus();
       return;
@@ -251,7 +255,7 @@ function Film({ game, timeline, start, busy, hide, onHide, onEnded, onGuide }: G
       <YourBoard round={round} units={units} data={data} onSeek={seek} onName={() => show('units')} />
       <RoundFacts round={round} asked={asked} finish={match && ordinal(match.placement)} />
       <section className="film-video" aria-label="Recording">
-        <video ref={video} data-covered={covered || undefined} src={`/api/recordings/${game.id}/video`} preload="metadata" controls={fullscreen && !cut} onClick={fullscreen && !cut ? undefined : togglePlay}
+        {game.videoGone ? <div className="film-stills"><Stills id={game.id} second={time} /></div> : <video ref={video} data-covered={covered || undefined} src={`/api/recordings/${game.id}/video`} preload="metadata" controls={fullscreen && !cut} onClick={fullscreen && !cut ? undefined : togglePlay}
           onLoadedMetadata={(e) => {
             const player = e.currentTarget;
             if (Number.isFinite(player.duration) && player.duration > 0) setDuration(player.duration);
@@ -261,7 +265,7 @@ function Film({ game, timeline, start, busy, hide, onHide, onEnded, onGuide }: G
           onSeeking={(e) => hold(e.currentTarget)}
           onSeeked={(e) => { if (!e.currentTarget.seeking) setCovered(false); }}
           onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
-          onError={() => setFailed(true)} />
+          onError={() => setFailed(true)} />}
         {failed && <p role="alert">The recording could not be played. Check that the video is still in your recordings folder.</p>}
       </section>
       {!open && <div className="film-lobby">
@@ -269,7 +273,7 @@ function Film({ game, timeline, start, busy, hide, onHide, onEnded, onGuide }: G
       </div>}
 
       <div className="film-bar">
-        <Controls video={video} rounds={rounds} round={round} time={time} duration={cut ? undefined : duration} playing={playing}
+        <Controls video={video} still={game.videoGone} rounds={rounds} round={round} time={time} duration={cut ? undefined : duration} playing={playing}
           later={cut && laterRounds(rounds.at(-1)!.stage)} onLater={setGoing} onSeek={goTo} onTogglePlay={togglePlay} />
         <div className="film-actions">
           <button type="button" className="button button--plain film-hide" aria-pressed={hide} aria-label="Hide what happens next" title="Hide what happens next"

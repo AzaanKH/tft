@@ -19,7 +19,7 @@ class FakeSource {
 const snapshot = (over: Partial<CaptureSnapshot['state']> = {}, recordings: CaptureSnapshot['recordings'] = []): CaptureSnapshot => ({
   state: {
     phase: 'watching', gameRunning: false,
-    settings: { autoRecord: true, monitor: 0, encoder: 'h264_nvenc', linked: false },
+    settings: { autoRecord: true, monitor: 0, encoder: 'h264_nvenc', linked: false, patches: [] },
     checks: { ffmpeg: '7.0', encoder: 'h264_nvenc', riotKey: true },
     ...over,
   },

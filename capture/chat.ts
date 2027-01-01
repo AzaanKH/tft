@@ -7,6 +7,7 @@ import { ALL_GAMES, CHAT_APP_NAME, type Chat, type ChatApp, type ChatAppId, type
 import { clock, roundAt } from '../src/film/timeline';
 import { reason, runWith, type Run, type Server } from './apps';
 import { CHAT_CLIS } from './chatApps';
+import { createFights } from './fights';
 import { createGuided } from './guided';
 import type { rankedReference } from './guideEvidence';
 import type { RecordingStore, SavedChat } from './store';
@@ -127,6 +128,7 @@ export interface ChatOptions {
  */
 export function createChats({ store, coach, gameRunning, guideDir, reference, env = chatEnv(process.env), run = runWith(env, os.homedir()), start = startWith(env) }: ChatOptions) {
   const guided = createGuided({ store, coach, gameRunning, start, guideDir, reference });
+  const fights = createFights({ store, coach, gameRunning, start, reference });
   const live = new Map<string, Live>();
   const problems = new Map<string, string>();
   const unsaved = new Map<string, Unsaved>();
@@ -300,12 +302,12 @@ export function createChats({ store, coach, gameRunning, guideDir, reference, en
   }));
 
   const close = async () => {
-    await Promise.all([guided.close(), ...[...live.keys()].map(halt)]);
+    await Promise.all([guided.close(), fights.close(), ...[...live.keys()].map(halt)]);
     // One last chance for what another program is in the way of.
     for (let i = 0; i < 12 && ![...unsaved.keys()].map(keep).every(Boolean); i += 1) await new Promise((resolve) => setTimeout(resolve, 250));
   };
 
-  return { get, send, halt, stop, clear, apps, close, guided };
+  return { get, send, halt, stop, clear, apps, close, guided, fights };
 }
 
 export type Chats = ReturnType<typeof createChats>;

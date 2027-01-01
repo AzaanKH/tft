@@ -1,0 +1,19 @@
+.bycomp { container-type: inline-size; }
+.bycomp h1 { max-width: 22ch; margin: 0 0 10px; font-size: clamp(28px, 3vw, 44px); font-weight: 650; line-height: 1.1; letter-spacing: -.03em; text-wrap: balance; }
+.bycomp-note { max-width: 76ch; margin: 0 0 30px; color: var(--muted); font-size: 15px; line-height: 1.5; }
+.report-page .bycomp h2 { margin: 42px 0 8px; }
+.bycomp ul, .bycomp ol { margin: 0; padding: 0; list-style: none; }
+.bycomp ul > li { display: grid; grid-template-columns: 180px minmax(0, 460px) minmax(220px, 420px); gap: 10px 28px; align-items: center; padding: 18px 0; }
+.bycomp-units { display: flex; gap: 8px; }
+.bycomp h3 { margin: 0 0 8px; font-size: 19px; font-weight: 650; letter-spacing: -.01em; }
+.bycomp ol { display: flex; flex-wrap: wrap; gap: 4px; }
+.bycomp ol button { width: 30px; height: 36px; padding: 0; border: 0; border-radius: 7px; background: var(--raised); color: var(--muted); font-size: 17px; font-weight: 650; font-stretch: 85%; }
+.bycomp ol [data-top] { background: var(--good); color: var(--dark); }
+.bycomp ol button:hover { background: var(--ink); color: var(--dark); }
+.bycomp ul p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.4; }
+.bycomp ul p strong { margin-right: 4px; color: var(--ink); font-size: 34px; font-weight: 750; font-stretch: 85%; letter-spacing: -.04em; }
+.bycomp ul small { display: block; font-size: 14px; }
+.bycomp [data-rare] h3 { font-size: 16px; }
+.bycomp [data-rare] p strong { font-size: 22px; }
+.bycomp [data-rare] > li { padding: 10px 0; }
+@container (max-width: 860px) { .bycomp ul > li { grid-template-columns: minmax(0, 1fr); } }

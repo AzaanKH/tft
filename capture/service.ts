@@ -1,9 +1,11 @@
 import { EventEmitter } from 'node:events';
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { READER_VERSION, type CaptureState, type Encoder, type Filmstrip, type LinkedMatch, type Phase, type ReadUnits, type RosterUnit, type TestResult, type Timeline } from '../src/capture/api';
+import { calendar, isPatch, patchAt } from '../src/capture/patches';
+import { READ_LATE, READER_VERSION, type CaptureState, type Encoder, type Filmstrip, type LinkedMatch, type PatchStart, type Phase, type ReadUnits, type RosterUnit, type TestResult, type Timeline } from '../src/capture/api';
 import type { Recording, RecordOptions } from './ffmpeg';
 import { lookOf, nameRecording, readOf, settle, typical } from './names';
+import { pictureAt, stillSeconds } from './stills';
 import { recordingId, type RecordingMeta, type RecordingStore } from './store';
 
 export interface CaptureSettings {
@@ -16,6 +18,10 @@ export interface CaptureSettings {
   monitor: number;
   /** The encoder found to work on this machine. */
   encoder?: Encoder;
+  /** How many of the newest games keep their video. Missing: all of them. */
+  keepVideos?: number;
+  /** The patches the player entered. */
+  patches?: PatchStart[];
 }
 
 export interface Linker {
@@ -42,6 +48,8 @@ export interface CaptureDeps {
   championOf?(id: string): string | undefined;
   /** A unit's picture, given where its health bar is. */
   unitPicture?(input: string, shown: { at: number; x: number; y: number }, signal: AbortSignal): Promise<Buffer | undefined>;
+  /** One picture as it was on screen, large enough to read. */
+  still?(input: string, second: number, signal?: AbortSignal): Promise<Buffer | undefined>;
   /** Undefined when there is no Riot key: recordings are kept but not linked. */
   linker?: Linker;
   /** Why there is no linker, for the setup checklist. */
@@ -85,6 +93,10 @@ export class CaptureService extends EventEmitter {
   private reading?: { id: string; progress: number; byHand: boolean; abort: AbortController };
   /** A recording that was being read by hand when a game started. It is read once the game is over. */
   private interrupted?: string;
+  /** The game whose video is being turned into pictures. */
+  private keeping?: { id: string; progress: number; auto: boolean; abort: AbortController };
+  /** Old videos that could not be turned into pictures. Not tried again until the next start. */
+  private readonly stuck = new Set<string>();
   /** Pictures being cut from videos. */
   private readonly pictures = new Set<AbortController>();
   private strips = new Map<string, { abort: AbortController; job: Promise<Filmstrip | undefined> }>();
@@ -123,15 +135,25 @@ export class CaptureService extends EventEmitter {
         this.store.save(meta);
       }
     }
+    this.labelPatches();
     this.phase = this.settings.autoRecord ? 'watching' : 'paused';
     this.changed();
+  }
+
+  /** Writes the patch to every game that has none, or another one than the calendar says by now. */
+  private labelPatches(): void {
+    const patches = calendar(this.settings.patches);
+    for (const meta of this.store.list()) {
+      const patch = patchAt(patches, meta.startedAt);
+      if (patch && patch !== meta.patch && meta.id !== this.current?.meta.id) this.store.save({ ...meta, patch });
+    }
   }
 
   /** Starts the process watcher and the linker. */
   run(): void {
     // Whatever goes wrong in one round, the next one tries again.
     const poll = () => void this.poll().catch(() => {});
-    const link = () => void this.linkPending().then(() => this.readPending()).catch(() => {});
+    const link = () => void this.linkPending().then(() => { this.readPending(); return this.makeRoom(); }).catch(() => {});
     this.timers.push(setInterval(poll, POLL_MS), setInterval(link, LINK_EVERY_MS));
     poll();
     link();
@@ -142,6 +164,7 @@ export class CaptureService extends EventEmitter {
     for (const timer of this.timers) clearInterval(timer);
     this.timers = [];
     this.reading?.abort.abort();
+    this.keeping?.abort.abort();
     this.cancelStrips();
     await this.stop();
     await Promise.allSettled(this.finishing.values());
@@ -149,14 +172,16 @@ export class CaptureService extends EventEmitter {
   }
 
   state(): CaptureState {
-    const { puuid, ...settings } = this.settings;
+    const { puuid, patches, ...settings } = this.settings;
     return {
       phase: this.phase,
       gameRunning: this.gameRunning,
       skipping: this.skipping,
       current: this.current?.meta,
       reading: this.reading && { id: this.reading.id, progress: this.reading.progress },
-      settings: { ...settings, linked: Boolean(puuid) },
+      settings: { ...settings, linked: Boolean(puuid), patches: calendar(patches) },
+      storage: this.storage(),
+      keeping: this.keeping && { id: this.keeping.id, progress: this.keeping.progress },
       checks: { ffmpeg: this.ffmpeg, encoder: this.settings.encoder, riotKey: Boolean(this.deps.linker), riotKeyProblem: this.deps.linkerProblem },
       test: this.test,
     };
@@ -166,6 +191,108 @@ export class CaptureService extends EventEmitter {
     return this.store.list();
   }
 
+  private storage(): CaptureState['storage'] {
+    const sizes = this.store.list().flatMap((m) => (m.videoGone || !m.bytes ? [] : [m.bytes]));
+    const bytes = sizes.reduce((sum, n) => sum + n, 0);
+    const free = this.store.free();
+    return { videos: sizes.length, bytes, free, ...(free !== undefined && bytes ? { fits: Math.floor(free / (bytes / sizes.length)) } : {}) };
+  }
+
+  /** Everything that decodes video waits for the game, and for other work on the same file. */
+  private busyWith(id: string): string | undefined {
+    if (this.gameRunning || this.current) return 'This waits until your game is over.';
+    if (this.keeping) return 'Another game is being turned into pictures. Try again when it is done.';
+    if (this.reading?.id === id) return 'This video is being read. Try again when it is done.';
+    if (this.finishing.has(id)) return 'This recording is still being saved. Try again in a moment.';
+    return undefined;
+  }
+
+  /** Keeps a game without its video: pictures of every round first, and only when all of them are there the video goes. */
+  async keepPictures(id: string, auto = false): Promise<void> {
+    const meta = this.store.get(id);
+    const timeline = this.store.timeline(id);
+    const busy = this.busyWith(id);
+    if (busy) throw new Error(busy);
+    if (!meta || meta.videoGone) return;
+    if (meta.read?.status !== 'done' || !timeline?.rounds.length || !this.deps.still) throw new Error('Read this video first. Without that, nothing but the final board would be left of the game.');
+    const keeping = { id, progress: 0, auto, abort: new AbortController() };
+    const { signal } = keeping.abort;
+    this.keeping = keeping;
+    this.changed();
+    try {
+      if (await this.deps.findGame() !== undefined) throw new Error('This waits until your game is over.');
+      // The small frames over the seek bar come from the video too.
+      if (!this.store.filmstrip(id)) await this.makeFilmstrip(meta, signal);
+      const seconds = stillSeconds(timeline);
+      const have = new Set(this.store.stills(id));
+      for (const [i, second] of seconds.entries()) {
+        signal.throwIfAborted();
+        if (!have.has(second)) {
+          const jpeg = await this.deps.still(this.store.pathOf(meta.file), second, signal);
+          signal.throwIfAborted();
+          if (!jpeg?.length) throw new Error(`No picture could be taken at second ${second}. The video was kept.`);
+          this.store.saveStill(id, second, jpeg);
+        }
+        keeping.progress = (i + 1) / seconds.length;
+        if (i % 5 === 0) this.changed();
+      }
+      const kept = new Set(this.store.stills(id));
+      if (!seconds.every((s) => kept.has(s))) throw new Error('Some pictures are missing. The video was kept.');
+      for (const abort of this.pictures) abort.abort();
+      this.store.dropVideo(id);
+    } catch (error) {
+      if (signal.aborted) throw new Error('Stopped, because a game started or Hexline is closing. The video was kept.');
+      throw error;
+    } finally {
+      this.keeping = undefined;
+      this.changed();
+    }
+  }
+
+  /** The games whose videos the player no longer wants to keep: older than the newest few, read, and not set aside. */
+  private overdue(keep = this.settings.keepVideos): RecordingMeta[] {
+    if (keep === undefined) return [];
+    return this.store.list().filter((m) => m.match || m.read?.status === 'done').slice(keep)
+      .filter((m) => !m.videoGone && !m.keepVideo && m.read?.status === 'done' && m.read.version === READER_VERSION);
+  }
+
+  /** Turns one old video after the other into pictures, if the player asked for that. */
+  private async makeRoom(): Promise<void> {
+    if (this.reading || this.testing) return;
+    for (const { id } of this.overdue()) {
+      if (this.stuck.has(id)) continue;
+      if (!this.overdue().some((m) => m.id === id)) continue;
+      if (this.reading || this.busyWith(id)) return;
+      try { await this.keepPictures(id, true); }
+      catch { if (!this.gameRunning) this.stuck.add(id); }
+    }
+  }
+
+  setKeepVideo(id: string, keep: boolean): RecordingMeta | undefined {
+    const meta = this.store.get(id);
+    if (!meta) return undefined;
+    const { keepVideo: _, ...rest } = meta;
+    this.changed(this.store.save(keep ? { ...rest, keepVideo: true } : rest));
+    if (keep && this.keeping?.id === id) this.keeping.abort.abort();
+    return this.store.get(id);
+  }
+
+  /** The screen at a second, or the last picture before it once the video is gone. */
+  async picture(id: string, second: number): Promise<{ picture: string; second: number } | undefined> {
+    const meta = this.store.get(id);
+    const from = meta && pictureAt(this.store, meta, second);
+    if (!from) return undefined;
+    if (meta.videoGone) return { picture: `data:image/jpeg;base64,${readFileSync(from.file).toString('base64')}`, second: from.shown };
+    if (this.current || this.testing) return undefined;
+    await this.noGame();
+    const abort = new AbortController();
+    this.pictures.add(abort);
+    try {
+      const jpeg = await this.deps.still?.(from.file, from.at, abort.signal);
+      return jpeg && { picture: `data:image/jpeg;base64,${jpeg.toString('base64')}`, second };
+    } finally { this.pictures.delete(abort); }
+  }
+
   /** One look at the game: start when it starts, stop an automatic recording when it ends. */
   async poll(): Promise<void> {
     if (this.polling) return;
@@ -173,7 +300,7 @@ export class CaptureService extends EventEmitter {
     try {
       this.store.flush();
       const running = (await this.deps.findGame()) !== undefined;
-      if (running) this.cancelStrips();
+      if (running) { this.cancelStrips(); this.keeping?.abort.abort(); }
       if (running !== this.gameRunning) {
         this.gameRunning = running;
         if (!running) { this.skipping = false; this.failures = 0; this.retryAt = 0; }
@@ -200,7 +327,7 @@ export class CaptureService extends EventEmitter {
     const startedAt = this.now();
     const id = recordingId(startedAt);
     const meta: RecordingMeta = {
-      id, file: `${id}.mkv`, startedAt, encoder, monitor: this.settings.monitor, trigger, status: 'recording',
+      id, file: `${id}.mkv`, startedAt, encoder, monitor: this.settings.monitor, trigger, status: 'recording', patch: patchAt(calendar(this.settings.patches), startedAt),
     };
     this.cancelStrips();
     const recording = this.deps.record({ encoder, monitor: this.settings.monitor, output: this.store.pathOf(meta.file) });
@@ -367,7 +494,7 @@ export class CaptureService extends EventEmitter {
     // Riot can take a while to answer: the recording may have been read or deleted meanwhile.
     const latest = this.store.get(id);
     if (!latest) return undefined;
-    Object.assign(meta, { read: latest.read, file: latest.file });
+    Object.assign(meta, { read: latest.read, file: latest.file, patch: latest.patch, keepVideo: latest.keepVideo, videoGone: latest.videoGone });
     this.changed(this.store.save(meta));
     return meta;
   }
@@ -407,11 +534,11 @@ export class CaptureService extends EventEmitter {
 
   /** Reads the newest linked recording not yet read by this version of the reader. Only linked ones: those are known to be TFT games. */
   private readPending(): void {
-    if (this.reading || this.current || this.gameRunning) return;
+    if (this.reading || this.current || this.gameRunning || this.keeping) return;
     const again = this.interrupted;
     this.interrupted = undefined;
     if (again && this.store.has(again)) return void this.read(again, true).catch(() => {});
-    const next = this.store.list().find((meta) => meta.status === 'linked'
+    const next = this.store.list().find((meta) => meta.status === 'linked' && !meta.videoGone && this.keeping?.id !== meta.id
       && (!meta.read || (meta.read.status === 'done' && meta.read.version !== READER_VERSION)));
     if (next) void this.read(next.id, false).catch(() => {});
   }
@@ -420,6 +547,8 @@ export class CaptureService extends EventEmitter {
   startReading(id: string): { started: true } {
     if (this.reading) throw new Error('Another recording is being read. Try again when it finishes.');
     if (this.current?.meta.id === id) throw new Error('Stop the recording before reading it.');
+    if (this.store.get(id)?.videoGone) throw new Error('The video of this game is gone, so it cannot be read again.');
+    if (this.keeping?.id === id) throw new Error('This video is being turned into pictures.');
     // A recording stopped by hand can be of the game still being played, and reviews are for finished ones.
     if (this.gameRunning) throw new Error('Reading starts once your game is over.');
     void this.read(id, true).catch(() => {});
@@ -523,7 +652,9 @@ export class CaptureService extends EventEmitter {
       await this.noGame();
       const at = await this.unitAt(id, round, hex, until);
       const shown = at && typical(at.unit, until);
-      const jpeg = shown && !abort.signal.aborted ? await this.deps.unitPicture?.(this.store.pathOf(meta.file), shown, abort.signal) : undefined;
+      const from = shown && pictureAt(this.store, meta, shown.at + READ_LATE);
+      if (meta.videoGone && Math.abs((from?.shown ?? 0) - (shown?.at ?? 0)) > 1) return undefined;
+      const jpeg = from && !abort.signal.aborted ? await this.deps.unitPicture?.(from.file, { ...shown, at: meta.videoGone ? -READ_LATE : shown.at }, abort.signal) : undefined;
       return jpeg && `data:image/jpeg;base64,${jpeg.toString('base64')}`;
     } catch (error) {
       // A game that starts while the units are being named stops that too.
@@ -532,7 +663,7 @@ export class CaptureService extends EventEmitter {
     } finally { this.pictures.delete(abort); }
   }
 
-  async updateSettings(update: Partial<Pick<CaptureSettings, 'riotId' | 'autoRecord' | 'monitor'>>): Promise<CaptureState> {
+  async updateSettings(update: Partial<Pick<CaptureSettings, 'riotId' | 'autoRecord' | 'monitor'>> & { /** Null: keep every video. */ keepVideos?: number | null; /** A patch the player knows the start of. */ patch?: PatchStart }): Promise<CaptureState> {
     if (update.riotId !== undefined) {
       const riotId = update.riotId.trim();
       if (!riotId) {
@@ -550,6 +681,19 @@ export class CaptureService extends EventEmitter {
       if (!Number.isInteger(update.monitor) || update.monitor < 0 || update.monitor > 8) throw new Error('Monitor must be 0 to 8.');
       this.settings.monitor = update.monitor;
     }
+    if (update.keepVideos !== undefined) {
+      if (update.keepVideos !== null && (!Number.isInteger(update.keepVideos) || update.keepVideos < 1)) throw new Error('Keep the videos of at least one game.');
+      this.settings.keepVideos = update.keepVideos ?? undefined;
+      // Changing it back stops the one under way.
+      if (this.keeping?.auto && !this.overdue().some((m) => m.id === this.keeping?.id)) this.keeping.abort.abort();
+    }
+    if (update.patch) {
+      const { patch, start } = update.patch;
+      if (!isPatch(patch)) throw new Error('Write a patch like 19.3.');
+      if (!Number.isFinite(start)) throw new Error('Choose the day the patch went live.');
+      this.settings.patches = [...(this.settings.patches ?? []).filter((p) => p.patch !== patch), { patch, start }];
+      this.labelPatches();
+    }
     if (update.autoRecord !== undefined) {
       this.settings.autoRecord = Boolean(update.autoRecord);
       if (this.settings.autoRecord) this.skipping = false;
@@ -557,6 +701,7 @@ export class CaptureService extends EventEmitter {
     }
     this.persist();
     this.changed();
+    if (update.keepVideos) void this.makeRoom().catch(() => {});
     return this.state();
   }
 
@@ -595,6 +740,7 @@ export class CaptureService extends EventEmitter {
   remove(id: string): boolean {
     if (this.current?.meta.id === id) throw new Error('Stop the recording before deleting it.');
     if (this.finishing.has(id)) throw new Error('This recording is still being saved. Try again in a moment.');
+    if (this.keeping?.id === id) throw new Error('This game is being turned into pictures. Try again in a moment.');
     if (this.reading?.id === id) this.reading.abort.abort();
     this.strips.get(id)?.abort.abort();
     const removed = this.store.remove(id);

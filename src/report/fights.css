@@ -1,0 +1,30 @@
+.fights { container-type: inline-size; }
+.fights { margin-top: 42px; }
+.fights-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.fights-pick button { position: relative; display: grid; justify-items: start; min-width: 86px; padding: 8px 14px; border: 0; border-radius: 12px; background: none; color: var(--muted); }
+.fights-pick button:hover { background: var(--raised); }
+.fights-pick [aria-pressed=true] { background: color-mix(in oklab, var(--accent) 24%, transparent); color: var(--ink); }
+.fights-pick b { color: var(--ink); font-size: 19px; font-weight: 700; }
+.fights-pick small { font-size: 13px; }
+.fights-pick i { position: absolute; top: 14px; right: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--good); }
+.fight { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 24px 40px; align-items: start; }
+.fight-picture { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 9; padding: 0; border: 0; border-radius: 18px; overflow: hidden; background: #100c20; color: var(--muted); }
+.fight-picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.fight-picture i { position: absolute; right: 14px; bottom: 14px; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--ink); color: var(--dark); }
+.fight > div { display: grid; gap: 14px; justify-items: start; font-size: 16px; line-height: 1.5; }
+.fight h3 { margin: 0; font-size: 25px; font-weight: 650; line-height: 1.15; letter-spacing: -.02em; text-wrap: balance; }
+.fight p { max-width: 58ch; margin: 0; }
+.fight small { color: var(--muted); font-size: 14px; }
+.fight [role=alert] { color: var(--bad); }
+.fight-facts { color: var(--muted); font-size: 15px; }
+.fight-facts strong { color: var(--ink); }
+.fight h4 { margin: 0 0 8px; font-size: 15px; font-weight: 650; }
+.fight-enemy ul { display: flex; flex-wrap: wrap; gap: 8px 10px; margin: 0; padding: 0; list-style: none; }
+.fight-enemy li > span { display: grid; place-content: center; min-height: 46px; padding: 0 10px; border-radius: 10px; background: var(--raised); font-size: 13px; font-weight: 600; }
+.fight-enemy li > span small { color: var(--gold); }
+.fight-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.fight-actions small { flex-basis: 100%; max-width: 54ch; }
+.fight-spin { vertical-align: -2px; animation: fight-spin 1s linear infinite; }
+@keyframes fight-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .fight-spin { animation: none; } }
+@container (max-width: 860px) { .fight { grid-template-columns: minmax(0, 1fr); } }

@@ -1,14 +1,15 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { MessageSquare } from 'lucide-react';
-import type { RecordingMeta } from '../capture/api';
+import { Flag, MessageSquare } from 'lucide-react';
+import { ALL_GAMES, type RecordingMeta } from '../capture/api';
 import { ordinal } from '../explorer/parts';
 import { useExplorerData } from '../explorer/useExplorerData';
 import { gameDate } from '../film/GameBar';
-import { SaveRule } from '../film/GuideTrace';
 import { Legal } from '../Legal';
 import { GamesChat, left } from './GamesChat';
 import { ENOUGH } from './habits';
+import { FocusButton } from './Focus';
 import { usePlayed } from './played';
+import { useCorrections, WrongForm } from './told';
 import { findTrends, LATELY, lately, type Trend } from './trends';
 import './habits.css';
 import './trends.css';
@@ -21,11 +22,14 @@ export function KeepsHappening({ games, onWatch, children }: { children?: ReactN
   const explorer = useExplorerData();
   const data = explorer.status === 'ready' ? explorer.data : undefined;
   const [asked, setAsked] = useState<string | undefined>(() => (left.open ? '' : undefined));
+  const { corrections, add, remove } = useCorrections();
+  const wrong = corrections.filter((c) => c.pattern);
+  const [doubting, doubt] = useState<string>();
   const found = useMemo(() => {
     const names = new Map(data?.items.map((i) => [i.id, i.name]));
     const places = new Map(games.map((g) => [g.id, g.match?.placement]));
-    return played && findTrends(played.map((g) => ({ ...g, place: places.get(g.id) })), (id) => names.get(id) ?? id);
-  }, [played, data, games.map((g) => g.match?.placement).join()]);
+    return played && findTrends(played.map((g) => ({ ...g, place: places.get(g.id) })), (id) => names.get(id) ?? id, new Set(wrong.map((c) => c.pattern!)));
+  }, [played, wrong.map((c) => c.id).join(), data, games.map((g) => g.match?.placement).join()]);
   const talk = (question?: string) => {
     left.open = question !== undefined;
     if (question) left.draft = question;
@@ -51,14 +55,17 @@ export function KeepsHappening({ games, onWatch, children }: { children?: ReactN
       <div className="trend-instead">
         <div><h3>Do this instead</h3><p>{t.instead}</p>
           <button type="button" className="button" onClick={() => talk(question(t))}><MessageSquare size={15} /> Ask the coach about my rounds</button></div>
-        <SaveRule id={t.games.findLast((g) => g.examples?.length)!.id} rule={t.rule} />
+        <div className="guide-rule"><strong>Next game</strong><p>{t.rule}</p><FocusButton rule={t.rule} pattern={t.kind} stage={t.stage} /></div>
       </div>
+      {doubting === t.kind ? <WrongForm question="Why is this not a problem?" always onCancel={() => doubt(undefined)} onSend={async (text) => { await add({ recording: ALL_GAMES, claim: t.title, text, always: true, pattern: t.kind }); doubt(undefined); }} />
+        : <button type="button" className="told-flag" onClick={() => doubt(t.kind)}><Flag size={13} /> That’s not a problem for me</button>}
     </section>)}
     {found.fine.length > 0 && <section className="trends-fine">
       <h2>Keeps happening, but not with worse finishes</h2>
       <p className="trends-note">No need to fix these first.</p>
       <ul>{found.fine.map((t) => <li key={t.kind}><b>{t.title}</b><span>{t.times} of {t.of} games. {t.finish!.with.toFixed(1)} on average with it, {t.finish!.without.toFixed(1)} without.</span></li>)}</ul>
     </section>}
+    {wrong.length > 0 && <section className="trends-fine"><h2>Hidden, because you said so</h2><ul>{wrong.map((c) => <li key={c.id}><b>{c.claim}</b><span>“{c.text}” <button type="button" className="text-button" onClick={() => void remove(c.id).catch(() => {})}>Show it again</button></span></li>)}</ul></section>}
     <p className="trends-note">Finishes show what went together in your games. They do not prove that one caused the other.</p>
   </>, asked !== undefined && <GamesChat key={asked} games={games} played={played} starter={found.costly[0] ? question(found.costly[0]) : 'What changed over my games?'} data={data} onWatch={onWatch} onClose={() => talk()} />);
 }

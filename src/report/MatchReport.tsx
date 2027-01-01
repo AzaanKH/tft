@@ -12,7 +12,11 @@ import { knockedOut } from '../film/timeline';
 import { useTimeline } from '../film/useTimeline';
 import { HealthMap } from './HealthMap';
 import { AcrossGames } from './AcrossGames';
+import { ByComp } from './ByComp';
+import { FocusCard } from './Focus';
 import { KeepsHappening } from './KeepsHappening';
+import { LostFights } from './LostFights';
+import { TellCoach } from './TellCoach';
 import { InTheShop } from './InTheShop';
 import { WhatWaited } from './WhatWaited';
 import { WhereTheyStood } from './WhereTheyStood';
@@ -22,7 +26,7 @@ import './report.css';
 /** Where to open Film room: a moment of a game and, for the review chat, the start of a message. */
 export interface FilmStart { recording: string; guided?: true; second?: number; draft?: string; /** Opens on naming your units. */ naming?: true }
 
-export type Across = boolean | 'trends';
+export type Across = boolean | 'trends' | 'comps';
 
 interface Props {
   recordingId?: string;
@@ -48,15 +52,18 @@ export function MatchReport({ recordingId, onSelect, across, onAcross, onFilm, o
     <button type="button" aria-pressed={!across} onClick={() => onAcross(false)}>One game</button>
     <button type="button" aria-pressed={across === true} onClick={() => onAcross(true)}>Your last games</button>
     <button type="button" aria-pressed={across === 'trends'} onClick={() => onAcross('trends')}>What keeps happening</button>
+    <button type="button" aria-pressed={across === 'comps'} onClick={() => onAcross('comps')}>Results by comp</button>
   </div>;
-  if (both && across === 'trends') return <KeepsHappening games={read} onWatch={(recording, second) => onFilm({ recording, second })}>{both}</KeepsHappening>;
+  const focus = <FocusCard games={read} onWatch={(recording, second) => onFilm({ recording, second })} />;
+  if (both && across === 'comps') return <ByComp games={games} onOpen={(id) => { onSelect(id); onAcross(false); }}>{both}</ByComp>;
+  if (both && across === 'trends') return <KeepsHappening games={read} onWatch={(recording, second) => onFilm({ recording, second })}>{both}{focus}</KeepsHappening>;
   if (both && across) return (
     <AcrossGames games={read} onOpen={(id) => { onSelect(id); onAcross(false); }} onWatch={(recording, second) => onFilm({ recording, second })}>{both}</AcrossGames>
   );
   return (
     <>
       <GameBar game={game} games={games} onSelect={onSelect} />
-      <Report key={`${game.id} ${game.read?.status === 'done' && game.read.version}`} game={game} games={read} onFilm={onFilm} onCompare={() => onCompare(game.id)}>{both}</Report>
+      <Report key={`${game.id} ${game.read?.status === 'done' && game.read.version}`} game={game} games={read} onFilm={onFilm} onCompare={() => onCompare(game.id)}>{both}{focus}</Report>
     </>
   );
 }
@@ -85,7 +92,7 @@ function Report({ game, games, onFilm, onCompare, children }: { children?: React
           <div>
             <h1>{match ? <strong>{ordinal(match.placement)}</strong> : 'Your game'}{carries.length > 0 && <span> with {carryNames(carries, data)}</span>}</h1>
             <p>
-              {match ? `${match.ranked ? 'Ranked' : 'Not ranked'}, level ${match.level}.` : game.note ?? 'Riot has not published this match yet, so the final board is missing.'}
+              {match ? `${match.ranked ? 'Ranked' : 'Not ranked'}, level ${match.level}${game.patch ? `, patch ${game.patch}` : ''}.` : game.note ?? 'Riot has not published this match yet, so the final board is missing.'}
               {out && ` Knocked out in ${out.stage}.`}
             </p>
           </div>
@@ -106,6 +113,7 @@ function Report({ game, games, onFilm, onCompare, children }: { children?: React
               : game.read?.status === 'failed' ? `The video could not be read: ${game.read.note}`
                 : 'The rounds show up here once Hexline has read the video. Capture shows how far it is.'
         }</p>}
+        {read && explorer.status !== 'loading' && <LostFights game={game} timeline={read} data={data} onWatch={open} />}
         {match && explorer.status !== 'loading' && <FinalBoard match={match} data={data} carries={carries} onCompare={onCompare} />}
         {read && <WhereTheyStood game={game} games={games} first={names} data={data} onWatch={open} onName={() => onFilm({ recording: game.id, naming: true })} />}
         {read && match && <InTheShop timeline={read} units={match.units} data={data} onWatch={open} />}
@@ -115,6 +123,7 @@ function Report({ game, games, onFilm, onCompare, children }: { children?: React
           <Held timeline={read} onAsk={(draft) => open(undefined, draft)} />
           <Lessons recording={game.id} onAsk={(draft) => open(undefined, draft)} />
         </div>}
+        {read && <TellCoach recording={game.id} patch={data?.patch} />}
       </div>
       <Legal />
     </main>

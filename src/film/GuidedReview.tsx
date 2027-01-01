@@ -5,11 +5,13 @@ import { opened, reviewed, type Answer, type GuideAction, type GuideState, type 
 import { Plays, Recorded } from './GuidePlays';
 import { GuideTrace } from './GuideTrace';
 import { usePlace, visit } from '../place';
+import { TOLD } from '../report/told';
 import { useExplorerData } from '../explorer/useExplorerData';
 import { immediateLevel, levelOffer, playable, rollState } from './trace';
 import { Catalog, Brief, Floor, Impact, initialFloor, ItemPlan, Lineup, questions, ReplayLink, Target } from './GuideVisuals';
 import { augmentAt, cutAt, decisionWindow } from './hidden';
 import { clock } from './timeline';
+import { Stills, VideoGone } from './Stills';
 import { request } from './useChat';
 import './guided.css';
 
@@ -37,6 +39,11 @@ function useGuide(id: string) {
     } finally { if (n === current.current) wait(false); }
   }
   useEffect(() => { void load(); return () => { current.current++; }; }, [id]);
+  useEffect(() => {
+    const told = () => void load();
+    window.addEventListener(TOLD, told);
+    return () => window.removeEventListener(TOLD, told);
+  }, [id]);
   useEffect(() => {
     if (pending || (!state?.doing && !state?.judging && !failures)) return;
     // Reconcile via GET only. Never repeat a submitted AI request.
@@ -273,7 +280,7 @@ function Decision({ id, timeline, step, act, locked, latest, last, next, lineups
             {canRedo ? <button className="button" disabled={locked} onClick={() => act({ type: 'recoach', index })}>Compare again</button>
               : <small>Finish the open decision or question first.</small>}
           </div>}
-          {(!step.assessment || step.assessment.plays) && <><Plays step={step} /><Recorded step={step} /></>}
+          {(!step.assessment || step.assessment.plays) && <><Plays step={step} /><Recorded step={step} id={id} stage={round.stage} /></>}
           <Impact step={step} at={at} timeline={timeline} />
           {done && <>
             {!pending && <button className="button button--primary" disabled={locked && latest} onClick={next}>{finish ? 'Finish ' + finish : last ? 'See game trace' : 'Next decision'} <ArrowRight size={16} /></button>}
@@ -426,6 +433,7 @@ function Replay({ id, round, second, revealed, evidence, prior, opening, buys, n
   nextBoard?: { stage: string; at: number; name: string };
   prior?: RoundReading; opening?: number; buys?: { name: string; when: number }[]; id: string; round: RoundReading; second: number; revealed?: boolean; evidence?: number }) {
   const ref = useRef<HTMLVideoElement>(null);
+  const gone = useContext(VideoGone);
   const augment = opening == null ? undefined : augmentAt(round, opening, second);
   const [expanded, expand] = useState(false);
   useEffect(() => {
@@ -450,9 +458,10 @@ function Replay({ id, round, second, revealed, evidence, prior, opening, buys, n
   const preview = nextBoard && time >= round.end;
   const seek = (at: number) => {
     const el = ref.current;
-    if (el) { el.pause(); el.currentTime = at; mark(at); }
+    if (gone) mark(at);
+    else if (el) { el.pause(); el.currentTime = at; mark(at); }
   };
-  useEffect(() => { if (ref.current?.readyState) seek(second); }, [second, revealed]);
+  useEffect(() => { if (gone || ref.current?.readyState) seek(second); }, [second, revealed, gone]);
   // A timeupdate can be nearly a second of video late at 3× speed.
   useEffect(() => {
     const video = ref.current;
@@ -466,7 +475,7 @@ function Replay({ id, round, second, revealed, evidence, prior, opening, buys, n
   return <>
     <div className={'guide-player' + (expanded ? ' guide-expanded' : '')}>
       <div className="guide-video">
-        <video ref={ref} muted playsInline disablePictureInPicture preload="auto" src={'/api/recordings/' + id + '/video'}
+        {gone ? <div className="guide-still" style={{ transform: zoom ? 'scale(1.48)' : undefined, transformOrigin: '50% 88%' }}><Stills id={id} second={time} /></div> : <video ref={ref} muted playsInline disablePictureInPicture preload="auto" src={'/api/recordings/' + id + '/video'}
           style={{ transform: zoom ? 'scale(1.48)' : undefined, transformOrigin: '50% 88%', visibility: ready ? 'visible' : 'hidden' }} onLoadedMetadata={() => seek(second)} onSeeked={() => show(true)}
           onPlay={() => play(true)} onPause={() => play(false)} onError={() => fail(true)}
           onTimeUpdate={e => {
@@ -474,16 +483,16 @@ function Replay({ id, round, second, revealed, evidence, prior, opening, buys, n
             if (nextBoard && e.currentTarget.paused && Math.abs(t - nextBoard.at) < .1) mark(t);
             else if (t >= round.end || (!revealed && t > second + .1)) seek(second);
             else mark(t);
-          }} />
-        {(error || !ready) && <span>{error ? 'Could not open this recording.' : 'Opening the board…'}</span>}
+          }} />}
+        {!gone && (error || !ready) && <span>{error ? 'Could not open this recording.' : 'Opening the board…'}</span>}
         <button aria-label="Toggle full screen" className="button" onClick={e => void toggle(e.currentTarget.closest<HTMLElement>('.guide-player')!)}><Expand size={17} /></button>
       </div>
       <div className="guide-controls">
-        {revealed && !preview && <button className="button" disabled={!ready} aria-label={playing ? 'Pause round' : 'Play round'} onClick={() => playing ? ref.current?.pause() : void ref.current?.play().catch(() => fail(true))}>{playing ? <Pause size={15} /> : <Play size={15} />}</button>}
+        {revealed && !preview && !gone && <button className="button" disabled={!ready} aria-label={playing ? 'Pause round' : 'Play round'} onClick={() => playing ? ref.current?.pause() : void ref.current?.play().catch(() => fail(true))}>{playing ? <Pause size={15} /> : <Play size={15} />}</button>}
         <b>{preview ? nextBoard.stage : time < round.start ? prior?.stage : round.stage} · {clock(Math.floor(time))}</b>
         {preview ? <button className="button" onClick={() => seek(second)}>Back to {round.stage}</button> : !revealed ? <span><EyeOff size={16} />Outcome hidden</span> : <>
           <input aria-label="Round playback" type="range" min={round.start} max={round.end - .1} step=".1" value={time} onChange={e => seek(+e.target.value)} />
-          <select aria-label="Playback speed" defaultValue="1" onChange={e => { ref.current!.playbackRate = +e.target.value; }}>{[1, 1.5, 2, 3].map(n => <option key={n} value={n}>{n}×</option>)}</select>
+          {!gone && <select aria-label="Playback speed" defaultValue="1" onChange={e => { ref.current!.playbackRate = +e.target.value; }}>{[1, 1.5, 2, 3].map(n => <option key={n} value={n}>{n}×</option>)}</select>}
         </>}
       </div>
     {(revealed || prior?.board || opening != null) && <div className="guided-actions guide-seeks">

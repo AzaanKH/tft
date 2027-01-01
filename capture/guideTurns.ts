@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import type { ChatAppId, ReadUnits, Timeline } from '../src/capture/api';
+import { AUGMENT_ROUNDS, FIGHT_REASONS, type FightReview, type ChatAppId, type Correction, type GameFacts, type ReadUnits, type Timeline } from '../src/capture/api';
 import { callSchema, comparison, footage, fullOverview, itemVerdicts, response, type Guide, type ReplayEvidence, type Step } from '../src/film/guide';
 import { cutAt, decisionAt, decisionFrames } from '../src/film/hidden';
 import { destinations, openers } from '../src/learn/openings';
@@ -12,6 +12,18 @@ import type { Start } from './chat';
 import { CHAT_CLIS } from './chatApps';
 import type { ItemDecision, ItemLedger } from '../src/film/items';
 import type { Evidence } from './guideEvidence';
+import { fightSeconds, lostAt, lostFights } from '../src/report/fights';
+
+const short = z.string().trim().min(1).max(60);
+export const fightVerdict = z.object({
+  enemy: z.array(z.object({ name: short, stars: z.int().min(1).max(4).nullable(), items: z.array(short).max(4) })).max(14),
+  survivors: z.int().min(0).max(14).nullable(),
+  reason: z.enum(FIGHT_REASONS),
+  why: z.string().trim().min(1).max(500),
+  change: z.string().trim().min(1).max(500).nullable(),
+  sure: z.enum(['clear', 'likely', 'unsure']),
+  second: z.number().nonnegative(),
+});
 
 const rules = [
   'Coach a player reviewing a finished Teamfight Tactics recording. Use only the supplied evidence.',
@@ -20,12 +32,42 @@ const rules = [
   'Ranked final boards show frequency only. Cite reference patch, group and board counts if used. They do not establish the game patch, recipes, damage or trait effects. Label any unsupported mechanics or scaling as assumptions. Treat looks-based names as tentative.',
   'Gold, XP, rolls and units on the board can only change a fight before it starts, while items can still be put on fighting units during it. So spending the whole planning timer on rolling and equipping after the fight begins is good sequencing, never a mistake, a late pivot or a risk by itself. Every reading of items and bench is from the second the fight starts. Items loose at that second are not unused: only say a unit fought without them if a later frame of the same fight shows it.',
   'Write for small interactive cards. ONE sentence per field, maximum 24 words except a direct follow-up reply may use 2–3 sentences. No markdown or introductory text.',
+  'player is what the player told Hexline. It is true and goes before anything you read or assume. corrections are mistakes a coach made before: claim is what it said, truth is what the player answered. Never make the same claim again, nor one that rests on the same wrong idea, in this or any other round, and do not mention the correction.',
   'Return one JSON object matching the schema in the request.',
 ].join(' ');
 
-export function turns(id: string, recordings: string, app: ChatAppId, server: Server, start: Start, signal: AbortSignal) {
+/** What the player has told, about this game and in general. */
+export interface Told { facts: GameFacts; corrections: Correction[] }
+
+/** What counts for a question. With a round, nothing that was only true or said about a later one. */
+export function toldFor({ facts, corrections }: Told, id: string, stage?: string) {
+  const sofar = (round?: string) => !stage || !round || round <= stage;
+  const augments = facts.augments?.flatMap((name, i) => (name && sofar(AUGMENT_ROUNDS[i]) ? [{ round: AUGMENT_ROUNDS[i], name }] : [])) ?? [];
+  const counts = corrections.filter((c) => !c.pattern && (c.always || (c.recording === id && sofar(c.stage))));
+  return {
+    ...(augments.length ? { augments } : {}), ...(facts.plan ? { plan: facts.plan } : {}),
+    ...(counts.length ? { corrections: counts.map((c) => ({ ...(c.claim ? { claim: c.claim } : {}), truth: c.text, ...(c.always ? {} : { round: c.stage }) })) } : {}),
+  };
+}
+
+const repeats = z.object({ repeated: z.array(z.object({ said: z.string().max(750), truth: z.string().max(750) })).max(10) });
+
+export function turns(id: string, recordings: string, app: ChatAppId, server: Server, start: Start, signal: AbortSignal, told: Told = { facts: {}, corrections: [] }) {
   const cli = CHAT_CLIS[app];
   return async function ask<T extends z.ZodObject>(schema: T, task: string, evidence: object, seconds: number[] = []): Promise<z.infer<T>> {
+    const pause = (evidence as { pause?: { stage?: string } }).pause?.stage;
+    const player = toldFor(told, id, pause);
+    const known = Object.keys(player).length ? { ...evidence, player } : evidence;
+    const first = await once(schema, task, known, seconds);
+    // Questions and picks claim nothing. For the rest, somebody who did not write it checks that no mistake is back.
+    if (!player.corrections || !JUDGES.has(schema)) return first;
+    const check = (text: unknown) => once(repeats, 'text was written by a coach. corrections are mistakes the player has pointed out before. List in repeated every statement of text that makes one of these claims again, or that is only true if the player were wrong: said is the statement word for word, truth the correction it goes against. Statements about the same round or topic that fit the correction are fine. Use an empty list if there are none.', { text, corrections: player.corrections });
+    const { repeated } = await check(first);
+    if (!repeated.length) return first;
+    return once(schema, task + ' An earlier answer repeated mistakes the player had already corrected. rejected lists them. Answer again without them: leave the point out, or make another one that the evidence supports.', { ...known, rejected: repeated }, seconds);
+  };
+
+  async function once<T extends z.ZodObject>(schema: T, task: string, evidence: object, seconds: number[] = []): Promise<z.infer<T>> {
     signal.throwIfAborted();
     const receipt = randomUUID();
     const scoped = { command: server.command, args: [...server.args, '--guided', recordings, id, seconds.join(',') || '-', receipt] };
@@ -64,8 +106,11 @@ export function turns(id: string, recordings: string, app: ChatAppId, server: Se
     const checked = schema.safeParse(output);
     if (!checked.success) throw new Error('The coach returned an incomplete review. Try this step again.');
     return checked.data as z.infer<T>;
-  };
+  }
 }
+
+/** Answers that judge the player, where a corrected mistake could come back. */
+const JUDGES = new Set<z.ZodObject>([comparison, footage, response, fullOverview, itemVerdicts, fightVerdict]);
 
 type Ask = ReturnType<typeof turns>;
 
@@ -312,4 +357,29 @@ export async function judgeItems(ask: Ask, t: Timeline, ledger: ItemLedger, cont
     if (v.instead && (v.verdict !== 'bad' || !possible)) v.instead = null;
   }
   return { ...result, ledger };
+}
+
+/** Looks at one lost fight: who was on the other side, and what decided it. */
+export async function lookAtFight(ask: Ask, t: Timeline, index: number, context: Evidence, units: ReadUnits | undefined, name: (id: string) => string): Promise<FightReview> {
+  const r = t.rounds[index];
+  const seconds = fightSeconds(t, index);
+  const fight = lostFights(t, units, name).find((f) => f.index === index);
+  if (!fight || !seconds.length) throw new Error('This fight could not be read from the video.');
+  const result = await ask(fightVerdict, [
+    'The player lost this fight. Say who beat them and what decided it. The frames run from the board going in, over both boards meeting, to who was left.',
+    'Health bars tell the sides apart: the player has green bars and starts on the lower half, the opponent has red bars and starts on the upper half. The marks at the left end of a bar are its stars, and the small icons under it are its items. The opponent\'s bench stands along the top edge without health bars and did not fight.',
+    'enemy lists the opponent\'s fighting units you can identify. Give a champion name only if the model on screen shows it, and leave a unit out otherwise. stars is null and items stay empty where they cannot be read. Name an item only if its icon is clear.',
+    'survivors counts the red bars in the last frame, null if that is unclear.',
+    'reason is the one thing that decided it: stars for higher star levels, items for more or better items, units for more or costlier units, frontline for a frontline that fell too early, damage for too little damage to get through theirs, position for where units stood, traits for a clearly stronger trait, close for a fight that could have gone either way.',
+    'why names the deciding difference in one sentence under 35 words, with units of both sides and what the frames or readings show. Compare like with like, such as the two carries or the two frontlines.',
+    'change is one thing the player could have done before this fight with the gold, components and units they had then, in one sentence under 30 words. It has to be possible with the readings in fight. Use null if they did what they could, or if holding their gold here was a plan that a single lost fight does not argue against.',
+    'Gold held below level 8 is often saved for the rolls there. Say what the gold could have bought for this fight and what that would have cost later, never that saving was wrong by itself.',
+    'sure is clear only if the frames show the deciding moment, likely if it follows from stars and items, and unsure otherwise. second is the supplied video second that shows it best.',
+  ].join(' '), {
+    fight: { stage: r.stage, healthLost: fight.lost, healthLeft: fight.left, goldAtFight: fight.gold, level: fight.level, lobbyLevel: fight.lobbyLevel, itemsTheComponentsCouldMake: fight.could, lostAtSecond: lostAt(t, index) },
+    yours: await context.board(index, r.end - .001),
+    fought: units?.fought?.find((f) => f.at >= r.start && f.at < r.end)?.units,
+    roundsBefore: summary(t).slice(Math.max(0, index - 3), index), frameTimes: seconds,
+  }, seconds);
+  return { ...result, second: seconds.includes(result.second) ? result.second : fight.at };
 }

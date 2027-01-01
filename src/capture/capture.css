@@ -99,3 +99,14 @@
   .cap-done, .cap-rec { grid-template-columns: minmax(0, 1fr); }
   .cap-rec > * { grid-area: auto !important; }
 }
+
+.cap-storage { display: grid; gap: 12px; justify-items: start; }
+.cap-storage h2, .cap-storage p { margin: 0; }
+.cap-storage p { max-width: 74ch; font-size: 15px; line-height: 1.5; }
+.cap-rec__drop { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; grid-column: 1 / -1; max-width: 860px; padding: 18px 20px; border-radius: 16px; background: var(--raised); }
+.cap-rec__drop p { flex-basis: 100%; margin: 0 0 4px; font-size: 15px; line-height: 1.5; }
+.cap-rec__actions { flex-wrap: wrap; max-width: 260px; }
+.cap-patch summary { width: fit-content; font-size: 16px; font-weight: 600; cursor: pointer; }
+.cap-patch p { max-width: 74ch; font-size: 15px; line-height: 1.5; }
+.cap-patch form { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; font-size: 15px; }
+.cap-patch input { margin-left: 6px; padding: 7px 10px; border: 1px solid var(--edge); border-radius: 10px; }

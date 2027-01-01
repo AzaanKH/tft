@@ -1,6 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { READ_LATE, type Lesson, type RecordingMeta, type RosterUnit, type Timeline } from '../src/capture/api';
+import { AUGMENT_ROUNDS, READ_LATE, type Correction, type GameFacts, type Lesson, type RecordingMeta, type RosterUnit, type Timeline } from '../src/capture/api';
 import type { ExplorerData } from '../src/explorer/data';
 import { colOf, rowOf } from '../src/learn/hexes';
 import { clock, knockedOut, placeByHealth, roundAt, standings } from '../src/film/timeline';
@@ -19,6 +19,11 @@ export interface Games {
   units?(id: string): Promise<RosterUnit[] | undefined>;
   /** What the player chose to remember from earlier reviews, oldest first. */
   lessons(): Lesson[];
+  /** What the player said coaches got wrong, oldest first. */
+  corrections?(): Correction[];
+  facts?(id: string): GameFacts;
+  /** The second a frame really shows: of games kept without their video only some moments are left. */
+  shown?(recording: RecordingMeta, second: number): number | undefined;
   /** One frame of a recording as a JPEG, or undefined when the video cannot be opened there. */
   frame(recording: RecordingMeta, second: number, enlargeBench?: boolean): Promise<Buffer | undefined>;
 }
@@ -40,6 +45,8 @@ export const reviewSteps = [
   'To review scouting, take that round’s possible opponents and check in the frames which of their boards the player opened, how many seconds were left, and what they moved afterwards.',
   'To judge items, use study_unit with the player’s comp in `with` and their items in `items`, and study_item for who usually holds an item. They show which builds go with which finishes, not what causes them, and small samples say little.',
   'If `lessons` is there, those are the player’s own notes from earlier reviews. Take what they say about the game as true, and see whether this game followed them.',
+  'If `playerSays` is there, it is true and goes before anything you read or assume. Its corrections are mistakes a coach made before: never make the same claim again, nor one that rests on the same wrong idea.',
+  'Gold, XP and rolls only matter before a fight, while items can still go on during it. So rolling through the planning time and equipping once the fight has begun is no mistake.',
   'A fact such as spare gold, a lower level or a losing streak is a question, not a mistake: it may have been the plan. Look for what went right too.',
   'Finish with one thing to practise next game, tied to a round in this one.',
 ].join('\n- ');
@@ -53,6 +60,7 @@ export const compareSteps = [
   'Compare the games where it happened with those where it did not, and look for what went right too: that shows what the player can already do.',
   'Keep three things apart: what the tools read, what you see in a frame, and your own TFT knowledge. Say when it is the last one, because it may be wrong for this patch.',
   'If `lessons` is there, those are the player’s own notes from earlier reviews. See whether the later games followed them.',
+  'If `playerSays` is there, those are mistakes a coach made before. Never make the same claim again.',
   'Finish with one thing to try in the next game that would show up in this comparison.',
 ].join('\n- ');
 
@@ -62,6 +70,18 @@ const rowsOf = (hexes: number[], unitAt: (hex: number) => string | undefined) =>
     const unit = unitAt(hex);
     return unit ? `${colOf(hex) + 1} ${unit}` : colOf(hex) + 1;
   })]));
+
+/** What the player told about a game, or about all of them. */
+function toldTo(games: Games, id?: string) {
+  const facts = id ? games.facts?.(id) : undefined;
+  const corrections = games.corrections?.().filter((c) => !c.pattern && (c.always || c.recording === id)) ?? [];
+  const augments = facts?.augments?.flatMap((name, i) => (name ? [`${AUGMENT_ROUNDS[i]}: ${name}`] : [])) ?? [];
+  if (!corrections.length && !augments.length && !facts?.plan) return undefined;
+  return {
+    ...(augments.length ? { augments } : {}), ...(facts?.plan ? { plan: facts.plan } : {}),
+    ...(corrections.length ? { corrections: corrections.slice(-MAX_LESSONS).map((c) => ({ ...(c.claim ? { wrongClaim: c.claim } : {}), truth: c.text })) } : {}),
+  };
+}
 
 /** Tools that let a model go through a recorded game with the player who recorded it. */
 export function registerGames(server: McpServer, games: Games, data: ExplorerData) {
@@ -87,7 +107,7 @@ export function registerGames(server: McpServer, games: Games, data: ExplorerDat
   }, () => text({
     recordings: finished().map((r) => ({
       id: r.id, played: new Date(r.startedAt).toLocaleString(), ranked: r.match?.ranked,
-      finished: r.match?.placement, finalLevel: r.match?.level,
+      finished: r.match?.placement, finalLevel: r.match?.level, patch: r.patch,
     })),
     notReady: games.list().length - finished().length,
   }));
@@ -107,6 +127,7 @@ export function registerGames(server: McpServer, games: Games, data: ExplorerDat
       return [`${round} ${hex}`, u.name || about ? `${u.name ?? 'unnamed unit'}${about && ` (${about})`}` : undefined];
     })));
     const [offered, bought] = [shopsByRound(timeline), boughtByRound(timeline)];
+    const told = toldTo(games, recording.id);
     const lessons = games.lessons().slice(-MAX_LESSONS).map((l) => ({ lesson: l.text, ...(l.recording === recording.id ? { from: 'this game' } : {}) }));
     return text({
       source: {
@@ -115,11 +136,13 @@ export function registerGames(server: McpServer, games: Games, data: ExplorerDat
         itemBench: 'What lay on the player’s item bench going into the fight, read from its icons. “more” counts things that could not be named: consumables, or items that something covered. Missing means it was not read, not that it was empty.',
         shops: 'The shops read while the player looked at them, up to ten times a second. “seen” counts the ones that came up in a round, the free one included. “bought” lists what the player took. “copiesInShops” on the final board counts how often a champion was offered and taken over the whole game. A “?” in a name is a letter Hexline does not know yet. Other copies can come from elsewhere, and letting one go can be right.',
         notRead: 'Cards that were not taken, augments and the other boards: use view_recording to see them. A missing value could not be read. “Possible opponent” is who the game said the player could fight in that round, with their health after it. An empty comparison with the lobby means someone’s value was missing.',
-        patch: `Not recorded. The ranked data on this server is from ${data.patch}; check with the player before comparing.`,
+        patch: recording.patch ? `Played on ${recording.patch}, by the date it was played. The ranked data on this server is from ${data.patch}${recording.patch === data.patch ? '' : ', so comparisons with it may be out of date'}.`
+          : `Not recorded. The ranked data on this server is from ${data.patch}; check with the player before comparing.`,
       },
       recording: recording.id,
       finished: match && { placement: match.placement, level: match.level, ranked: match.ranked },
       ...(lessons.length ? { lessons } : {}),
+      ...(told ? { playerSays: told } : {}),
       moments: findMoments(timeline),
       rounds: timeline.rounds.map((r, i) => ({
         round: r.stage, start: r.start, end: r.end, at: clock(r.start),
@@ -167,7 +190,8 @@ export function registerGames(server: McpServer, games: Games, data: ExplorerDat
       ].join('; ');
     };
     const every = finished().flatMap(({ id, match }) => { const timeline = games.timeline(id); return timeline?.rounds.length ? [{ id, timeline, place: match?.placement }] : []; });
-    const trends = findTrends(every, itemName);
+    const told = toldTo(games);
+    const trends = findTrends(every, itemName, new Set(games.corrections?.().flatMap((c) => c.pattern ?? [])));
     const trendText = (t: Trend) => ({
       pattern: t.title, happenedIn: `${t.times} of ${t.of} games, ${lately(t).times} of the last ${lately(t).of}`,
       averageFinish: t.finish && { with: +t.finish.with.toFixed(1), without: +t.finish.without.toFixed(1) },
@@ -189,8 +213,9 @@ export function registerGames(server: McpServer, games: Games, data: ExplorerDat
       healthByStage: stages.map((s) => ({ stage: s.stage, games: s.games.map((g) => ({ recording: g.id, player: g.you, others: Math.round(g.others) })) })),
       satOutTwoFightsOrMore: waited.map((w) => ({ item: itemName(w.id), fights: w.fights, games: w.games })),
       ...(lessons.length ? { lessons } : {}),
-      games: found.map(({ recording: { id, startedAt, match }, timeline }, i) => ({
-        recording: id, played: new Date(startedAt).toLocaleString(),
+      ...(told ? { playerSays: told } : {}),
+      games: found.map(({ recording: { id, startedAt, match, patch }, timeline }, i) => ({
+        recording: id, played: new Date(startedAt).toLocaleString(), patch,
         ...(match ? { finished: match.placement, finalLevel: match.level, ranked: match.ranked, builtAround: carriers(match.units).map(unitName) } : {}),
         fights: Object.fromEntries(fights[i].map((f) => [f.stage, fightText(f, timeline)])),
       })),
@@ -215,7 +240,8 @@ export function registerGames(server: McpServer, games: Games, data: ExplorerDat
     if (frames.every((f) => !f)) return text({ error: 'The video could not be opened. It may have been moved, or ffmpeg is missing.' }, true);
     return {
       content: frames.flatMap((frame, i) => {
-        const caption = `${clock(seconds[i])} (second ${seconds[i]}), round ${roundAt(rounds, seconds[i]).stage}`;
+        const at = games.shown?.(game.recording, seconds[i]) ?? seconds[i];
+        const caption = `${clock(at)} (second ${at}), round ${roundAt(rounds, at).stage}${Math.abs(at - seconds[i]) < 1 ? '' : '. The video is gone, and this is the last picture kept before the moment you asked for'}`;
         return [
           { type: 'text' as const, text: frame ? caption : `${caption}: no picture` },
           ...(frame ? [{ type: 'image' as const, data: frame.toString('base64'), mimeType: 'image/jpeg' }] : []),

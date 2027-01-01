@@ -207,3 +207,8 @@
 .guide-slam-icons { display: inline-flex; flex-wrap: wrap; gap: 5px; }
 .guide-slam-instead { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .guide-slams .guide-rule { background: var(--wash); border-radius: 16px; padding: 18px 20px; gap: 6px; display: grid; justify-items: start; }
+
+.guide-still { display: grid; place-items: center; width: 100%; height: 100%; }
+.guide-still img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.guide-still small { position: absolute; right: 12px; bottom: 10px; padding: 4px 10px; border-radius: 8px; background: #17122ed9; }
+.guide-fixes li > div p + p { margin-top: 14px; }

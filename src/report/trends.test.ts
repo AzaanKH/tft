@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Timeline } from '../capture/api';
-import { findTrends, lately, type Finished } from './trends';
+import { examplesOf, findTrends, lately, type Finished } from './trends';
 
 const stages = ['4-1', '4-2', '4-3', '4-5', '4-6'];
 /** A stage 4 with this much gold going into each fight, 5 health lost in every one. */
@@ -61,5 +61,12 @@ describe('findTrends', () => {
     const trend = findTrends(games, name).costly.find((t) => t.kind === 'unspent')!;
     expect(trend.finish).toBeUndefined();
     expect(trend.games[0].examples).toEqual([{ stage: '4-6', at: 260, says: 'knocked out with 44 gold' }]);
+  });
+
+  it('leaves out what the player says is no problem, and finds one pattern in a single game', () => {
+    const games = [game(1, 2, fine), game(2, 7, poor), game(3, 3, fine), game(4, 8, poor), game(5, 1, fine), game(6, 6, poor)];
+    expect(findTrends(games, name, new Set(['broke'])).costly).toEqual([]);
+    expect(examplesOf('broke', game(1, 1, poor).timeline, name)).toMatchObject([{ stage: '4-2' }]);
+    expect(examplesOf('broke', game(1, 1, fine).timeline, name)).toEqual([]);
   });
 });

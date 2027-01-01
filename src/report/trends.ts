@@ -9,6 +9,8 @@ export interface Example { stage: string; /** The second of the video. */ at: nu
 export type TrendKind = 'broke' | 'stage' | 'items' | 'unspent' | 'level' | 'kept';
 export interface Trend {
   kind: TrendKind;
+  /** The stage it is about, if it is about one. */
+  stage?: string;
   title: string;
   /** One for each game, oldest first: its examples, none if it did not happen, and undefined where it could not be read. */
   games: { id: string; place?: number; examples?: Example[] }[];
@@ -116,30 +118,45 @@ const recurs = (t: Trend) => t.times >= ENOUGH && (t.times * SHARE >= t.of || la
 /** What still happens and goes with the worst finishes comes first. */
 const weight = (t: Trend) => Math.max(WORSE, gap(t)) * (lately(t).times + t.times / t.of);
 
-/** What keeps happening, told apart by whether the games it happened in ended worse. `name` turns an item id into its name. */
-export function findTrends(played: Finished[], name: (id: string) => string): { costly: Trend[]; fine: Trend[] } {
+/** The worst fight of a stage that cost much more health than it cost the others. */
+function stageLoss(t: Timeline, stage: string): Example[] | undefined {
+  const loss = lossByStage([{ id: '', timeline: t }]).find((s) => s.stage === stage)?.games[0];
+  if (!loss) return undefined;
+  if (loss.you - loss.others < STAGE_COST) return [];
+  const worst = fightsOf(t).filter((f) => f.stage[0] === stage).sort((a, b) => (b.lost ?? 0) - (a.lost ?? 0))[0];
+  return worst ? [{ stage: worst.stage, at: worst.at, says: `${loss.you} health lost in stage ${stage}, the others ${Math.round(loss.others)}` }] : [];
+}
+
+/** Where one game shows a pattern: nowhere if it is empty, and undefined if it could not be read. */
+export function examplesOf(pattern: string, t: Timeline, name: (id: string) => string, stage?: string): Example[] | undefined {
+  switch (pattern) {
+    case 'broke': return broke(t);
+    case 'items': return items(t, name);
+    case 'unspent': return unspent(t);
+    case 'level': return level(t);
+    case 'kept': return kept(t);
+    case 'stage': return stage ? stageLoss(t, stage) : undefined;
+  }
+  return undefined;
+}
+
+/** What keeps happening, told apart by whether the games it happened in ended worse. `name` turns an item id into its name, and `wrong` holds the patterns the player said are none. */
+export function findTrends(played: Finished[], name: (id: string) => string, wrong: ReadonlySet<string> = new Set()): { costly: Trend[]; fine: Trend[] } {
   // A recording is named after when it started.
   const games = [...played].sort((a, b) => a.id.localeCompare(b.id));
-  const stages = lossByStage(games).filter((s) => s.stage <= '5').map(({ stage, games: losses }) => {
-    const byId = new Map(losses.map((l) => [l.id, l]));
+  const stages = lossByStage(games).filter((s) => s.stage <= '5').map(({ stage }) => {
     const fightsIn = (g: Finished) => fightsOf(g.timeline).filter((f) => f.stage[0] === stage);
-    const shown = (g: Finished): Example[] | undefined => {
-      const loss = byId.get(g.id);
-      if (!loss) return undefined;
-      if (loss.you - loss.others < STAGE_COST) return [];
-      const worst = fightsIn(g).sort((a, b) => (b.lost ?? 0) - (a.lost ?? 0))[0];
-      return worst ? [{ stage: worst.stage, at: worst.at, says: `${loss.you} health lost in stage ${stage}, the others ${Math.round(loss.others)}` }] : [];
-    };
+    const shown = (g: Finished) => stageLoss(g.timeline, stage);
     const hurt = games.filter((g) => shown(g)?.length).flatMap(fightsIn).filter((f) => (f.lost ?? 0) > 0 && f.gold !== undefined);
     const each = Math.round(lostIn(hurt) / hurt.length);
     const rich = hurt.filter((f) => f.gold! >= FULL_INTEREST).length;
-    return trend('stage', games, shown, {
+    return { stage, ...trend('stage', games, shown, {
       title: `You lose more health in stage ${stage} than the others`,
       instead: rich * 2 > hurt.length
         ? `You had ${FULL_INTEREST} gold or more going into ${rich} of the ${hurt.length} fights you lost there. They cost ${each} health each on average. Going down to 30 once costs 2 gold of interest a round until you are back. After two losses in a row, make that trade if you have pairs to upgrade.`
         : `Open the rounds below and compare your board with the one that beat you. Look for the first fight where a pair, an item or a slot was left unused, and fix that one a round earlier.`,
       rule: rich * 2 > hurt.length ? `When I lose two fights in a row in stage ${stage} and have pairs, I roll down to 30 gold.` : `When I lose two fights in a row in stage ${stage}, I check pairs, items and slots before I save.`,
-    });
+    }) };
   });
   const stage = stages.filter((s) => recurs(s) && costs(s)).sort((a, b) => gap(b) * b.times - gap(a) * a.times)[0];
   const all = [
@@ -161,7 +178,7 @@ export function findTrends(played: Finished[], name: (id: string) => string): { 
     }),
     trend('level', games, (g) => level(g.timeline), { title: 'You are behind the lobby on level in stage 4', instead: 'Before you stay a level down, name the units you are rolling for at that level.', rule: 'When I stay a level behind, I name the units I am rolling for.' }),
     trend('kept', games, (g) => kept(g.timeline), { title: `You keep ${FULL_INTEREST} gold or more at level 8 and lose the fight`, instead: `Gold above ${FULL_INTEREST} earns no interest. Spend it each round unless it is for level 9.`, rule: `When I am level 8, I spend everything above ${FULL_INTEREST} gold unless level 9 is next.` }),
-  ].filter(recurs);
+  ].filter((t) => recurs(t) && !wrong.has(t.kind));
   return {
     costly: all.filter(costs).sort((a, b) => weight(b) - weight(a)),
     fine: all.filter((t) => !costs(t) && t.finish),

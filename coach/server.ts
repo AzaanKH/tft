@@ -4,6 +4,7 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { still } from '../capture/ffmpeg';
 import { nameRecording } from '../capture/names';
 import { createGameFinder } from '../capture/process';
+import { pictureAt } from '../capture/stills';
 import { RecordingStore } from '../capture/store';
 import type { ExplorerData } from '../src/explorer/data';
 import type { Games } from './games';
@@ -32,9 +33,15 @@ const games: Games = {
   units: (id) => nameRecording(store, id, (unit) => snapshot.units.find((u) => u.id === unit)?.name),
   // A game can be reviewed without them. The app says so when they cannot be read.
   lessons: () => { try { return store.lessons(); } catch { return []; } },
-  frame: (recording, second, enlargeBench) => still(store.pathOf(recording.file), second, enlargeBench
+  corrections: () => { try { return store.corrections(); } catch { return []; } },
+  facts: (id) => { try { return store.facts(id); } catch { return {}; } },
+  shown: (recording, second) => pictureAt(store, recording, second)?.shown,
+  frame: async (recording, second, enlargeBench) => {
+    const from = pictureAt(store, recording, second);
+    return from && still(from.file, from.at, enlargeBench
     ? `[0:v]split[full][bench];[full]scale=${FRAME_WIDTH}:-2[view];[bench]crop=iw*0.68:ih*0.20:iw*0.16:ih*0.61,scale=${FRAME_WIDTH}:-2[detail];[view][detail]vstack[out]`
-    : `[0:v]scale=${FRAME_WIDTH}:-2[out]`),
+    : `[0:v]scale=${FRAME_WIDTH}:-2[out]`);
+  },
 };
 
 const findGame = createGameFinder();

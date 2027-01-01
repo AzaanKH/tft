@@ -179,7 +179,7 @@ export function createGuided({ store, coach, start, gameRunning, guideDir, refer
       if (!guide) throw new Error('Start a new review first.');
       const server = await coach();
       guard();
-      return turns(id, recordings, guide.app, server, start, signal)(...args);
+      return turns(id, recordings, guide.app, server, start, signal, { facts: store.facts(id), corrections: store.corrections() })(...args);
     }) as ReturnType<typeof turns>;
     return { t, units, guard, ask, context: gameEvidence(store, id, t, units, reference?.()) };
   }
@@ -477,9 +477,21 @@ export function createGuided({ store, coach, start, gameRunning, guideDir, refer
     return get(id);
   }
 
+  /** The player corrected something: what was coached there, and the trace, can be made again. */
+  function outdate(id: string, stage?: string) {
+    let found;
+    try { found = load(id); } catch { return; }
+    const { guide, t } = found;
+    if (!guide) return;
+    for (const s of guide.steps) if (reviewed(s) && (!stage || t.rounds[s.index].stage === stage)) s.refreshed = false;
+    if (guide.trace || guide.traceAhead) guide.stale = true;
+    waiting.set(id, guide);
+    save(id, guide);
+  }
+
   async function close() {
     await Promise.all([...sessions.keys()].map(halt));
     for (const id of waiting.keys()) retrySave(id);
   }
-  return { get, send, clear, halt, close };
+  return { get, send, clear, halt, close, outdate };
 }

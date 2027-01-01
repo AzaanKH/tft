@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CopyButton } from '../CopyButton';
 import { Legal } from '../Legal';
-import { Check, Circle, Clapperboard, Clock, Link2, LoaderCircle, MonitorPlay, Play, ScanText, Square, Trash2, TriangleAlert, X } from 'lucide-react';
+import { Check, Circle, Clapperboard, Clock, Images, Link2, LoaderCircle, MonitorPlay, Play, ScanText, Square, Star, Trash2, TriangleAlert, X } from 'lucide-react';
 import type { ExplorerData } from '../explorer/data';
 import { ordinal, UnitIcon } from '../explorer/parts';
 import { useExplorerData } from '../explorer/useExplorerData';
 import { ENCODER_LABEL, type CaptureSnapshot, type CaptureState, type LinkedMatch, type RecordingMeta } from './api';
+import { StorageOptions, PatchSetting, size } from './StorageOptions';
 import { inDesktopApp, useCapture } from './useCapture';
 import './capture.css';
 
@@ -74,7 +75,9 @@ function Online({ snapshot, call, data, onOpenFilm }: { snapshot: CaptureSnapsho
       <Console state={state} act={act} call={call} />
       {error && <p className="cap-error" role="alert"><TriangleAlert size={15} /> {error}</p>}
       <Setup state={state} act={act} call={call} />
-      <Recordings empty={empty} recordings={recordings.filter((r) => r.id !== state.current?.id)} reading={state.reading} onOpenFilm={onOpenFilm} act={act} call={call} data={data} />
+      <StorageOptions state={state} recordings={recordings} act={act} call={call} />
+      <PatchSetting state={state} act={act} call={call} />
+      <Recordings empty={empty} recordings={recordings.filter((r) => r.id !== state.current?.id)} keeping={state.keeping} busy={state.gameRunning} reading={state.reading} onOpenFilm={onOpenFilm} act={act} call={call} data={data} />
     </>
   );
 }
@@ -276,12 +279,11 @@ function TestCapture({ state, act, call }: { state: CaptureState; act: Act; call
 }
 
 const dateFmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-const size = (bytes?: number) => !bytes ? '' : bytes > 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`;
 
-function Recordings({ empty, recordings, reading, act, call, data, onOpenFilm }: {
+function Recordings({ empty, recordings, reading, keeping, busy, act, call, data, onOpenFilm }: {
   /** What to say when there are none. */
   empty: string;
-  recordings: RecordingMeta[]; reading: CaptureState['reading']; act: Act; call: Call; data?: ExplorerData; onOpenFilm: (id: string) => void;
+  recordings: RecordingMeta[]; keeping: CaptureState['keeping']; busy: boolean; reading: CaptureState['reading']; act: Act; call: Call; data?: ExplorerData; onOpenFilm: (id: string) => void;
 }) {
   const [playing, setPlaying] = useState<string>();
   return (
@@ -292,7 +294,7 @@ function Recordings({ empty, recordings, reading, act, call, data, onOpenFilm }:
       ) : (
         <ol>
           {recordings.map((r) => (
-            <RecordingRow key={r.id} r={r} reading={reading} onOpenFilm={onOpenFilm} act={act} call={call} data={data} playing={playing === r.id} onPlay={() => setPlaying(playing === r.id ? undefined : r.id)} />
+            <RecordingRow key={r.id} r={r} reading={reading} keeping={keeping} busy={busy} onOpenFilm={onOpenFilm} act={act} call={call} data={data} playing={playing === r.id} onPlay={() => setPlaying(playing === r.id ? undefined : r.id)} />
           ))}
         </ol>
       )}
@@ -336,8 +338,8 @@ function reviewText(match: LinkedMatch) {
   ].join('\n');
 }
 
-function RecordingRow({ r, reading, act, call, data, playing, onPlay, onOpenFilm }: {
-  r: RecordingMeta; reading: CaptureState['reading']; onOpenFilm: (id: string) => void; act: Act; call: Call; data?: ExplorerData; playing: boolean; onPlay: () => void;
+function RecordingRow({ r, reading, keeping, busy, act, call, data, playing, onPlay, onOpenFilm }: {
+  r: RecordingMeta; keeping: CaptureState['keeping']; busy: boolean; reading: CaptureState['reading']; onOpenFilm: (id: string) => void; act: Act; call: Call; data?: ExplorerData; playing: boolean; onPlay: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
   useEffect(() => {
@@ -346,7 +348,8 @@ function RecordingRow({ r, reading, act, call, data, playing, onPlay, onOpenFilm
     return () => clearTimeout(timer);
   }, [confirming]);
   const minutes = r.endedAt ? Math.round((r.endedAt - r.startedAt) / 60_000) : undefined;
-  const playable = r.status !== 'saving' && r.status !== 'failed';
+  const playable = r.status !== 'saving' && r.status !== 'failed' && !r.videoGone;
+  const [dropping, drop] = useState(false);
   const unitIndex = useMemo(() => new Map(data?.units.map((u, i) => [u.id, i])), [data]);
   const itemIndex = useMemo(() => new Map(data?.items.map((it, i) => [it.id, i])), [data]);
 
@@ -359,7 +362,7 @@ function RecordingRow({ r, reading, act, call, data, playing, onPlay, onOpenFilm
 
       <div className="cap-rec__when">
         <strong>{dateFmt.format(r.startedAt)}</strong>
-        <span>{minutes !== undefined ? `${minutes} min` : '…'}{r.bytes ? <>, {size(r.bytes)}</> : null}</span>
+        <span>{minutes !== undefined ? `${minutes} min` : '…'}{r.videoGone ? ', kept without video' : r.bytes ? <>, {size(r.bytes)}</> : null}{r.patch && `, patch ${r.patch}`}</span>
         <span className="cap-muted">{r.trigger === 'auto' ? 'Recorded automatically' : 'Recorded by hand'}</span>
       </div>
 
@@ -400,6 +403,12 @@ function RecordingRow({ r, reading, act, call, data, playing, onPlay, onOpenFilm
             <ScanText size={14} /> Read video
           </button>
         )}
+        {r.read?.status === 'done' && playable && <>
+          <button className="button" aria-pressed={Boolean(r.keepVideo)} title={r.keepVideo ? 'This video always stays' : 'Always keep this video'} aria-label="Always keep this video"
+            onClick={() => act(() => call('POST', `recordings/${r.id}/keep`, { keep: !r.keepVideo }))}><Star size={14} fill={r.keepVideo ? 'currentColor' : 'none'} /></button>
+          <button className="button" disabled={Boolean(keeping) || busy} onClick={() => drop(!dropping)} aria-expanded={dropping} title="Free the space and keep the game"><Images size={14} />
+            {keeping?.id === r.id ? `${Math.round(keeping.progress * 100)}%` : ''}<span className="cap-says">Keep without video</span></button>
+        </>}
         {(r.status === 'unmatched' || r.status === 'linking') && (
           <button className="button" onClick={() => act(() => call('POST', `recordings/${r.id}/link`))}><Link2 size={14} /> Link now</button>
         )}
@@ -408,10 +417,15 @@ function RecordingRow({ r, reading, act, call, data, playing, onPlay, onOpenFilm
           onClick={() => confirming ? act(() => call('DELETE', `recordings/${r.id}`)) : setConfirming(true)}
           aria-label={confirming ? 'Confirm delete' : 'Delete recording'}
         >
-          <Trash2 size={14} /> {confirming ? 'Delete video' : ''}
+          <Trash2 size={14} /> {confirming ? 'Delete game' : ''}
         </button>
       </div>
 
+      {dropping && !keeping && <div className="cap-rec__drop">
+        <p><strong>Delete the video and keep the game?</strong> Hexline first saves pictures of every round: the shop, both boards, the fight and how it ended. Rounds, chats, notes and reviews stay, and the coach can still look at those pictures. The video can’t be brought back, and the game can’t be read again by a later version of the reader.</p>
+        <button className="button button--primary" onClick={() => { drop(false); void act(() => call('POST', `recordings/${r.id}/pictures`)); }}>Save pictures, delete video</button>
+        <button className="button" onClick={() => drop(false)}>Cancel</button>
+      </div>}
       {playing && (
         <video className="cap-rec__video" src={`/api/recordings/${r.id}/video`} controls autoPlay preload="metadata" />
       )}

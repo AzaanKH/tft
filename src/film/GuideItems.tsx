@@ -2,6 +2,7 @@ import { useContext, useState, type ReactNode } from 'react';
 import type { Timeline } from '../capture/api';
 import { ItemIcon } from '../explorer/parts';
 import type { Guide, GuideState, ItemVerdict } from './guide';
+import { Claim } from '../report/told';
 import { Catalog } from './GuideVisuals';
 import type { ItemDecision, ItemLedger } from './items';
 
@@ -23,8 +24,8 @@ function Items({ names, size }: { names: string[]; size: number }) {
 }
 
 /** Every item the player slammed or held, in the order of the game, beside the video of the one that is open. */
-export function GuideItems({ timeline, ledger, review, judging, locked, judge, replay, rule }: {
-  timeline: Timeline; ledger: ItemLedger; review?: Guide['items']; judging: GuideState['judging']; locked: boolean;
+export function GuideItems({ id, timeline, ledger, review, judging, locked, judge, replay, rule }: {
+  id: string; timeline: Timeline; ledger: ItemLedger; review?: Guide['items']; judging: GuideState['judging']; locked: boolean;
   judge: () => void; replay: (index: number, second: number) => ReactNode; rule: (text: string) => ReactNode;
 }) {
   const { decisions, unspent, fights, waited } = ledger;
@@ -54,7 +55,7 @@ export function GuideItems({ timeline, ledger, review, judging, locked, judge, r
                 <b>{stages(d)}</b><Items names={d.items} size={30} /><strong>{label}</strong>
               </button>
               {open === i && <div>
-                {said && <p>{said.why}</p>}
+                {said && <Claim recording={id} stage={rounds[d.index].stage} text={said.why}><p>{said.why}</p></Claim>}
                 {said?.instead && <p className="guide-slam-instead"><Items names={[said.instead.item]} size={26} />
                   <span>Make <strong>{said.instead.item}</strong>{said.instead.holder && <> for {said.instead.holder}</>} at {said.instead.stage}.</span></p>}
                 {!said?.instead && d.could.length > 0 && <p className="guide-slam-instead"><span>{d.kind === 'slam' ? 'Other options' : 'Could have made'}</span><Items names={d.could.slice(0, SHOWN)} size={26} />

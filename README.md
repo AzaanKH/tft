@@ -71,7 +71,14 @@ nothing from it. If you stop a recording by hand, the rest of that game is not r
 screen with ffmpeg's Desktop Duplication grabber and the first hardware encoder that works (NVENC, AMF, Quick Sync,
 else x264), and saves `recordings/<time>.mp4` with a `.json` sidecar. After the game it polls Riot's match API for
 the TFT match that overlaps the recording (Riot publishes it once the whole lobby finishes) and stores its id,
-placement, level and final board. Recordings are about 1.8 GB per 35-minute game at 1440p.
+placement, level and final board. Recordings are about 2.9 GB per 35-minute game at 1440p.
+
+The **Capture** tab shows how much room is left and lets you choose what happens to older videos: keep every one (the default), or only
+those of your newest 30, 20 or 10 games. A star keeps a video for good, and **Keep without video** does it for one game. Before a video is deleted,
+Hexline saves about 300 pictures of the game (about 100 MB, in `recordings/<time>.stills/`) and checks that they are all there. The report, guided review and AI
+chat then work from those pictures and everything that was read. Such a game can't be played back or read again. This stops when a game starts.
+
+Each game is saved with its patch, by the day it was played, as Riot's match API does not name the TFT patch. Add a new patch in the Capture tab when it goes live.
 
 Once a recording is linked, Hexline reads it into Film room's timeline: round starts, gold, level and your health, plus the
 health and level of the other seven players, the hexes your units stood on going into each fight, the units themselves and what you bought, one look per second. This runs by itself between games (about 1–2 minutes for a 28-minute 1440p game) and stops when
@@ -167,6 +174,13 @@ screen and reads Riot's public API after the game: it never reads game memory, i
   the AI gets the same comparison from the coach tool `compare_games`
 - **What keeps happening** in Match report looks at every read game. It tells apart what went with worse finishes and what did not, and says
   what to do instead, with the rounds behind it. It takes three games. The rules are in `src/report/trends.ts`, and `compare_games` gives the AI the same list.
+- **One focus:** make one of those patterns your focus. It stays at the top of Match report, and each later game is checked against it once it has been read. Your own answer counts over the reading.
+- **Results by comp** in Match report groups your games by the units that held the items, next to how ranked boards with the same carries finished
+- **Why you lost these fights** in Match report shows the costliest fights with your gold, components and level going in. **Find out why** has your AI app look at five frames:
+  who you faced, what decided it, and what you could have changed before it (1 request, up to 3 once you have corrected the coach)
+- **That's wrong** under anything the coach says takes it away and asks what is true instead, for any game or only this one. Every later question carries your corrections, and each
+  answer that judges you is checked against them by a second request and made again if the mistake is back. That makes a repeat unlikely, not impossible. **What the coach should know** takes
+  your augments and your plan, and lists your corrections to remove them. They are in `recordings/corrections.json` and `recordings/<time>.facts.json`.
 - Typed GEP payload normalization and round segmentation
 - Policy gates that discard live opponent data and all augment data
 - Deterministic heuristics for common review patterns such as greedy Stage 4 losses, unused completed items, expensive losses, and clean stabilization

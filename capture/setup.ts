@@ -4,12 +4,13 @@ import { createApps } from './apps';
 import { createChats } from './chat';
 import { referenceFrom } from './guideEvidence';
 import { claim } from './claim';
-import { duration, ffmpegVersion, filmstrip, meanLuma, probeEncoder, remuxToMp4, startRecording, thumbnail, unitPicture } from './ffmpeg';
+import { duration, ffmpegVersion, filmstrip, meanLuma, probeEncoder, remuxToMp4, startRecording, still, thumbnail, unitPicture } from './ffmpeg';
 import { findMatch, otherBoards } from './link';
 import { createGameFinder } from './process';
 import { loadItems, type ItemArt } from './reader/items';
 import { loadChampions, type ChampionArt } from './reader/panel';
 import { readTimeline } from './reader/read';
+import { STILL } from './stills';
 import type { Capture } from './routes';
 import { CaptureService, type Linker } from './service';
 import { RecordingStore } from './store';
@@ -61,6 +62,7 @@ export async function createCapture(root: string, recordingsDir = path.join(root
     readTimeline: (video, onProgress, signal) => readTimeline(video, onProgress, signal, items ??= loadItems(data), champions ??= loadChampions(data)),
     championOf: (id) => (champions ??= loadChampions(data)).find((c) => c.id === id)?.name,
     unitPicture,
+    still: (video, second, signal) => still(video, second, STILL, signal),
     linker,
     linkerProblem,
   }, path.join(root, 'data', 'capture-settings.json'));

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { ALL_GAMES, areNotes, CHAT_APP_NAME, type ChatAppId, type ChatMessage, type Filmstrip, type Lesson, type NamedUnit, type ReadUnits, type RecordingMeta, type RoundNotes, type Timeline } from '../src/capture/api';
+import { ALL_GAMES, areNotes, CHAT_APP_NAME, type ChatAppId, type ChatMessage, type Correction, FIGHT_REASONS, type FightReview, type Filmstrip, type Focus, type GameFacts, type Lesson, type NamedUnit, type ReadUnits, type RecordingMeta, type RoundNotes, type Timeline } from '../src/capture/api';
 
 export type { RecordingMeta, RecordingStatus } from '../src/capture/api';
 
@@ -34,6 +34,15 @@ const areNamed = (x: unknown): x is NamedUnit[] => Array.isArray(x) && x.every((
   && typeof n.hex === 'number' && maybe(n.not, isTrue) && Array.isArray(n.pictures) && n.pictures.length > 0 && n.pictures.every((p) => typeof p === 'string'));
 const areLessons = (x: unknown): x is Lesson[] => Array.isArray(x) &&
   x.every((l) => isObject(l) && [l.id, l.text, l.recording].every((part) => typeof part === 'string'));
+
+const isText = (x: unknown): x is string => typeof x === 'string';
+const areCorrections = (x: unknown): x is Correction[] => Array.isArray(x) && x.every((c) => isObject(c) && [c.id, c.text, c.recording].every(isText) && typeof c.always === 'boolean'
+  && [c.claim, c.stage, c.pattern].every((part) => maybe(part, isText)));
+const areFacts = (x: unknown): x is GameFacts => isObject(x) && maybe(x.plan, isText) && maybe(x.augments, (a) => Array.isArray(a) && a.every(isText));
+const isFocus = (x: unknown): x is Focus => isObject(x) && isText(x.rule) && isText(x.since) && maybe(x.pattern, isText) && maybe(x.stage, isText)
+  && maybe(x.said, (said) => isObject(said) && Object.values(said).every((kept) => typeof kept === 'boolean'));
+const areFights = (x: unknown): x is Record<string, FightReview> => isObject(x) && Object.values(x).every((f) => isObject(f) && isText(f.why) && Array.isArray(f.enemy)
+  && f.enemy.every((u) => isObject(u) && isText(u.name) && Array.isArray(u.items)) && FIGHT_REASONS.some((r) => r === f.reason) && typeof f.second === 'number');
 
 const roundsOf = (timeline?: Timeline) => timeline?.rounds.map((r) => `${r.stage} ${r.start} ${r.board?.at ?? ''}`).join();
 
@@ -230,6 +239,93 @@ export class RecordingStore {
     return this.saveLessons(this.lessons().filter((l) => l.id !== id));
   }
 
+  /** What the coach got wrong, oldest first. They outlive their recordings, as most hold for every game. */
+  corrections(): Correction[] {
+    return readOwn(path.join(this.dir, 'corrections.json'), 'What you told the coach', areCorrections) ?? [];
+  }
+
+  addCorrection(correction: Omit<Correction, 'id'>): Correction[] {
+    const all = [...this.corrections(), { id: randomUUID(), ...correction }];
+    writeOwn(path.join(this.dir, 'corrections.json'), all);
+    return all;
+  }
+
+  removeCorrection(id: string): Correction[] {
+    const all = this.corrections().filter((c) => c.id !== id);
+    writeOwn(path.join(this.dir, 'corrections.json'), all);
+    return all;
+  }
+
+  facts(id: string): GameFacts {
+    return readOwn(this.pathOf(`${id}.facts.json`), 'What you told about this game', areFacts) ?? {};
+  }
+
+  saveFacts(id: string, facts: GameFacts): GameFacts {
+    const file = this.pathOf(`${id}.facts.json`);
+    if (facts.plan || facts.augments?.some(Boolean)) writeOwn(file, facts);
+    else removeOwn(file);
+    return facts;
+  }
+
+  /** The one thing to work on. */
+  focus(): Focus | undefined {
+    return readOwn(path.join(this.dir, 'focus.json'), 'Your focus', isFocus);
+  }
+
+  saveFocus(focus?: Focus): Focus | undefined {
+    const file = path.join(this.dir, 'focus.json');
+    if (focus) writeOwn(file, focus);
+    else removeOwn(file);
+    return focus;
+  }
+
+  /** What the coach saw in lost fights, by round. Only for the reading they were made with. */
+  fights(id: string): Record<string, FightReview> {
+    return readOwn(this.pathOf(`${id}.fights.json`), 'The fights looked at in this game', areFights) ?? {};
+  }
+
+  saveFight(id: string, stage: string, review: FightReview): void {
+    writeOwn(this.pathOf(`${id}.fights.json`), { ...this.fights(id), [stage]: review });
+  }
+
+  private stillDir(id: string): string {
+    return path.join(this.dir, `${path.basename(id)}.stills`);
+  }
+
+  stillFile(id: string, second: number): string {
+    return path.join(this.stillDir(id), `${second.toFixed(1)}.jpg`);
+  }
+
+  saveStill(id: string, second: number, jpeg: Buffer): void {
+    mkdirSync(this.stillDir(id), { recursive: true });
+    writeFileSync(this.stillFile(id, second), jpeg);
+  }
+
+  /** The seconds there are pictures of, in order. */
+  stills(id: string): number[] {
+    if (!ID.test(id) || !existsSync(this.stillDir(id))) return [];
+    return readdirSync(this.stillDir(id)).flatMap((name) => (/^\d+\.\d\.jpg$/.test(name) && statSync(path.join(this.stillDir(id), name)).size ? [Number(name.slice(0, -4))] : [])).sort((a, b) => a - b);
+  }
+
+  /** Deletes only the video. The game says so first, and no longer does if the video cannot be deleted. */
+  dropVideo(id: string): void {
+    const meta = this.get(id);
+    if (!meta || meta.videoGone) return;
+    const own = path.join(this.dir, `${id}.json`);
+    writeOwn(own, { ...meta, videoGone: true });
+    this.pending.delete(id);
+    try { for (const file of [meta.file, meta.file.replace(/\.\w+$/, '.mkv')]) removeOwn(this.pathOf(file)); }
+    catch (error) {
+      if (existsSync(this.pathOf(meta.file))) writeOwn(own, meta);
+      throw error;
+    }
+  }
+
+  /** What is free on the drive of the recordings, in bytes. */
+  free(): number | undefined {
+    try { const { bavail, bsize } = statfsSync(this.dir); return bavail * bsize; } catch { return undefined; }
+  }
+
   private saveLessons(lessons: Lesson[]): Lesson[] {
     writeOwn(path.join(this.dir, 'lessons.json'), lessons);
     return lessons;
@@ -242,9 +338,10 @@ export class RecordingStore {
     // Renaming it to itself fails when it cannot be deleted. Then nothing is, or the game would stay listed without its video.
     try { if (existsSync(own)) renameSync(own, own); }
     catch (error) { throw inUse(error) ? blocked(own) : error; }
-    for (const file of [meta.file, meta.file.replace(/\.\w+$/, '.mkv'), meta.thumbnail, `${id}.timeline.json`, `${id}.units.json`, `${id}.filmstrip.json`, `${id}.chat.json`, `${id}.notes.json`, `${id}.json`]) {
+    for (const file of [meta.file, meta.file.replace(/\.\w+$/, '.mkv'), meta.thumbnail, `${id}.timeline.json`, `${id}.units.json`, `${id}.filmstrip.json`, `${id}.chat.json`, `${id}.notes.json`, `${id}.facts.json`, `${id}.fights.json`, `${id}.json`]) {
       if (file) removeOwn(this.pathOf(file));
     }
+    try { rmSync(this.stillDir(id), { recursive: true, force: true }); } catch { /* something has a picture open; without its game nobody finds it */ }
     this.pending.delete(id);
     return true;
   }

@@ -226,7 +226,78 @@ export interface RecordingMeta {
   read?: { status: 'done'; version?: number; /** Why your units are missing although the rest was read. */ noUnits?: string } | { status: 'failed'; note: string };
   /** A problem with the recording itself, e.g. it stopped early. Kept after linking. */
   warning?: string;
+  /** The patch it was played on, by when it started: Riot does not say. */
+  patch?: string;
+  /** Only pictures are left of the video. Everything read from it stays. */
+  videoGone?: true;
+  /** Never make room by deleting this video. */
+  keepVideo?: true;
 }
+
+/** When a patch went live, in ms. */
+export interface PatchStart { patch: string; start: number }
+
+/** What the videos take, and what is left on their drive. */
+export interface Storage {
+  videos: number;
+  bytes: number;
+  free?: number;
+  /** How many more games fit, going by the size of the ones there are. */
+  fits?: number;
+}
+
+/** Something the player said the coach got wrong. */
+export interface Correction {
+  id: string;
+  /** What is true, in the player's words. */
+  text: string;
+  /** What the coach had said. */
+  claim?: string;
+  recording: string;
+  /** The round it was about. */
+  stage?: string;
+  /** Whether it holds for every game or only for that one. */
+  always: boolean;
+  /** One of Hexline's own patterns ("broke"). It is not shown again. */
+  pattern?: string;
+}
+
+/** What the player told about a game that the video reading cannot know. */
+export interface GameFacts {
+  /** The names of the augments, in the order of `AUGMENT_ROUNDS`. Empty where the player named none. */
+  augments?: string[];
+  plan?: string;
+}
+export const AUGMENT_ROUNDS = ['2-1', '3-2', '4-2'];
+
+/** The one thing to work on. */
+export interface Focus {
+  rule: string;
+  /** The recording that was the latest when it was chosen: games after it count. */
+  since: string;
+  /** The pattern Hexline can look for by itself, and the stage it is about. Missing: only the player can tell. */
+  pattern?: string;
+  stage?: string;
+  /** What the player said about games, by recording: whether they kept to it. */
+  said?: Record<string, boolean>;
+}
+
+/** What the coach saw in a lost fight. */
+export interface FightReview {
+  enemy: { name: string; stars: number | null; items: string[] }[];
+  /** How many of their units were still standing. */
+  survivors: number | null;
+  reason: FightReason;
+  why: string;
+  /** What the player could have done before the fight. Null if there was nothing better. */
+  change: string | null;
+  sure: 'clear' | 'likely' | 'unsure';
+  /** The second of the video that shows it best. */
+  second: number;
+}
+export const FIGHT_REASONS = ['stars', 'items', 'units', 'frontline', 'damage', 'position', 'traits', 'close'] as const;
+export type FightReason = typeof FIGHT_REASONS[number];
+export interface FightReviews { reviews: Record<string, FightReview>; /** The round being looked at now. */ looking?: string; problem?: string }
 
 export type Phase = 'starting' | 'watching' | 'paused' | 'recording' | 'saving';
 
@@ -248,7 +319,10 @@ export interface CaptureState {
   current?: RecordingMeta;
   /** The recording being read now, and how far along it is (0 to 1). */
   reading?: { id: string; progress: number };
-  settings: { riotId?: string; autoRecord: boolean; monitor: number; encoder?: Encoder; linked: boolean };
+  settings: { riotId?: string; autoRecord: boolean; monitor: number; encoder?: Encoder; linked: boolean; /** Videos of older games than this many become pictures. Missing: every video stays. */ keepVideos?: number; patches: PatchStart[] };
+  storage?: Storage;
+  /** The game whose video is being turned into pictures, and how far along it is (0 to 1). */
+  keeping?: { id: string; progress: number };
   checks: { ffmpeg?: string; encoder?: Encoder; riotKey: boolean; riotKeyProblem?: string };
   test?: TestResult;
 }

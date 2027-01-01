@@ -29,7 +29,8 @@ export function guidedServer(games: Games, playing: () => Promise<boolean>, id: 
       const zoom = compareBench && second >= round.start;
       const frame = zoom ? await games.frame(game, second, true) : await games.frame(game, board ? second + READ_LATE : second);
       if (!frame) throw new Error('Could not open this frame.');
-      content.push({ type: 'text' as const, text: 'Video second ' + second + (zoom ? ' · enlarged bench repeated below' : '') },
+      const shown = games.shown?.(game, second) ?? second;
+      content.push({ type: 'text' as const, text: 'Video second ' + second + (Math.abs(shown - second) < 1 ? '' : ' · nearest picture kept, from second ' + shown) + (zoom ? ' · enlarged bench repeated below' : '') },
         { type: 'image' as const, mimeType: 'image/jpeg', data: frame.toString('base64') });
     }
     content.push({ type: 'text' as const, text: 'Evidence receipt: ' + receipt });
