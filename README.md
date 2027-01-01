@@ -94,6 +94,7 @@ Hexline saves about 700 pictures of the game (about 250 MB, in `recordings/<time
 chat then work from those pictures and everything that was read. Such a game can't be played back or read again. This stops when a game starts.
 
 Each game is saved with its patch, by the day it was played, as Riot's match API does not name the TFT patch. Add a new patch in the Capture tab when it goes live.
+Everything else a new patch changes is listed in [docs/new-patch.md](docs/new-patch.md).
 
 Once a recording is linked, Hexline reads it into Film room's timeline: round starts, gold, level and your health, plus the
 health and level of the other seven players, the hexes your units stood on going into each fight, the units themselves and what you bought, one look per second. This runs by itself between games (about 1–2 minutes for a 28-minute 1440p game) and stops when
@@ -188,7 +189,8 @@ screen and reads Riot's public API after the game: it never reads game memory, i
   left on the bench, gold kept from level 8 on, and level. It names a stage only if it went the same way in most of at least three games (`src/report/habits.ts`). **Review with AI** talks about them in a conversation of its own;
   the AI gets the same comparison from the coach tool `compare_games`
 - **What keeps happening** in Match report looks at every read game. It tells apart what went with worse finishes and what did not, and says
-  what to do instead, with the rounds behind it. It takes three games. The rules are in `src/report/trends.ts`, and `compare_games` gives the AI the same list.
+  what to do instead, with the rounds behind it. It takes three games, and six to compare finishes. Patches are kept apart: the page stays on the
+  older patch until the new one has six games, and you can switch to either one or to all of them. The rules are in `src/report/trends.ts`, and `compare_games` gives the AI the same list.
 - **One focus:** make one of those patterns your focus. It stays at the top of Match report, and each later game is checked against it once it has been read. Your own answer counts over the reading.
 - **Results by comp** in Match report groups your games by the units that held the items, next to how ranked boards with the same carries finished
 - **Five-minute review** in Match report, or **Review the next game** in Capture, goes through the games you have not reviewed yet, newest first. It plays up to three fights you lost:

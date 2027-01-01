@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Timeline } from '../capture/api';
-import { examplesOf, findTrends, lately, type Finished } from './trends';
+import { examplesOf, EVERY_PATCH, findTrends, lately, onePatch, type Finished } from './trends';
 
 const stages = ['4-1', '4-2', '4-3', '4-5', '4-6'];
 /** A stage 4 with this much gold going into each fight, 5 health lost in every one. */
@@ -13,6 +13,28 @@ const game = (i: number, place: number | undefined, gold: (number | undefined)[]
 });
 const name = (id: string) => id;
 const poor = [50, 0, 4, 9, 20], fine = [50, 30, 4, 9, 20];
+
+describe('onePatch', () => {
+  const on = (patch: string | undefined, from: number, count: number) => Array.from({ length: count }, (_, i) => ({ id: `2027-01-${String(from + i).padStart(2, '0')}`, patch }));
+  const old = on('19.2', 1, 9);
+
+  it('stays on the older patch until the new one can be compared', () => {
+    const early = onePatch([...on('19.3', 10, 5), ...old]);
+    expect(early).toMatchObject({ patch: '19.2', patches: [{ patch: '19.3', count: 5 }, { patch: '19.2', count: 9 }] });
+    expect(early.games).toEqual(old);
+    expect(onePatch([...old, ...on('19.3', 10, 6)])).toMatchObject({ patch: '19.3', games: on('19.3', 10, 6) });
+  });
+
+  it('takes the choice, and every game when there is nothing to tell apart', () => {
+    const both = [...old, ...on('19.3', 10, 2)];
+    expect(onePatch(both, '19.3').games).toHaveLength(2);
+    expect(onePatch(both, EVERY_PATCH)).toMatchObject({ patch: undefined, games: both });
+    // A patch whose games are gone.
+    expect(onePatch(both, '19.1').patch).toBe('19.2');
+    expect(onePatch([...old, ...on(undefined, 10, 2)]).games).toHaveLength(11);
+    expect(onePatch([...on('19.2', 1, 3), ...on('19.3', 10, 3)]).games).toHaveLength(6);
+  });
+});
 
 describe('findTrends', () => {
   it('calls something costly when the games it happened in ended worse', () => {

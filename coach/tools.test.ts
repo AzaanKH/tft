@@ -213,6 +213,17 @@ describe('recorded games', () => {
     expect((await client.listPrompts()).prompts.map((p) => p.name)).toContain('compare_my_games');
   });
 
+  it('looks for trends in one patch, and says which', async () => {
+    const played: Timeline = { rounds: [{ stage: '4-1', start: 0, end: 10, hpStart: 80, hpEnd: 70, board: { hexes: [3], at: 8 } }], gold: [[2, 60]], hp: [] };
+    const ids = Array.from({ length: 8 }, (_, i) => `2027-01-0${8 - i}`);
+    const { call } = await connect({ list: () => ids.map((id, i) => ({ ...recording(id, { status: 'done' }), patch: i < 2 ? '19.3' : '19.2' })), timeline: () => played, lessons: () => [], frame: async () => undefined });
+    const trends = async (args = {}) => (await call('compare_games', args)).json().trends;
+    expect(await trends()).toMatchObject({ patch: '19.2', games: 6, gamesByPatch: { '19.3': 2, '19.2': 6 } });
+    expect(await trends({ patch: '19.3' })).toMatchObject({ patch: '19.3', games: 2 });
+    expect(await trends({ patch: 'all' })).toMatchObject({ patch: 'all patches', games: 8 });
+    expect((await call('compare_games', { patch: '19.1' })).json().error).toContain('19.3, 19.2');
+  });
+
   it('answers nothing while a game is played, and again afterwards', async () => {
     let playing = true;
     const { client, call } = await connect({ list: () => [recording('new', { status: 'done' })], timeline: () => timeline, lessons: () => [], frame: async () => undefined }, async () => playing);

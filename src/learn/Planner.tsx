@@ -115,7 +115,7 @@ function Augments({ data, plan, path }: { data: ExplorerData; plan?: Plan; path?
     <div className="plan-augment-lists">
       {picks && named.length > 0 && <div>
         <h3>TFT Academy’s picks</h3>
-        <p>Look for {picks.first.join(' first, then ').replace(/ first, then (\w+)$/, picks.first.length > 2 ? ', then $1' : ' first, then $1')}. <a href={guidePage(picks.page)} target="_blank" rel="noreferrer">See the guide</a></p>
+        <p>From patch 19.2. Look for {picks.first.join(' first, then ').replace(/ first, then (\w+)$/, picks.first.length > 2 ? ', then $1' : ' first, then $1')}. <a href={guidePage(picks.page)} target="_blank" rel="noreferrer">See the guide</a></p>
         <AugmentList data={data} items={named.map((augment) => ({ augment }))}/>
       </div>}
       {giving.length > 0 && <div>

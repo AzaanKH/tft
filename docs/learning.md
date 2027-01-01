@@ -359,7 +359,7 @@ From the project root, `npm run --silent coach` also runs the server. It waits f
 | `review_final_boards` | Pass the exact `generatedAt` and one or two `boardIds` from a copied duel. Rejects stale exports and mixed lobbies. |
 | `study_core` | Pass one to five distinct names or IDs. Returns boards with all of them and the ten most frequent partners. |
 | `list_recordings` | See which of your recorded games are ready to review. |
-| `compare_games` | See what your last recorded games, up to ten, have in common, with every fight. |
+| `compare_games` | See what your last recorded games, up to ten, have in common, with every fight. Its trends cover one patch: the newest with six games, or the one given as `patch` (`"all"` for every patch). |
 | `review_recording` | Start here for a recorded game. Leave out `recording` for the latest. |
 | `view_recording` | See the screen at up to four `seconds` of a recorded game. |
 | `study_unit` | Pass one name or ID. Returns level-specific baselines and common items and triples among three-item holders. Add your comp in `with` to count only boards that field those units too, and up to three `items` to see how boards holding them did, even if they are rare. |

@@ -283,6 +283,37 @@ describe('Match report', () => {
       ids.forEach((id) => { delete games[id]; });
     });
 
+    it('keeps the patches apart, and shows the other one when asked', async () => {
+      // Six games on the old patch, where running out of gold went badly, and two on the new one.
+      const ids = ['j', 'k', 'l', 'm', 'n', 'o', 'p', 'q'];
+      ids.forEach((id, i) => { games[id] = played(['4-1', '4-2', '4-3', '4-5'].map((stage, n) => [stage, 95 - 5 * n, 8, i % 2 && n ? 3 : 30, 0])); });
+      vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+        const id = /recordings\/(.)\/timeline/.exec(url)?.[1];
+        return new Response(JSON.stringify(id ? games[id] : url === '/api/focus' ? null : url.startsWith('/api/') ? [] : url.endsWith('index.json') ? { patches: ['19.2'] } : data));
+      }));
+      render(<MatchReport across="trends" onSelect={() => {}} onAcross={() => {}} onFilm={onFilm} onReview={() => {}} onCompare={onCompare} onCapture={onCapture} />);
+      push({ recordings: ids.map((id, i) => game({ id, patch: i < 6 ? '19.2' : '19.3', match: { ...match, placement: i % 2 ? 7 : 2 }, read: { status: 'done', version: 9 } })) });
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+      const pressed = () => within(screen.getByRole('group', { name: 'Which games' })).getAllByRole('button').filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent);
+      const title = () => screen.getByRole('heading', { level: 1 }).textContent;
+      expect(pressed()).toEqual(['Patch 19.2']);
+      expect(screen.getByText('Patch 19.3 has 2 games so far. It takes 6 to compare finishes.')).toBeTruthy();
+      expect(screen.getByText(/It happened in/).textContent).toContain('3 of 6 games');
+      press('All patches');
+      expect(screen.getByText(/It happened in/).textContent).toContain('4 of 8 games');
+      press('Patch 19.3');
+      expect(title()).toBe('It takes 6 games to compare finishes');
+      expect(screen.getByText('Patch 19.3 has 2 so far.')).toBeTruthy();
+      // The choice is still there after a look at Film room.
+      cleanup();
+      render(<MatchReport across="trends" onSelect={() => {}} onAcross={() => {}} onFilm={onFilm} onReview={() => {}} onCompare={onCompare} onCapture={onCapture} />);
+      push({ recordings: ids.map((id, i) => game({ id, patch: i < 6 ? '19.2' : '19.3', match, read: { status: 'done', version: 9 } })) });
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+      expect(pressed()).toEqual(['Patch 19.3']);
+      press('Patch 19.2');
+      ids.forEach((id) => { delete games[id]; });
+    });
+
     it('asks for more games before it speaks of anything that keeps happening', async () => {
       render(<MatchReport across="trends" onSelect={() => {}} onAcross={() => {}} onFilm={onFilm} onReview={() => {}} onCompare={onCompare} onCapture={onCapture} />);
       push({ recordings: ['a', 'b'].map((id) => game({ id, match, read: { status: 'done', version: 9 } })) });

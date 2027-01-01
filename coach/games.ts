@@ -7,7 +7,7 @@ import { clock, knockedOut, placeByHealth, roundAt, standings } from '../src/fil
 import { findMoments, lobbyLevel } from '../src/film/moments';
 import { carriers } from '../src/report/report';
 import { compareGames, isKept, type Fight, type Played } from '../src/report/habits';
-import { findTrends, lately, type Trend } from '../src/report/trends';
+import { EVERY_PATCH, findTrends, lately, onePatch, type Trend } from '../src/report/trends';
 import { boughtByRound, copiesOf, shopsByRound } from '../src/report/shops';
 import { isComponent } from '../src/report/waits';
 
@@ -173,8 +173,9 @@ export function registerGames(server: McpServer, games: Games, data: ExplorerDat
 
   server.registerTool('compare_games', {
     description: 'What the player’s last recorded games have in common, up to ten: health lost next to the rest of the lobby, components left waiting, gold kept and level, for every fight and summed up. Start here for habits, or for whether something keeps happening.',
-    inputSchema: z.object({ games: z.number().int().min(2).max(MAX_GAMES).default(MAX_GAMES).describe('How many of the latest games') }), annotations,
-  }, ({ games: count }) => {
+    inputSchema: z.object({ games: z.number().int().min(2).max(MAX_GAMES).default(MAX_GAMES).describe('How many of the latest games'),
+      patch: z.string().optional().describe(`Which patch to look for trends in, like 19.2, or "${EVERY_PATCH}". Leave out for the newest one with enough games.`) }), annotations,
+  }, ({ games: count, patch: choice }) => {
     const found = finished().slice(0, count).flatMap((recording) => { const timeline = games.timeline(recording.id); return timeline?.rounds.length ? [{ recording, timeline }] : []; });
     if (found.length < 2) return text({ error: 'It takes two games that have been read. Use review_recording for a single one.' }, true);
     const played = found.map(({ recording: { id }, timeline }): Played => ({ id, timeline }));
@@ -189,9 +190,11 @@ export function registerGames(server: McpServer, games: Games, data: ExplorerDat
         items === undefined ? 'item bench not read' : items.length ? `waiting: ${items.join(', ')}` : 'no component waiting',
       ].join('; ');
     };
-    const every = finished().flatMap(({ id, match }) => { const timeline = games.timeline(id); return timeline?.rounds.length ? [{ id, timeline, place: match?.placement }] : []; });
+    const every = finished().flatMap(({ id, match, patch }) => { const timeline = games.timeline(id); return timeline?.rounds.length ? [{ id, timeline, patch, place: match?.placement }] : []; });
     const told = toldTo(games);
-    const trends = findTrends(every, itemName, new Set(games.corrections?.().flatMap((c) => c.pattern ?? [])));
+    const scope = onePatch(every, choice);
+    if (choice && choice !== EVERY_PATCH && !scope.patches.some((p) => p.patch === choice)) return text({ error: `No read game is from patch ${choice}. There are games from ${scope.patches.map((p) => p.patch).join(', ') || 'no known patch'}.` }, true);
+    const trends = findTrends(scope.games, itemName, new Set(games.corrections?.().flatMap((c) => c.pattern ?? [])));
     const trendText = (t: Trend) => ({
       pattern: t.title, happenedIn: `${t.times} of ${t.of} games, ${lately(t).times} of the last ${lately(t).of}`,
       averageFinish: t.finish && { with: +t.finish.with.toFixed(1), without: +t.finish.without.toFixed(1) },
@@ -205,7 +208,9 @@ export function registerGames(server: McpServer, games: Games, data: ExplorerDat
       },
       findings: Object.values(titles),
       trends: {
-        about: 'What keeps happening over all recorded games, the same as on the page “What keeps happening”. Finishes with and without a pattern happened together, which does not prove a cause. Do not call the second list mistakes.',
+        about: 'What keeps happening over the recorded games counted here, the same as on the page “What keeps happening”. Finishes with and without a pattern happened together, which does not prove a cause. Do not call the second list mistakes.',
+        patch: scope.patch ?? (scope.patches.length > 1 ? 'all patches' : scope.patches[0]?.patch), games: scope.games.length,
+        ...(scope.patches.length > 1 ? { gamesByPatch: Object.fromEntries(scope.patches.map((p) => [p.patch, p.count])) } : {}),
         withWorseFinishes: trends.costly.map((t) => ({ ...trendText(t), tryInstead: t.instead })),
         withoutWorseFinishes: trends.fine.map(trendText),
       },

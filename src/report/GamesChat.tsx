@@ -11,7 +11,7 @@ import { useChat } from '../film/useChat';
 import type { Lens, Played } from './habits';
 
 /** What the chart showed, whether the conversation was open and what was being written: all still there after a look at a round in Film room. */
-export const left = { lens: 'health' as Lens, open: false, draft: '' };
+export const left = { lens: 'health' as Lens, open: false, draft: '', patch: undefined as string | undefined };
 
 export const ABOUT: Record<Lens, string> = {
   health: 'What did the rounds that cost me the most have in common?',

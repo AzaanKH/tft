@@ -10,7 +10,7 @@ import { ENOUGH } from './habits';
 import { FocusButton } from './Focus';
 import { usePlayed } from './played';
 import { useCorrections, WrongForm } from './told';
-import { findTrends, LATELY, lately, type Trend } from './trends';
+import { COMPARES, EVERY_PATCH, findTrends, LATELY, lately, onePatch, type Trend } from './trends';
 import './habits.css';
 import './trends.css';
 
@@ -25,11 +25,15 @@ export function KeepsHappening({ games, onWatch, children }: { children?: ReactN
   const { corrections, add, remove } = useCorrections();
   const wrong = corrections.filter((c) => c.pattern);
   const [doubting, doubt] = useState<string>();
+  const [choice, setChoice] = useState(left.patch);
+  const scope = onePatch(games.filter((g) => played?.some((p) => p.id === g.id)), choice);
+  const counted = scope.games.map((g) => g.id).join();
   const found = useMemo(() => {
+    const ids = new Set(counted.split(','));
     const names = new Map(data?.items.map((i) => [i.id, i.name]));
     const places = new Map(games.map((g) => [g.id, g.match?.placement]));
-    return played && findTrends(played.map((g) => ({ ...g, place: places.get(g.id) })), (id) => names.get(id) ?? id, new Set(wrong.map((c) => c.pattern!)));
-  }, [played, wrong.map((c) => c.id).join(), data, games.map((g) => g.match?.placement).join()]);
+    return played && findTrends(played.filter((g) => ids.has(g.id)).map((g) => ({ ...g, place: places.get(g.id) })), (id) => names.get(id) ?? id, new Set(wrong.map((c) => c.pattern!)));
+  }, [played, counted, wrong.map((c) => c.id).join(), data, games.map((g) => g.match?.placement).join()]);
   const talk = (question?: string) => {
     left.open = question !== undefined;
     if (question) left.draft = question;
@@ -42,12 +46,26 @@ export function KeepsHappening({ games, onWatch, children }: { children?: ReactN
   const again = missing > 0 && <p role="alert">{missing === 1 ? '1 game' : `${missing} games`} could not be opened. <button type="button" className="text-button" onClick={retry}>Try again</button></p>;
   if (played.length < ENOUGH) return page(<>{again}<h1>It takes {ENOUGH} games to see what keeps happening</h1><p className="trends-note">You have {played.length} so far. Record a few more, and they show up here once Hexline has read them.</p></>);
   const dates = new Map(games.map((g) => [g.id, gameDate(g.startedAt)]));
+  const { patches, patch } = scope;
+  const total = scope.games.length;
+  const newest = patches[0];
+  const pick = (next: string) => { left.patch = next; setChoice(next); };
+  const byPatch = patches.length > 1 && <div className="trends-patch">
+    <div className="pick" role="group" aria-label="Which games">
+      {patches.map((p) => <button key={p.patch} type="button" aria-pressed={p.patch === patch} onClick={() => pick(p.patch)}>Patch {p.patch}</button>)}
+      <button type="button" aria-pressed={!patch} onClick={() => pick(EVERY_PATCH)}>All patches</button>
+    </div>
+    {patch !== newest.patch && newest.count < COMPARES && <p className="trends-note">Patch {newest.patch} has {newest.count === 1 ? '1 game' : `${newest.count} games`} so far. It takes {COMPARES} to compare finishes.</p>}
+  </div>;
+  const question = (t: Trend) => `Look at the rounds behind “${t.title}” in my ${patch ? `patch ${patch} ` : ''}games. What could I have done instead in each, with what I had?`;
   return page(<>
     {again}
-    <h1>{found.costly.length ? 'What keeps costing you' : 'Nothing keeps costing you'}</h1>
+    {byPatch}
+    <h1>{found.costly.length ? 'What keeps costing you' : total < COMPARES ? `It takes ${COMPARES} games to compare finishes` : 'Nothing keeps costing you'}</h1>
     <p className="trends-note">{found.costly.length
-      ? <>Each number is where a game finished, oldest first. Filled games are the ones it happened in: click one to watch it.{played.length > LATELY && ` Your last ${LATELY} stand apart.`}</>
-      : `Nothing that happened again and again in these ${played.length} games went with worse finishes.`}</p>
+      ? <>Each number is where a game finished, oldest first. Filled games are the ones it happened in: click one to watch it.{total > LATELY && ` Your last ${LATELY} stand apart.`}</>
+      : total < COMPARES ? `${patch ? `Patch ${patch} has` : 'You have'} ${total} so far.`
+      : `Nothing that happened again and again in these ${total} games went with worse finishes.`}</p>
     {found.costly.map((t) => <section className="trend" key={t.kind} aria-label={t.title}>
       <h2>{t.title}</h2>
       <p>{often(t)} {t.finish && <>You finished <strong>{t.finish.with.toFixed(1)}</strong> on average in those, and <strong>{t.finish.without.toFixed(1)}</strong> in the others.</>}</p>
@@ -66,7 +84,7 @@ export function KeepsHappening({ games, onWatch, children }: { children?: ReactN
       <ul>{found.fine.map((t) => <li key={t.kind}><b>{t.title}</b><span>{t.times} of {t.of} games. {t.finish!.with.toFixed(1)} on average with it, {t.finish!.without.toFixed(1)} without.</span></li>)}</ul>
     </section>}
     {wrong.length > 0 && <section className="trends-fine"><h2>Hidden, because you said so</h2><ul>{wrong.map((c) => <li key={c.id}><b>{c.claim}</b><span>“{c.text}” <button type="button" className="text-button" onClick={() => void remove(c.id).catch(() => {})}>Show it again</button></span></li>)}</ul></section>}
-    <p className="trends-note">Finishes show what went together in your games. They do not prove that one caused the other.</p>
+    {(found.costly.length > 0 || total >= COMPARES) && <p className="trends-note">Finishes show what went together in your games. They do not prove that one caused the other.</p>}
   </>, asked !== undefined && <GamesChat key={asked} games={games} played={played} starter={found.costly[0] ? question(found.costly[0]) : 'What changed over my games?'} data={data} onWatch={onWatch} onClose={() => talk()} />);
 }
 
@@ -78,8 +96,6 @@ function often(t: Trend) {
   const [before, of] = [t.times - last.times, t.of - last.of];
   return `${all}, ${last.times || 'none'} of them in your last ${last.of}${before >= ENOUGH && last.times * of * 2 < before * last.of ? ', so it is getting rarer' : ''}.`;
 }
-
-const question = (t: Trend) => `Look at the rounds behind “${t.title}” in my games. What could I have done instead in each, with what I had?`;
 
 /** Every game as its finish, with the ones it happened in filled. */
 function Tape({ trend, dates, onWatch }: { trend: Trend; dates: Map<string, string>; onWatch: Watch }) {

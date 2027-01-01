@@ -1,5 +1,6 @@
 .trends h1 { max-width: 20ch; margin: 0 0 10px; font-size: clamp(28px, 3vw, 44px); font-weight: 650; line-height: 1.1; letter-spacing: -.03em; text-wrap: balance; }
 .trends-note { max-width: 76ch; margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
+.trends-patch { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 0 0 22px; }
 .trend { margin-top: 44px; }
 .trend h2, .trends-fine h2 { margin: 0 0 6px; font-size: 24px; font-weight: 650; line-height: 1.2; letter-spacing: -.02em; text-wrap: balance; }
 .trend > p { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.5; }

@@ -34,6 +34,21 @@ const WORSE = 1;
 /** Seen in a quarter of the games or more. */
 const SHARE = 4;
 export const LATELY = 8;
+/** The fewest games that can hold enough with a pattern and enough without it. */
+export const COMPARES = ENOUGH * 2;
+export const EVERY_PATCH = 'all';
+
+/** Which games to look for trends in: one patch, so that an older one does not blur it. Without a choice that is the newest patch with enough games to compare, or all games if none has. */
+export function onePatch<T extends { id: string; patch?: string }>(games: T[], choice?: string) {
+  const counts = new Map<string, number>();
+  for (const { patch } of [...games].sort((a, b) => b.id.localeCompare(a.id))) if (patch) counts.set(patch, (counts.get(patch) ?? 0) + 1);
+  /** Newest first. */
+  const patches = [...counts].map(([patch, count]) => ({ patch, count }));
+  const several = patches.length > 1;
+  const patch = !several || choice === EVERY_PATCH ? undefined
+    : (patches.find((p) => p.patch === choice) ?? patches.find((p) => p.count >= COMPARES))?.patch;
+  return { patches, patch, games: patch ? games.filter((g) => g.patch === patch) : games };
+}
 
 /** Runs of fights in a row for which something was true. A fight that could not be read ends one. */
 function runs(fights: Fight[], is: (f: Fight) => boolean): Fight[][] {
