@@ -230,6 +230,8 @@ export interface RecordingMeta {
   patch?: string;
   /** Only pictures are left of the video. Everything read from it stays. */
   videoGone?: true;
+  /** Nor were pictures kept: only what was read, said and written. */
+  noPictures?: true;
   /** Never make room by deleting this video. */
   keepVideo?: true;
 }
@@ -238,6 +240,10 @@ export interface RecordingMeta {
 export interface PatchStart { patch: string; start: number }
 
 /** What the videos take, and what is left on their drive. */
+/** What stays of a game once its video goes: pictures of every round, only what was read and written, or nothing. */
+export const KEEP = ['pictures', 'stats', 'nothing'] as const;
+export type Keep = (typeof KEEP)[number];
+
 export interface Storage {
   videos: number;
   bytes: number;
@@ -319,7 +325,7 @@ export interface CaptureState {
   current?: RecordingMeta;
   /** The recording being read now, and how far along it is (0 to 1). */
   reading?: { id: string; progress: number };
-  settings: { riotId?: string; autoRecord: boolean; monitor: number; encoder?: Encoder; linked: boolean; /** Videos of older games than this many become pictures. Missing: every video stays. */ keepVideos?: number; patches: PatchStart[] };
+  settings: { riotId?: string; autoRecord: boolean; monitor: number; encoder?: Encoder; linked: boolean; /** Older games than this many make room. Missing: every video stays. */ keepVideos?: number; /** What happens to those. Missing: pictures. */ older?: Keep; patches: PatchStart[] };
   storage?: Storage;
   /** The game whose video is being turned into pictures, and how far along it is (0 to 1). */
   keeping?: { id: string; progress: number };

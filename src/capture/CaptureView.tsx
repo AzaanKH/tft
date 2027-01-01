@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CopyButton } from '../CopyButton';
 import { Legal } from '../Legal';
-import { Check, Circle, Clapperboard, Clock, Images, Link2, LoaderCircle, MonitorPlay, Play, ScanText, Square, Star, Trash2, TriangleAlert, X } from 'lucide-react';
+import { Check, Circle, Clapperboard, Clock, Link2, LoaderCircle, MonitorPlay, Play, ScanText, Square, Star, Trash2, TriangleAlert, X } from 'lucide-react';
 import type { ExplorerData } from '../explorer/data';
 import { ordinal, UnitIcon } from '../explorer/parts';
 import { useExplorerData } from '../explorer/useExplorerData';
 import { ENCODER_LABEL, type CaptureSnapshot, type CaptureState, type LinkedMatch, type RecordingMeta } from './api';
-import { StorageOptions, PatchSetting, size } from './StorageOptions';
+import { FreeSpace, StorageOptions, PatchSetting, size } from './StorageOptions';
 import { inDesktopApp, useCapture } from './useCapture';
 import './capture.css';
 
@@ -341,12 +341,6 @@ function reviewText(match: LinkedMatch) {
 function RecordingRow({ r, reading, keeping, busy, act, call, data, playing, onPlay, onOpenFilm }: {
   r: RecordingMeta; keeping: CaptureState['keeping']; busy: boolean; reading: CaptureState['reading']; onOpenFilm: (id: string) => void; act: Act; call: Call; data?: ExplorerData; playing: boolean; onPlay: () => void;
 }) {
-  const [confirming, setConfirming] = useState(false);
-  useEffect(() => {
-    if (!confirming) return;
-    const timer = setTimeout(() => setConfirming(false), 4000);
-    return () => clearTimeout(timer);
-  }, [confirming]);
   const minutes = r.endedAt ? Math.round((r.endedAt - r.startedAt) / 60_000) : undefined;
   const playable = r.status !== 'saving' && r.status !== 'failed' && !r.videoGone;
   const [dropping, drop] = useState(false);
@@ -362,7 +356,7 @@ function RecordingRow({ r, reading, keeping, busy, act, call, data, playing, onP
 
       <div className="cap-rec__when">
         <strong>{dateFmt.format(r.startedAt)}</strong>
-        <span>{minutes !== undefined ? `${minutes} min` : '…'}{r.videoGone ? ', kept without video' : r.bytes ? <>, {size(r.bytes)}</> : null}{r.patch && `, patch ${r.patch}`}</span>
+        <span>{minutes !== undefined ? `${minutes} min` : '…'}{r.noPictures ? ', stats only' : r.videoGone ? ', kept as pictures' : r.bytes ? <>, {size(r.bytes)}</> : null}{r.patch && `, patch ${r.patch}`}</span>
         <span className="cap-muted">{r.trigger === 'auto' ? 'Recorded automatically' : 'Recorded by hand'}</span>
       </div>
 
@@ -403,29 +397,16 @@ function RecordingRow({ r, reading, keeping, busy, act, call, data, playing, onP
             <ScanText size={14} /> Read video
           </button>
         )}
-        {r.read?.status === 'done' && playable && <>
-          <button className="button" aria-pressed={Boolean(r.keepVideo)} title={r.keepVideo ? 'This video always stays' : 'Always keep this video'} aria-label="Always keep this video"
-            onClick={() => act(() => call('POST', `recordings/${r.id}/keep`, { keep: !r.keepVideo }))}><Star size={14} fill={r.keepVideo ? 'currentColor' : 'none'} /></button>
-          <button className="button" disabled={Boolean(keeping) || busy} onClick={() => drop(!dropping)} aria-expanded={dropping} title="Free the space and keep the game"><Images size={14} />
-            {keeping?.id === r.id ? `${Math.round(keeping.progress * 100)}%` : ''}<span className="cap-says">Keep without video</span></button>
-        </>}
+        {r.read?.status === 'done' && <button className="button" aria-pressed={Boolean(r.keepVideo)} title={r.keepVideo ? 'This game always stays as it is' : 'Always keep this game as it is'} aria-label="Always keep this game as it is"
+          onClick={() => act(() => call('POST', `recordings/${r.id}/keep`, { keep: !r.keepVideo }))}><Star size={14} fill={r.keepVideo ? 'currentColor' : 'none'} /></button>}
         {(r.status === 'unmatched' || r.status === 'linking') && (
           <button className="button" onClick={() => act(() => call('POST', `recordings/${r.id}/link`))}><Link2 size={14} /> Link now</button>
         )}
-        <button
-          className={`button ${confirming ? 'cap-danger' : ''}`}
-          onClick={() => confirming ? act(() => call('DELETE', `recordings/${r.id}`)) : setConfirming(true)}
-          aria-label={confirming ? 'Confirm delete' : 'Delete recording'}
-        >
-          <Trash2 size={14} /> {confirming ? 'Delete game' : ''}
-        </button>
+        <button className="button" disabled={keeping?.id === r.id} onClick={() => drop(!dropping)} aria-expanded={dropping}>
+          <Trash2 size={14} /> {keeping?.id === r.id ? `Saving pictures, ${Math.round(keeping.progress * 100)}%` : 'Free up space'}</button>
       </div>
 
-      {dropping && !keeping && <div className="cap-rec__drop">
-        <p><strong>Delete the video and keep the game?</strong> Hexline first saves pictures of every round: the shop, both boards, the fight and how it ended. Rounds, chats, notes and reviews stay, and the coach can still look at those pictures. The video can’t be brought back, and the game can’t be read again by a later version of the reader.</p>
-        <button className="button button--primary" onClick={() => { drop(false); void act(() => call('POST', `recordings/${r.id}/pictures`)); }}>Save pictures, delete video</button>
-        <button className="button" onClick={() => drop(false)}>Cancel</button>
-      </div>}
+      {dropping && <FreeSpace r={r} act={act} call={call} onClose={() => drop(false)} />}
       {playing && (
         <video className="cap-rec__video" src={`/api/recordings/${r.id}/video`} controls autoPlay preload="metadata" />
       )}

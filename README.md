@@ -30,7 +30,16 @@ npm run app
 Hexline opens its window and stays in the system tray when the window is closed. The tray menu has Start/Stop recording,
 Record games automatically, Start with Windows (launches straight to the tray), Open recordings folder and Quit. The tray
 icon is a violet hexagon while watching, red while recording, peach while saving and grey when off or not set up.
-Recordings go to `recordings/` in this folder; settings to `data/capture-settings.json`.
+Videos go to `recordings/` in this folder.
+
+Everything else Hexline saves about you is in one SQLite database on your computer, `recordings/hexline.sqlite`: your games and what was read from them, unit names,
+chats, notes, guided reviews, lessons, corrections, your focus and the capture settings. Hexline has no server and no account. What you send to an AI app goes to that app's provider.
+Pictures, thumbnails and previews stay files, and your Learn ratings and last planned comp are in the app's browser storage.
+
+- The first `npm run app` after this change moves the older JSON files into the database and keeps the originals in `recordings/before-database/`. Until then the old files are read as before. Restart Claude Code or Codex sessions that were open before the move.
+- A copy is made once a day as `recordings/hexline.backup.sqlite`. To go back to it, quit Hexline and put it in place of `hexline.sqlite`.
+- Deleting a game also removes it from that copy and from `before-database/`.
+- The code is in `capture/db.ts` (the database), `capture/importFiles.ts` (the move) and `capture/store.ts` (everything that reads or writes it).
 
 Patch knowledge base (SQLite at `data/kb.sqlite`):
 
@@ -74,8 +83,14 @@ the TFT match that overlaps the recording (Riot publishes it once the whole lobb
 placement, level and final board. Recordings are about 2.9 GB per 35-minute game at 1440p.
 
 The **Capture** tab shows how much room is left and lets you choose what happens to older videos: keep every one (the default), or only
-those of your newest 30, 20 or 10 games. A star keeps a video for good, and **Keep without video** does it for one game. Before a video is deleted,
-Hexline saves about 300 pictures of the game (about 100 MB, in `recordings/<time>.stills/`) and checks that they are all there. The report, guided review and AI
+those of your newest 30, 20 or 10 games. A star keeps a video for good, and **Free up space** does it for one game. Either way you choose what stays:
+
+- **Keep pictures:** the video goes, and the coach can still look at your rounds.
+- **Keep only the stats:** the video and all pictures go. Health, gold, shops, units, results, chats, notes and reviews stay, but the coach can't review more of its rounds.
+- **Delete the whole game:** it also leaves your report, trends and results by comp. Lessons and corrections stay.
+
+To keep pictures,
+Hexline saves about 700 pictures of the game (about 250 MB, in `recordings/<time>.stills/`: one every 3 seconds of planning, every shop it read, and the fights) and checks that they are all there. The report, guided review and AI
 chat then work from those pictures and everything that was read. Such a game can't be played back or read again. This stops when a game starts.
 
 Each game is saved with its patch, by the day it was played, as Riot's match API does not name the TFT patch. Add a new patch in the Capture tab when it goes live.
@@ -83,7 +98,7 @@ Each game is saved with its patch, by the day it was played, as Riot's match API
 Once a recording is linked, Hexline reads it into Film room's timeline: round starts, gold, level and your health, plus the
 health and level of the other seven players, the hexes your units stood on going into each fight, the units themselves and what you bought, one look per second. This runs by itself between games (about 1–2 minutes for a 28-minute 1440p game) and stops when
 a game starts. Games read by an older version of the reader are read again once. **Read video** in the Capture tab does the same by hand, also for unlinked recordings. The result is
-saved as `recordings/<time>.timeline.json`, with small pictures of your units in `<time>.units.json`.
+saved in the database, with small pictures of your units.
 
 The reader (`capture/reader/`) compares HUD digits with templates taken from a real Set 19 recording at 2560×1440. It
 needs a 16:9 screen. 1080p was checked with a downscaled copy of that recording; at 900p some values go missing. A value
@@ -100,7 +115,7 @@ anyone stood. `units.ts` follows each unit from round to round by its hex and a 
 fight is in another arena, and `shop.ts` reads the names on the shop cards ten times a second, as you can roll several times in one, to see what you were offered and what you bought. `fought.ts` puts the two
 together: a unit that stood on your board from 2-5 to 4-2 has to be in every list of that time with the same stars, and everyone else has to fit in too.
 Where the lists don't add up, it says nothing. If a few champions are left, `names.ts` picks the one it looks like, from this game and your last eight, if that is clear.
-Film room asks you about the rest, and your answers always count first. They are in `recordings/named-units.json`.
+Film room asks you about the rest, and your answers always count first.
 
 On four games this named 595 of 658 places without an answer. None of the names was different from the 35 answers that could be compared, and none looked wrong in
 the pictures of the other three games. A game where the list never shows still depends on your answers. If the units of a game can't be read or saved, the rest of the reading is kept and **Units** says why. A capital P has never been in a
@@ -133,7 +148,7 @@ For an interactive review, open a finished recording in **Film room** or **Match
 - **Trace** opens with up to three changes for your next game: what went wrong, what to do instead, and a rule you can save to your lessons. Then come open questions to think over, and each decision as you played it, as you would play it now and as the coach would. It connects decisions with recorded purchases, equipment and the final board when available. When the fight bank is known, changing it preserves the recorded gold change through round end. The next level uses the visible XP bar. Further levels assume the same difference from the 19.2 XP table and carry spare XP forward. Confirm one pair per side and a floor to estimate roll odds after planned XP purchases under standard 19.2 shops. These scenarios cannot predict fights or placement. Edit the practice rule and save it to your lessons.
 - **Slam or greed?** in Trace goes through every finished item you made and every one you could have made but didn't, in the order of the game, with the video beside it. It shows the fights you started with an unbuilt item, the health lost in them, items you made rounds after you first could, and gold left when you were knocked out. All of that is read from the recording without AI. With advance preparation on, the coach then judges each one. In older reviews, or with it off, press **Judge them with AI** (1 request). The coach can only suggest items your components could make.
 
-Progress is stored per game in `data/guided`. Open the recording again to resume. If a new video reading changes the timeline, you can inspect the earlier answers before starting again. The old review is archived when the new one starts. **Start over** clears the current review. Saved lessons are separate. Guided requests disable local session history in the chosen AI app. The provider's own data retention settings still apply.
+Progress is stored per game in the database. Open the recording again to resume. If a new video reading changes the timeline, you can inspect the earlier answers before starting again. The old review is archived when the new one starts. **Start over** clears the current review. Saved lessons are separate. Guided requests disable local session history in the chosen AI app. The provider's own data retention settings still apply.
 
 For an open conversation about a round, open **Events** under the video and press **Review … with AI**. It uses your own Claude Code or Codex on this computer, with the sign-in you have there ([how it works](docs/learning.md#review-a-game-in-film-room), and [what Anthropic and OpenAI allow](docs/learning.md#what-anthropic-and-openai-allow)). Hexline is not made or endorsed by either company. To do it from another app, press **Connect an AI** in the header.
 
@@ -180,7 +195,7 @@ screen and reads Riot's public API after the game: it never reads game memory, i
   who you faced, what decided it, and what you could have changed before it (1 request, up to 3 once you have corrected the coach)
 - **That's wrong** under anything the coach says takes it away and asks what is true instead, for any game or only this one. Every later question carries your corrections, and each
   answer that judges you is checked against them by a second request and made again if the mistake is back. That makes a repeat unlikely, not impossible. **What the coach should know** takes
-  your augments and your plan, and lists your corrections to remove them. They are in `recordings/corrections.json` and `recordings/<time>.facts.json`.
+  your augments and your plan, and lists your corrections to remove them.
 - Typed GEP payload normalization and round segmentation
 - Policy gates that discard live opponent data and all augment data
 - Deterministic heuristics for common review patterns such as greedy Stage 4 losses, unused completed items, expensive losses, and clean stabilization

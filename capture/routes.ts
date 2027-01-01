@@ -1,4 +1,4 @@
-import { ALL_GAMES, AUGMENT_ROUNDS, CHAT_APP_NAME, isRound, type ChatAppId } from '../src/capture/api';
+import { ALL_GAMES, AUGMENT_ROUNDS, CHAT_APP_NAME, isRound, KEEP, type ChatAppId } from '../src/capture/api';
 import type { Apps } from './apps';
 import type { Chats } from './chat';
 import type { CaptureService } from './service';
@@ -12,6 +12,19 @@ export interface Capture {
   store: RecordingStore;
   apps: Apps;
   chats: Chats;
+}
+
+/** Stops whatever the coach is doing with a game. */
+async function quiet(chats: Chats, id: string): Promise<void> {
+  await chats.halt(id);
+  await chats.fights.halt(id);
+  await chats.guided.halt(id);
+}
+
+/** A game with its video, pictures, conversations and reviews. */
+export async function eraseGame({ service, chats }: Pick<Capture, 'service' | 'chats'>, id: string): Promise<boolean> {
+  await quiet(chats, id);
+  return chats.guided.clear(id, () => service.remove(id));
 }
 
 const MAX_LESSON = 300;
@@ -59,6 +72,7 @@ export async function route(
           autoRecord: typeof b.autoRecord === 'boolean' ? b.autoRecord : undefined,
           monitor: typeof b.monitor === 'number' ? b.monitor : undefined,
           keepVideos: typeof b.keepVideos === 'number' || b.keepVideos === null ? b.keepVideos : undefined,
+          older: KEEP.find((k) => k === b.older),
           patch: typeof b.patch === 'string' && typeof b.start === 'number' ? { patch: b.patch.trim(), start: b.start } : undefined,
         }));
       }
@@ -131,7 +145,10 @@ export async function route(
         return picture ? ok(picture) : { status: 503, json: { error: 'No picture of this moment right now.' } };
       }
       if (method === 'POST' && parts[3] === 'pictures') {
-        await service.keepPictures(id);
+        if ((await body()).keep === 'stats') {
+          await quiet(chats, id);
+          await service.keepStats(id);
+        } else await service.keepPictures(id);
         return ok(store.get(id));
       }
       if (method === 'POST' && parts[3] === 'keep') return ok(service.setKeepVideo(id, (await body()).keep === true));
@@ -207,9 +224,7 @@ export async function route(
       }
       if (parts[3] === 'chat') { const answer = await chat(id, parts[4]); if (answer) return answer; }
       if (method === 'DELETE' && !parts[3]) {
-        await chats.halt(id);
-        await chats.fights.halt(id);
-        return ok({ removed: await chats.guided.clear(id, () => service.remove(id)) });
+        return ok({ removed: await eraseGame({ service, chats }, id) });
       }
     }
     return { status: 404, json: { error: 'Not found.' } };

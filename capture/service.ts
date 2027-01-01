@@ -1,8 +1,9 @@
 import { EventEmitter } from 'node:events';
-import { existsSync, readFileSync, rmSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { overdue } from '../src/capture/overdue';
 import { calendar, isPatch, patchAt } from '../src/capture/patches';
-import { READ_LATE, READER_VERSION, type CaptureState, type Encoder, type Filmstrip, type LinkedMatch, type PatchStart, type Phase, type ReadUnits, type RosterUnit, type TestResult, type Timeline } from '../src/capture/api';
+import { READ_LATE, READER_VERSION, type CaptureState, type Encoder, type Filmstrip, type Keep, type LinkedMatch, type PatchStart, type Phase, type ReadUnits, type RosterUnit, type TestResult, type Timeline } from '../src/capture/api';
 import type { Recording, RecordOptions } from './ffmpeg';
 import { lookOf, nameRecording, readOf, settle, typical } from './names';
 import { pictureAt, stillSeconds } from './stills';
@@ -20,6 +21,8 @@ export interface CaptureSettings {
   encoder?: Encoder;
   /** How many of the newest games keep their video. Missing: all of them. */
   keepVideos?: number;
+  /** What stays of the others. Missing: pictures. */
+  older?: Keep;
   /** The patches the player entered. */
   patches?: PatchStart[];
 }
@@ -109,14 +112,10 @@ export class CaptureService extends EventEmitter {
   private timers: NodeJS.Timeout[] = [];
   private readonly now: () => number;
 
-  constructor(private readonly store: RecordingStore, private readonly deps: CaptureDeps, private readonly settingsFile?: string) {
+  constructor(private readonly store: RecordingStore, private readonly deps: CaptureDeps) {
     super();
     this.now = deps.now ?? Date.now;
-    if (settingsFile && existsSync(settingsFile)) {
-      try {
-        this.settings = { ...this.settings, ...JSON.parse(readFileSync(settingsFile, 'utf8')) };
-      } catch { /* a broken settings file falls back to defaults */ }
-    }
+    this.settings = { ...this.settings, ...store.settings() };
   }
 
   /** Checks ffmpeg and the encoder, recovers recordings interrupted by a crash, then starts watching. */
@@ -249,24 +248,50 @@ export class CaptureService extends EventEmitter {
     }
   }
 
-  /** The games whose videos the player no longer wants to keep: older than the newest few, read, and not set aside. */
-  private overdue(keep = this.settings.keepVideos): RecordingMeta[] {
-    if (keep === undefined) return [];
-    return this.store.list().filter((m) => m.match || m.read?.status === 'done').slice(keep)
-      .filter((m) => !m.videoGone && !m.keepVideo && m.read?.status === 'done' && m.read.version === READER_VERSION);
+  /** Deletes the video and every picture, and keeps what was read, said and written. */
+  async keepStats(id: string): Promise<void> {
+    const busy = this.busyWith(id);
+    if (busy) throw new Error(busy);
+    const meta = this.store.get(id);
+    if (!meta || meta.noPictures) return;
+    if (meta.read?.status !== 'done') throw new Error('Read this video first. Without that, nothing but the final board would be left of the game.');
+    await this.cancelStrip(id);
+    for (const abort of this.pictures) abort.abort();
+    this.store.dropVideo(id, false);
+    this.changed();
   }
 
-  /** Turns one old video after the other into pictures, if the player asked for that. */
+  private async cancelStrip(id: string): Promise<void> {
+    const strip = this.strips.get(id);
+    strip?.abort.abort();
+    await strip?.job.catch(() => {});
+  }
+
+  /** The games the player no longer wants to keep whole: older than the newest few, read, and not set aside. */
+  private overdue(keep = this.settings.keepVideos): RecordingMeta[] {
+    if (keep === undefined) return [];
+    return overdue(this.store.list(), keep, this.settings.older);
+  }
+
+  /** Makes room one old game after the other, if the player asked for that. */
   private async makeRoom(): Promise<void> {
     if (this.reading || this.testing) return;
     for (const { id } of this.overdue()) {
       if (this.stuck.has(id)) continue;
       if (!this.overdue().some((m) => m.id === id)) continue;
       if (this.reading || this.busyWith(id)) return;
-      try { await this.keepPictures(id, true); }
+      const older = this.settings.older;
+      try {
+        if (older === 'nothing') { await this.erase(id); continue; }
+        if (older === 'stats') { await this.keepStats(id); continue; }
+        await this.keepPictures(id, true);
+      }
       catch { if (!this.gameRunning) this.stuck.add(id); }
     }
   }
+
+  /** Deletes a game along with its conversations. Whoever holds those replaces this. */
+  erase: (id: string) => Promise<unknown> = async (id) => this.remove(id);
 
   setKeepVideo(id: string, keep: boolean): RecordingMeta | undefined {
     const meta = this.store.get(id);
@@ -282,6 +307,7 @@ export class CaptureService extends EventEmitter {
     const meta = this.store.get(id);
     const from = meta && pictureAt(this.store, meta, second);
     if (!from) return undefined;
+    if (meta.noPictures) return undefined;
     if (meta.videoGone) return { picture: `data:image/jpeg;base64,${readFileSync(from.file).toString('base64')}`, second: from.shown };
     if (this.current || this.testing) return undefined;
     await this.noGame();
@@ -663,7 +689,7 @@ export class CaptureService extends EventEmitter {
     } finally { this.pictures.delete(abort); }
   }
 
-  async updateSettings(update: Partial<Pick<CaptureSettings, 'riotId' | 'autoRecord' | 'monitor'>> & { /** Null: keep every video. */ keepVideos?: number | null; /** A patch the player knows the start of. */ patch?: PatchStart }): Promise<CaptureState> {
+  async updateSettings(update: Partial<Pick<CaptureSettings, 'riotId' | 'autoRecord' | 'monitor'>> & { /** Null: keep every video. */ keepVideos?: number | null; older?: Keep; /** A patch the player knows the start of. */ patch?: PatchStart }): Promise<CaptureState> {
     if (update.riotId !== undefined) {
       const riotId = update.riotId.trim();
       if (!riotId) {
@@ -684,6 +710,7 @@ export class CaptureService extends EventEmitter {
     if (update.keepVideos !== undefined) {
       if (update.keepVideos !== null && (!Number.isInteger(update.keepVideos) || update.keepVideos < 1)) throw new Error('Keep the videos of at least one game.');
       this.settings.keepVideos = update.keepVideos ?? undefined;
+      this.settings.older = update.older;
       // Changing it back stops the one under way.
       if (this.keeping?.auto && !this.overdue().some((m) => m.id === this.keeping?.id)) this.keeping.abort.abort();
     }
@@ -755,9 +782,7 @@ export class CaptureService extends EventEmitter {
   }
 
   private persist(): void {
-    if (!this.settingsFile) return;
-    mkdirSync(path.dirname(this.settingsFile), { recursive: true });
-    writeFileSync(this.settingsFile, JSON.stringify(this.settings, null, 2));
+    this.store.saveSettings(this.settings);
   }
 
   private changed(_?: unknown): void {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CaptureSnapshot } from './api';
+import { READER_VERSION, type CaptureSnapshot } from './api';
 import { CaptureView } from './CaptureView';
 
 const onOpenFilm = vi.fn();
@@ -90,11 +90,34 @@ describe('Capture tab', () => {
     expect(copy.mock.calls[0][0]).toContain('Finished 2nd at level 9');
     expect(copy.mock.calls[0][0]).not.toMatch(/NA1_9|a\.mp4/);
 
-    const [del] = screen.getAllByRole('button', { name: 'Delete recording' });
-    fireEvent.click(del);
+    // A game that was not read has nothing to keep but itself.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Free up space' })[0]);
+    expect(screen.getAllByRole('radio')).toHaveLength(1);
     expect(fetchMock).not.toHaveBeenCalledWith('/api/recordings/a', expect.anything());
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete the whole game' }));
     await act(async () => {});
     expect(fetchMock).toHaveBeenCalledWith('/api/recordings/a', expect.objectContaining({ method: 'DELETE' }));
+  });
+
+  it('asks what should stay of one game, or of all the older ones', async () => {
+    const read = { status: 'done' as const, version: READER_VERSION };
+    const game = (n: number, more = {}) => ({ id: `g${n}`, file: `g${n}.mp4`, startedAt: -n, endedAt: 1, encoder: 'libx264' as const, monitor: 0, trigger: 'auto' as const, status: 'linked' as const, bytes: 2e9, read, ...more });
+    render(<CaptureView onOpenFilm={onOpenFilm} />);
+    FakeSource.last!.push(snapshot({ storage: { videos: 12, bytes: 24e9, free: 1e11, fits: 50 } }, [game(0), ...Array.from({ length: 12 }, (_, n) => game(n + 1, n === 10 ? { keepVideo: true } : n === 11 ? { videoGone: true } : {}))]));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Free up space' })[0]);
+    fireEvent.click(screen.getByRole('radio', { name: /Keep only the stats/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete video, keep stats' }));
+    await act(async () => {});
+    const body = (method: string) => JSON.parse(fetchMock.mock.calls.find(([, init]) => init?.method === method)![1].body);
+    expect(body('POST')).toEqual({ keep: 'stats' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Newest 10' }));
+    // The starred one stays, and the one without a video has no more to lose but itself.
+    expect(screen.getByText(/1 video will be deleted/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: /Delete the whole game/ }));
+    expect(screen.getByText(/2 games will be deleted, which frees about 2.0 GB/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete all but the newest 10' }));
+    await act(async () => {});
+    expect(body('PUT')).toEqual({ keepVideos: 10, older: 'nothing' });
   });
 });

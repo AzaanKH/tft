@@ -271,7 +271,7 @@ Press **Your last games** at the top of Match report once two games have been re
 - **Gold:** what you had left going into each fight, after spending. Only gold from level 8 on is counted as kept, as saving before that is for your rolls.
 - **Level:** where you were ahead of or behind the middle player still in.
 
-Press **Review with AI** there to talk about it, through Claude Code or Codex like the review of a single game. The AI gets the same four sentences and every fight behind them, and can look into any of the videos. Rounds in its answers are buttons that open that game in Film room. When you come back, the conversation is where you left it. It is kept in `recordings/games.chat.json`, apart from the conversations about single games, and stays when you delete a recording. **Start over** deletes it.
+Press **Review with AI** there to talk about it, through Claude Code or Codex like the review of a single game. The AI gets the same four sentences and every fight behind them, and can look into any of the videos. Rounds in its answers are buttons that open that game in Film room. When you come back, the conversation is where you left it. It is saved apart from the conversations about single games, and stays when you delete a recording. **Start over** deletes it.
 
 If one game makes up most of a count, the sentence says so. A few games can't show why something happens or what it cost you: that is a question to take to the video. In your next game, pick one of the four and try to change only that.
 
@@ -281,7 +281,7 @@ Press **Hide what’s next** below the video to rethink a game without knowing h
 
 - The game stops one second into a round, when the board and shop are visible, or right at the start if you had already spent gold by then. Everything later is left out: health, gold, events, frames, the lobby, your final board, your finish, the length of the game and the results in the recording list.
 - Write what you would do, then press **Reveal**. That shows only this round. **Next round** goes on to the next question. The video also stops there by itself.
-- What you wrote stays with its round, in `recordings/<time>.notes.json`, and is deleted with the recording. Hexline shows it beside what happened and does not say whether it was right. If your saved notes can't be opened, there is no box to write in until they can, so an old note is never written over. One line under the video says so until they open, also with nothing hidden, because a review leaves them out. **Why?** says which file it is and what you can do. If a note can't be saved, that line says so, and Hexline tries again with the next one and when you leave the page. **Try again** does both at once.
+- What you wrote stays with its round, in Hexline's database, and is deleted with the game. Hexline shows it beside what happened and does not say whether it was right. If your saved notes can't be opened, there is no box to write in until they can, so an old note is never written over. One line under the video says so until they open, also with nothing hidden, because a review leaves them out. **Why?** says which file it is and what you can do. If a note can't be saved, that line says so, and Hexline tries again with the next one and when you leave the page. **Try again** does both at once.
 - A game opens at 2-1. To start elsewhere, pick a round in the **Round** list and confirm, because skipping ahead shows the rounds before it. The list has every round a game could have, so it does not tell how long yours was.
 - **Hide again** hides a round you already revealed, and everything after it.
 - **Review with AI** and **Copy request** include what you wrote, marked as your reasoning, and ask the AI not to give away anything that is still hidden. The AI can read the whole game, so this relies on it following that request. Earlier talk about the game stays covered until you ask for it, and so does what you write while it is open. A message you were writing is put aside when you hide a round it could mention, and comes back once that round is revealed.
@@ -290,9 +290,9 @@ Open **Events** below the video and press **Review … with AI**. The chat runs 
 
 - Each message is sent with the moment the video is at, so “here” means what you are looking at.
 - Times in the answers move the video. **Looked at** lists the frames the AI opened.
-- When you have agreed on something for your next games, the AI offers it as a lesson. **Save lesson** keeps it, and every later review sees your lessons, in Film room or through any connected app. They are in `recordings/lessons.json`.
-- The conversation is kept beside the recording as `<time>.chat.json` and is deleted with it. **Start over** deletes it sooner. Claude Code or Codex also keeps its own copy, as it does for every conversation.
-- If another program is using that file when an answer is done, the answer stays on screen marked as not saved, and Hexline keeps trying. Leave Hexline open until the mark is gone.
+- When you have agreed on something for your next games, the AI offers it as a lesson. **Save lesson** keeps it, and every later review sees your lessons, in Film room or through any connected app.
+- The conversation is saved with the game in Hexline's database on this computer and is deleted with the game. **Start over** deletes it sooner. Claude Code or Codex also keeps its own copy, as it does for every conversation.
+- If another program is using the database when an answer is done, the answer stays on screen marked as not saved, and Hexline keeps trying. Leave Hexline open until the mark is gone.
 - Chat is closed while the game is running.
 
 For each answer Hexline starts the app's own command (`claude -p` or `codex exec`) with only the coach's read-only tools: no shell, files, web or connectors of yours. If the app reports any other tool, Hexline stops it. The Riot and Overwolf keys are left out of what it is given.

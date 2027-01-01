@@ -1,6 +1,7 @@
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { closeAll } from './db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ReadUnits, RosterUnit, Timeline } from '../src/capture/api';
 import { route, type Capture } from './routes';
@@ -24,7 +25,7 @@ const units: ReadUnits = {
 
 describe('units in a recording', () => {
   const dirs: string[] = [];
-  afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
+  afterEach(() => { closeAll(); for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
   async function setup(read: Timeline & { units?: ReadUnits; noUnits?: string } = { ...timeline, units }, deps: Partial<CaptureDeps> = {}) {
     const dir = mkdtempSync(path.join(os.tmpdir(), 'hexline-units-'));
@@ -77,7 +78,7 @@ describe('units in a recording', () => {
     await t.add(ID);
     expect(await t.names()).toEqual(['Annie', undefined]);
     t.service.remove(ID);
-    expect(existsSync(path.join(t.dir, `${ID}.units.json`))).toBe(false);
+    expect(t.store.units(ID)).toBeUndefined();
     expect(t.store.named()).toHaveLength(1);
   });
 
@@ -168,14 +169,14 @@ describe('units in a recording', () => {
     expect(t.store.named().filter((n) => n.not)).toEqual([]);
   });
 
-  it('refuse what cannot be, and leave a damaged file of names alone', async () => {
+  it('refuse what cannot be, and leave damaged names alone', async () => {
     const t = await setup();
     for (const body of [{ round: '2-1', hex: 9, name: 'Annie' }, { round: '../x', hex: 3, name: 'Annie' }, { round: '2-1', name: 'Annie' }, { round: '2-1', hex: 3, name: 'x'.repeat(41) }, { round: '2-1', hex: 3 }, { round: '2-1', hex: 3, not: '' }, { round: '2-1', hex: 3, name: 'Annie', not: 'Vi' }]) {
       expect((await t.api('POST', `${ID}/units`, body)).status).toBe(400);
     }
-    writeFileSync(path.join(t.dir, 'named-units.json'), '[{"name":');
+    t.store.saveOwn('named-units', '', [{ name: 5 }]);
     const answer = await t.api('POST', `${ID}/units`, { round: '2-1', hex: 3, name: 'Annie' });
-    expect([answer.status, answer.json.error]).toEqual([400, expect.stringContaining('left the file as it is')]);
+    expect([answer.status, answer.json.error]).toEqual([400, expect.stringContaining('left it as it is')]);
   });
 
   it('are missing for a game read before, or too small to read', async () => {

@@ -1,6 +1,8 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { closeAll, DB_FILE } from './db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { recordArgs, type Recording, type RecordOptions } from './ffmpeg';
 import { READER_VERSION, type Filmstrip, type Timeline } from '../src/capture/api';
@@ -87,7 +89,7 @@ describe('server guard', () => {
 
 describe('CaptureService', () => {
   const dirs: string[] = [];
-  afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
+  afterEach(() => { closeAll(); for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
   const match: LinkedMatch = {
     matchId: 'NA1_1', queueId: 1100, ranked: true, start: 0, end: 1, placement: 3, level: 8, lastRound: 30, units: [], traits: [],
@@ -98,8 +100,6 @@ describe('CaptureService', () => {
   function setup(overrides: Partial<CaptureDeps> = {}, settings: object = { puuid: 'p', riotId: 'Me#NA1' }) {
     const dir = mkdtempSync(path.join(os.tmpdir(), 'hexline-capture-'));
     dirs.push(dir);
-    const settingsFile = path.join(dir, 'settings.json');
-    writeFileSync(settingsFile, JSON.stringify({ encoder: 'h264_nvenc', ...settings }));
     let clock = 1_000_000;
     let game: number | undefined;
     const recorded: RecordOptions[] = [];
@@ -133,7 +133,8 @@ describe('CaptureService', () => {
       ...overrides,
     };
     const store = new RecordingStore(path.join(dir, 'rec'));
-    const service = new CaptureService(store, deps, settingsFile);
+    store.saveSettings({ encoder: 'h264_nvenc', ...settings });
+    const service = new CaptureService(store, deps);
     return {
       service, store, recorded, finds,
       setGame: (pid?: number) => { game = pid; },
@@ -146,10 +147,10 @@ describe('CaptureService', () => {
   const STRIP: Filmstrip = { every: 90, frames: ['data:image/jpeg;base64,AAAA'] };
   const settle = () => new Promise((r) => setTimeout(r, 0));
   /** Keeps the details of a recording from being written, as another program can. */
-  const block = (store: RecordingStore, id: string) => {
-    const staged = path.join(store.dir, `${id}.json.new`);
-    mkdirSync(staged);
-    return () => rmSync(staged, { recursive: true });
+  const block = (store: RecordingStore) => {
+    const other = new DatabaseSync(path.join(store.dir, DB_FILE));
+    other.exec('BEGIN IMMEDIATE');
+    return () => other.close();
   };
 
   async function replay(overrides: Partial<CaptureDeps>) {
@@ -366,7 +367,7 @@ describe('CaptureService', () => {
     await t.service.init();
     t.setGame(42);
     await t.service.poll();
-    const release = block(t.store, t.service.recordings()[0].id);
+    const release = block(t.store);
     t.setGame();
     await t.service.poll();
     expect(t.service.state().phase).toBe('watching');
@@ -386,18 +387,21 @@ describe('CaptureService', () => {
     const t = setup({}, { autoRecord: false });
     await t.service.init();
     const { id } = await t.service.start();
-    const release = block(t.store, id);
+    const release = block(t.store);
     await t.service.stop();
     expect(t.store.get(id)).toMatchObject({ file: `${id}.mp4` });
+    release();
     t.service.startReading(id);
     await vi.waitFor(() => expect(t.service.recordings()[0].read?.status).toBe('done'));
-    release();
     await t.service.close();
     expect(new RecordingStore(t.store.dir).get(id)).toMatchObject({ file: `${id}.mp4`, read: { status: 'done' } });
-    block(t.store, id);
+    const again = block(t.store);
     t.store.save({ ...t.store.get(id)!, thumbnail: `${id}.jpg` });
+    expect(() => t.service.remove(id)).toThrow(/Another program is using/);
+    expect(existsSync(t.store.pathOf(`${id}.mp4`))).toBe(true);
+    again();
     expect(t.service.remove(id)).toBe(true);
-    expect([t.service.recordings(), readdirSync(t.store.dir)]).toEqual([[], [`${id}.json.new`]]);
+    expect([t.service.recordings(), readdirSync(t.store.dir)]).toEqual([[], [DB_FILE]]);
   });
 
   it('neither deletes a recording nor closes while it is being saved', async () => {

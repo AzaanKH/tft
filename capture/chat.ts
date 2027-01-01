@@ -111,7 +111,6 @@ const RETRY_MS = 2_000;
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export interface ChatOptions {
-  guideDir?: string;
   reference?: () => ReturnType<typeof rankedReference> | undefined;
   store: RecordingStore;
   coach: () => Promise<Server>;
@@ -126,8 +125,8 @@ export interface ChatOptions {
  * signed in on this computer. Hexline keeps the text; the app keeps its own copy
  * with the frames it saw, and continues that one while it exists.
  */
-export function createChats({ store, coach, gameRunning, guideDir, reference, env = chatEnv(process.env), run = runWith(env, os.homedir()), start = startWith(env) }: ChatOptions) {
-  const guided = createGuided({ store, coach, gameRunning, start, guideDir, reference });
+export function createChats({ store, coach, gameRunning, reference, env = chatEnv(process.env), run = runWith(env, os.homedir()), start = startWith(env) }: ChatOptions) {
+  const guided = createGuided({ store, coach, gameRunning, start, reference });
   const fights = createFights({ store, coach, gameRunning, start, reference });
   const live = new Map<string, Live>();
   const problems = new Map<string, string>();
@@ -223,7 +222,10 @@ export function createChats({ store, coach, gameRunning, guideDir, reference, en
     }
 
     // Deleted while it was answering.
-    if (!exists(id)) return;
+    // A game that cannot be looked up right now is not a deleted one.
+    let gone = false;
+    try { gone = !exists(id); } catch { /* the answer waits below */ }
+    if (gone) return;
     if (error && known && !reply.stopped && !foreign && LOST_SESSION.test(error)) return answer(id, reply, { messages });
     const name = CHAT_APP_NAME[reply.app];
     if (foreign) error = `Hexline stopped ${name} because it had a tool besides Hexline's own (${foreign}). Update Hexline, or use the other app.`;

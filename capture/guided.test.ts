@@ -1,6 +1,8 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { closeAll, DB_FILE } from './db';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { guidedServer } from '../coach/guided';
@@ -35,7 +37,7 @@ beforeEach(() => {
   store.save({ id, file: id + '.mp4', startedAt: 1, endedAt: 60000, monitor: 1, encoder: 'libx264', trigger: 'manual', status: 'unmatched', read: { status: 'done' } });
   store.saveTimeline(id, t);
 });
-afterEach(() => { reference = undefined; rmSync(dir, { recursive: true, force: true }); });
+afterEach(() => { reference = undefined; closeAll(); rmSync(dir, { recursive: true, force: true }); });
 
 type Request = 'plan' | 'call' | 'compare' | 'footage' | 'reply' | 'trace' | 'items';
 /** What a request asks for, by a field only its answer has. */
@@ -118,15 +120,15 @@ it('pauses at a newly visible 4-2 shop and never advances into spending or comba
 });
 
 it('keeps an AI result in memory through a locked checkpoint and retries only the write', async () => {
-  const root = path.join(dir, 'data', 'guided');
-  const temporary = () => path.join(root, readdirSync(root)[0], id + '.json.new');
+  let other: DatabaseSync | undefined;
+  const lock = () => { other = new DatabaseSync(path.join(store.dir, DB_FILE)); other.exec('BEGIN IMMEDIATE'); };
   const { calls, run, guided } = setup({ indices: [0] }, {
-    options: call.options, get question() { mkdirSync(temporary()); return call.question; },
+    options: call.options, get question() { lock(); return call.question; },
   });
   const interrupted = await run(begin);
   expect(interrupted.unsaved).toBe(true);
   expect(interrupted.guide?.steps[0].call).toEqual(call);
-  rmSync(temporary(), { recursive: true });
+  other!.close();
   expect(guided.get(id).unsaved).toBe(false);
   expect(setup().guided.get(id).guide?.steps[0].call).toEqual(call);
   expect(calls).toHaveLength(2);

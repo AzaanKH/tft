@@ -65,9 +65,9 @@ function Fight({ game, fight, state, error, data, onLook, onWatch }: { game: Rec
     fight.level !== undefined && fight.lobbyLevel !== undefined && fight.level !== fight.lobbyLevel && `level ${fight.level}, the lobby ${fight.lobbyLevel}`,
   ].filter((f) => typeof f === 'string');
   return <div className="fight">
-    <button type="button" className="fight-picture" aria-label={`Watch the fight in ${fight.stage}`} onClick={() => onWatch(Math.max(0, fight.at - 2))}>
-      {picture ? <img src={picture} alt={`Both boards in ${fight.stage}`} /> : <span>{picture === null ? 'No picture right now' : 'Opening the fight…'}</span>}
-      <i><Play size={16} fill="currentColor" /></i>
+    <button type="button" className="fight-picture" aria-label={`${game.videoGone ? 'Open' : 'Watch'} the fight in ${fight.stage}`} onClick={() => onWatch(Math.max(0, fight.at - 2))}>
+      {picture ? <img src={picture} alt={`Both boards in ${fight.stage}`} /> : <span>{game.noPictures ? 'No pictures were kept' : picture === null ? 'No picture right now' : 'Opening the fight…'}</span>}
+      {!game.videoGone && <i><Play size={16} fill="currentColor" /></i>}
     </button>
     <div>
       {review ? <>
@@ -83,14 +83,15 @@ function Fight({ game, fight, state, error, data, onLook, onWatch }: { game: Rec
       </> : <>
         <h3>{fight.lost} health lost, {fight.left > 0 ? `${fight.left} left` : 'knocked out'}</h3>
         {looking ? <p role="status"><LoaderCircle size={15} className="fight-spin" /> The coach is looking at this fight…</p>
+          : game.noPictures ? <p>You kept only the stats of this game, so the coach can’t look at the fight.</p>
           : <p>Hexline knows your side. The coach can look at the frames and say who beat you, and what decided it.</p>}
       </>}
       {facts.length > 0 && <p className="fight-facts"><strong>Going in, you had</strong> {facts.join('; ')}.</p>}
       {problem && !looking && <p role="alert">{problem}</p>}
       <div className="fight-actions">
-        {!looking && <button type="button" className={review ? 'button' : 'button button--primary'} disabled={Boolean(state?.looking)} onClick={onLook}>{review ? 'Look again' : 'Find out why'}</button>}
+        {!looking && !game.noPictures && <button type="button" className={review ? 'button' : 'button button--primary'} disabled={Boolean(state?.looking)} onClick={onLook}>{review ? 'Look again' : 'Find out why'}</button>}
         <button type="button" className="button" onClick={() => onWatch(fight.at, `Let's go over round ${fight.stage}. `)}><MessageSquare size={14} /> Talk about it</button>
-        {!review && !looking && <small>Sends five frames and this game’s readings to your AI app. One request, or up to three once you have corrected the coach.</small>}
+        {!review && !looking && !game.noPictures && <small>Sends five frames and this game’s readings to your AI app. One request, or up to three once you have corrected the coach.</small>}
       </div>
     </div>
   </div>;

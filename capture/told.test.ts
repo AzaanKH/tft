@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { closeAll } from './db';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { READER_VERSION, type Correction, type Timeline } from '../src/capture/api';
 import { fightSeconds } from '../src/report/fights';
@@ -31,7 +32,7 @@ beforeEach(() => {
   store.save({ id, file: `${id}.mp4`, startedAt: 1, endedAt: 130_000, monitor: 0, encoder: 'libx264', trigger: 'auto', status: 'linked', read: { status: 'done', version: READER_VERSION } });
   store.saveTimeline(id, t);
 });
-afterEach(() => { vi.useRealTimers(); rmSync(dir, { recursive: true, force: true }); });
+afterEach(() => { vi.useRealTimers(); closeAll(); rmSync(dir, { recursive: true, force: true }); });
 
 function chatsWith(...outputs: object[]) {
   const asked: { task: string; evidence: Record<string, unknown> }[] = [];
@@ -43,7 +44,7 @@ function chatsWith(...outputs: object[]) {
   };
   return { asked, chats: createChats({ store, start, gameRunning: () => false, coach: async () => ({ command: 'node', args: [] }) }) };
 }
-const call = (capture: Partial<Capture>, method: string, url: string, body = {}) => route({ store, ...capture } as Capture, method, `/api/${url}`, async () => body);
+const call = (capture: Partial<Capture>, method: string, url: string, body = {}) => route({ store, ...capture } as Capture, method, `/api/${url}`, async () => body) as Promise<{ status: number; json: unknown }>;
 
 it('looks at a lost fight once, and keeps what the coach saw', async () => {
   const { asked, chats } = chatsWith(verdict);
@@ -100,6 +101,14 @@ it('looks at a fight only until the winner’s animation covers the screen', () 
   expect(ends([[10, 60], [45, null], [47, 60], [62, 46]])).toBe(61);
 });
 
+it('keeps pictures all through planning, and one of every shop', () => {
+  const shop = (at: number) => ({ at, cards: ['Lux'], bought: [] });
+  const kept = stillSeconds({ ...t, shops: [shop(20.5), shop(21), shop(110.3)] });
+  expect(kept).toEqual(expect.arrayContaining([20.7, 21.2, 110.5]));
+  const planning = kept.filter((s) => s >= 10 && s <= 40);
+  expect(Math.max(...planning.slice(1).map((s, i) => s - planning[i]))).toBeLessThanOrEqual(3);
+});
+
 it('opens a kept picture with the real ffmpeg, for the coach', async (test) => {
   if (spawnSync(ffmpegPath(), ['-version']).status !== 0) return test.skip();
   const file = path.join(dir, 'still.jpg');
@@ -137,6 +146,40 @@ it('deletes a video only once every picture of the game is there', async () => {
   expect(s.state().storage).toMatchObject({ videos: 0, bytes: 0 });
   s.remove(id);
   expect(existsSync(path.dirname(store.stillFile(id, 43)))).toBe(false);
+});
+
+it('can keep only the stats, or nothing at all', async () => {
+  const file = video();
+  const { s } = service();
+  const { asked, chats } = chatsWith();
+  const capture = { service: s, chats };
+  await s.keepPictures(id);
+  store.saveNote(id, '4-1', 'Roll.');
+  expect((await call(capture, 'POST', `recordings/${id}/pictures`, { keep: 'stats' })).status).toBe(200);
+  expect([existsSync(file), store.stills(id), store.get(id)?.noPictures]).toEqual([false, [], true]);
+  expect([store.timeline(id), store.notes(id)]).toEqual([t, { '4-1': 'Roll.' }]);
+  expect(await s.picture(id, 43)).toBeUndefined();
+  // Without pictures there is nothing to send to the coach.
+  expect((await call(capture, 'POST', `recordings/${id}/fights`, { app: 'claude-code', round: '4-1' })).json).toEqual({ error: expect.stringContaining('without its pictures') });
+  expect((await call(capture, 'POST', `recordings/${id}/guided`, { type: 'start', app: 'claude-code' })).json).toEqual({ error: expect.stringContaining('without its pictures') });
+  expect(asked).toEqual([]);
+  expect((await call(capture, 'DELETE', `recordings/${id}`)).json).toEqual({ removed: true });
+  expect([store.list(), store.timeline(id), store.notes(id)]).toEqual([[], undefined, {}]);
+});
+
+it.each(['stats', 'nothing'] as const)('makes room with the older games as chosen: %s', async (older) => {
+  const ids = ['2026-12-28_00-00-00', '2026-12-27_00-00-00', '2026-12-26_00-00-00'];
+  for (const [i, other] of ids.entries()) {
+    store.save({ ...store.get(id)!, id: other, file: `${other}.mp4`, startedAt: -i, ...(i === 1 ? { keepVideo: true as const } : {}) });
+    store.saveTimeline(other, t);
+  }
+  [id, ...ids].map(video);
+  const { s } = service();
+  await s.updateSettings({ autoRecord: false });
+  await s.updateSettings({ keepVideos: 1, older });
+  const whole = [id, ids[1]];
+  await vi.waitFor(() => expect(store.list().filter((g) => !g.noPictures).map((g) => g.id)).toEqual(whole));
+  expect(store.list()).toHaveLength(older === 'nothing' ? 2 : 4);
 });
 
 it('stops for a game, and leaves the video alone', async () => {

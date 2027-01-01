@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { clientFromEnv } from '../kb/riotClient';
 import { createApps } from './apps';
@@ -11,7 +12,8 @@ import { loadItems, type ItemArt } from './reader/items';
 import { loadChampions, type ChampionArt } from './reader/panel';
 import { readTimeline } from './reader/read';
 import { STILL } from './stills';
-import type { Capture } from './routes';
+import { importFiles } from './importFiles';
+import { eraseGame, type Capture } from './routes';
 import { CaptureService, type Linker } from './service';
 import { RecordingStore } from './store';
 
@@ -48,7 +50,12 @@ export async function createCapture(root: string, recordingsDir = path.join(root
   let items: ItemArt[] | undefined;
   let champions: ChampionArt[] | undefined;
   const data = path.join(root, 'public', 'data');
+  const usual = path.resolve(recordingsDir) === path.join(root, 'recordings');
+  // Two capture libraries could have different games with the same timestamp, so each had its own reviews.
+  const guided = path.join(root, 'data', 'guided', ...(usual ? [] : [createHash('sha256').update(path.resolve(recordingsDir)).digest('hex')]));
+  importFiles(recordingsDir, guided, { file: path.join(root, 'data', 'capture-settings.json'), shared: !usual });
   const store = new RecordingStore(recordingsDir);
+  store.check();
   const service = new CaptureService(store, {
     findGame: createGameFinder(),
     record: startRecording,
@@ -65,9 +72,10 @@ export async function createCapture(root: string, recordingsDir = path.join(root
     still: (video, second, signal) => still(video, second, STILL, signal),
     linker,
     linkerProblem,
-  }, path.join(root, 'data', 'capture-settings.json'));
+  });
   const apps = createApps(root);
   const chats = createChats({ store, coach: apps.server, gameRunning: () => service.state().gameRunning,
-    guideDir: path.join(root, 'data', 'guided'), reference: referenceFrom(data) });
+    reference: referenceFrom(data) });
+  service.erase = (id) => eraseGame({ service, chats }, id);
   return { service, store, apps, chats };
 }

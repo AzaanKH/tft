@@ -110,3 +110,10 @@
 .cap-patch p { max-width: 74ch; font-size: 15px; line-height: 1.5; }
 .cap-patch form { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; font-size: 15px; }
 .cap-patch input { margin-left: 6px; padding: 7px 10px; border: 1px solid var(--edge); border-radius: 10px; }
+.cap-keep { display: grid; flex-basis: 100%; gap: 4px; margin: 0; padding: 0; border: 0; }
+.cap-keep legend { margin-bottom: 6px; padding: 0; font-size: 16px; font-weight: 650; }
+.cap-keep label { display: flex; gap: 12px; padding: 9px 12px; border-radius: 12px; cursor: pointer; }
+.cap-keep label:has(:checked) { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.cap-keep input { flex: none; width: 17px; height: 17px; margin: 3px 0 0; accent-color: var(--ink); }
+.cap-keep span { max-width: 74ch; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.cap-keep strong { display: block; color: var(--ink); font-size: 15px; }

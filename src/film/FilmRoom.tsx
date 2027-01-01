@@ -255,7 +255,7 @@ function Film({ game, timeline, start, busy, hide, onHide, onEnded, onGuide }: G
       <YourBoard round={round} units={units} data={data} onSeek={seek} onName={() => show('units')} />
       <RoundFacts round={round} asked={asked} finish={match && ordinal(match.placement)} />
       <section className="film-video" aria-label="Recording">
-        {game.videoGone ? <div className="film-stills"><Stills id={game.id} second={time} /></div> : <video ref={video} data-covered={covered || undefined} src={`/api/recordings/${game.id}/video`} preload="metadata" controls={fullscreen && !cut} onClick={fullscreen && !cut ? undefined : togglePlay}
+        {game.videoGone ? <div className="film-stills">{game.noPictures ? <p>You kept only the stats of this game. Its rounds, shops and units are all here.</p> : <Stills id={game.id} second={time} />}</div> : <video ref={video} data-covered={covered || undefined} src={`/api/recordings/${game.id}/video`} preload="metadata" controls={fullscreen && !cut} onClick={fullscreen && !cut ? undefined : togglePlay}
           onLoadedMetadata={(e) => {
             const player = e.currentTarget;
             if (Number.isFinite(player.duration) && player.duration > 0) setDuration(player.duration);

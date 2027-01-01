@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { BACKUP_FILE, BEFORE, fileOf, Saved, type Kind } from './db';
 import { ALL_GAMES, areNotes, CHAT_APP_NAME, type ChatAppId, type ChatMessage, type Correction, FIGHT_REASONS, type FightReview, type Filmstrip, type Focus, type GameFacts, type Lesson, type NamedUnit, type ReadUnits, type RecordingMeta, type RoundNotes, type Timeline } from '../src/capture/api';
 
 export type { RecordingMeta, RecordingStatus } from '../src/capture/api';
@@ -50,64 +51,61 @@ const roundsOf = (timeline?: Timeline) => timeline?.rounds.map((r) => `${r.stage
 const inUse = (error: unknown) => ['EBUSY', 'EPERM', 'EACCES'].includes((error as NodeJS.ErrnoException).code ?? '');
 const blocked = (file: string) => new Error(`Another program is using ${path.basename(file)} in your recordings folder.`);
 
-/** Reads something the player wrote. A file that cannot be read is not the same as none, or the next save would replace all of it. */
-export function readOwn<T>(file: string, what: string, valid: (x: unknown) => x is T): T | undefined {
-  if (!existsSync(file)) return undefined;
-  try {
-    const found: unknown = JSON.parse(readFileSync(file, 'utf8'));
-    if (valid(found)) return found;
-  } catch (error) {
-    if (inUse(error)) throw blocked(file);
-  }
-  throw new Error(`${what} could not be read, so Hexline left the file as it is. To start over, move ${path.basename(file)} out of ${path.basename(path.dirname(file))}.`);
-}
-const PAUSE = new Int32Array(new SharedArrayBuffer(4));
-/** In one step, so that whatever goes wrong the file is either as it was or complete. */
-export function writeOwn(file: string, content: object): void {
-  const next = `${file}.new`;
-  try {
-    writeFileSync(next, JSON.stringify(content, null, 2));
-    // Windows replaces no file that is open, and a virus scanner opens every new one for a moment.
-    for (let left = 10; ; left -= 1) {
-      try { return renameSync(next, file); }
-      catch (error) {
-        if (!left || !inUse(error)) throw error;
-        Atomics.wait(PAUSE, 0, 0, 20);
-      }
-    }
-  } catch (error) { throw inUse(error) ? blocked(file) : error; }
-}
-/** Along with what a save that failed left beside it. Nothing reads that, so it stops nothing. */
-export function removeOwn(file: string): void {
+/** A video or picture. Nothing happens when it is not there. */
+function removeFile(file: string): void {
   try { rmSync(file, { force: true }); }
   catch (error) { throw inUse(error) ? blocked(file) : error; }
-  try { rmSync(`${file}.new`, { force: true }); } catch { /* the next save writes over it */ }
 }
 
+/** Videos and pictures are files in the recordings folder. Everything else is in the database beside them. */
 export class RecordingStore {
   /** When each saved note was written. Only requests that cross need it, so it is not kept on disk. */
   private written = new Map<string, number>();
   /** Details of recordings that could not be written yet. Newer than what is on disk. */
   private pending = new Map<string, RecordingMeta>();
 
+  private readonly saved: Saved;
+  /** The games as they were read last, for the moment another program keeps the database to itself. */
+  private known: RecordingMeta[] = [];
+
   constructor(readonly dir: string) {
     mkdirSync(dir, { recursive: true });
+    this.saved = new Saved(dir);
   }
+
+  /** Once at the start, before anything is saved. Throws when the database is damaged. */
+  check(): void { this.saved.check(); }
+
+  close(): void { this.saved.close(); }
+
+  /** Reads something saved. What cannot be read is not the same as nothing, or the next save would replace all of it. */
+  own<T>(kind: Kind, game: string, what: string, valid: (x: unknown) => x is T): T | undefined {
+    const json = this.saved.read(kind, game);
+    if (json === undefined) return undefined;
+    try {
+      const found: unknown = JSON.parse(json);
+      if (valid(found)) return found;
+    } catch { /* not even JSON */ }
+    throw new Error(`${what} could not be read, so Hexline left it as it is.`);
+  }
+
+  saveOwn(kind: Kind, game: string, content: object): void { this.saved.write(kind, game, JSON.stringify(content)); }
+
+  removeOwn(kind: Kind, game: string): void { this.saved.remove(kind, game); }
 
   pathOf(file: string): string {
     return path.join(this.dir, path.basename(file));
   }
 
   has(id: string): boolean {
-    return this.pending.has(id) || ID.test(id) && existsSync(path.join(this.dir, `${id}.json`));
+    return this.pending.has(id) || ID.test(id) && this.saved.has('game', id);
   }
 
   /** Throws when there is one that cannot be read, which must not pass for a deleted one. */
   get(id: string): RecordingMeta | undefined {
-    if (!this.has(id)) return undefined;
     const pending = this.pending.get(id);
     if (pending) return { ...pending };
-    return readOwn(path.join(this.dir, `${id}.json`), 'This recording', (x): x is RecordingMeta => isObject(x));
+    return ID.test(id) ? this.own('game', id, 'This recording', (x): x is RecordingMeta => isObject(x)) : undefined;
   }
 
   /** Never fails: what cannot be written now counts already and waits for `flush`, so that the next game does not. */
@@ -123,60 +121,56 @@ export class RecordingStore {
   flush(): boolean {
     for (const [id, meta] of this.pending) {
       try {
-        writeOwn(path.join(this.dir, `${id}.json`), meta);
+        this.saveOwn('game', id, meta);
         this.pending.delete(id);
-      } catch { /* something has the file open, or the disk is full */ }
+      } catch { /* something has the database open, or the disk is full */ }
     }
     return !this.pending.size;
   }
 
   /** Newest first. */
   list(): RecordingMeta[] {
-    const ids = new Set([...readdirSync(this.dir).filter((name) => name.endsWith('.json')).map((name) => name.slice(0, -5)), ...this.pending.keys()]);
-    return [...ids]
-      .map((id) => { try { return this.get(id); } catch { return undefined; } })
-      .filter((meta): meta is RecordingMeta => Boolean(meta))
-      .sort((a, b) => b.startedAt - a.startedAt);
-  }
-
-  private timelineFile(id: string): string {
-    return path.join(this.dir, `${id}.timeline.json`);
+    let games: RecordingMeta[];
+    try {
+      games = this.saved.games().flatMap(({ game, json }): RecordingMeta[] => {
+        if (!ID.test(game) || this.pending.has(game)) return [];
+        try { const meta: unknown = JSON.parse(json); return isObject(meta) ? [meta as unknown as RecordingMeta] : []; } catch { return []; }
+      });
+      this.known = games;
+    } catch { games = structuredClone(this.known.filter((m) => !this.pending.has(m.id))); }
+    return [...games, ...[...this.pending.values()].map((m) => ({ ...m }))].sort((a, b) => b.startedAt - a.startedAt);
   }
 
   saveTimeline(id: string, timeline: Timeline): void {
-    writeFileSync(this.timelineFile(id), JSON.stringify(timeline));
+    this.saveOwn('timeline', id, timeline);
   }
 
   timeline(id: string): Timeline | undefined {
-    if (!ID.test(id) || !existsSync(this.timelineFile(id))) return undefined;
-    try {
-      return JSON.parse(readFileSync(this.timelineFile(id), 'utf8')) as Timeline;
-    } catch {
-      return undefined;
-    }
+    if (!ID.test(id)) return undefined;
+    try { return this.own('timeline', id, 'The reading', (x): x is Timeline => isObject(x)); } catch { return undefined; }
   }
 
   /** Along with the timeline they belong to, which has to be saved first. */
   saveUnits(id: string, units: ReadUnits): void {
-    writeFileSync(this.pathOf(`${id}.units.json`), JSON.stringify({ ...units, of: roundsOf(this.timeline(id)) }));
+    this.saveOwn('units', id, { ...units, of: roundsOf(this.timeline(id)) });
   }
 
   /** The units followed through a recording. Missing in games read before version 6, and when the shop could not be read. */
   units(id: string): ReadUnits | undefined {
     if (!ID.test(id)) return undefined;
     try {
-      const units = JSON.parse(readFileSync(this.pathOf(`${id}.units.json`), 'utf8')) as ReadUnits;
-      return units.of === roundsOf(this.timeline(id)) ? units : undefined;
+      const units = this.own('units', id, 'The units', (x): x is ReadUnits => isObject(x));
+      return units?.of === roundsOf(this.timeline(id)) ? units : undefined;
     } catch { return undefined; }
   }
 
   /** The units you named, oldest first. Like lessons, they outlive their recordings: later games are named from them. */
   named(): NamedUnit[] {
-    return readOwn(path.join(this.dir, 'named-units.json'), 'The names you gave your units', areNamed) ?? [];
+    return this.own('named-units', '', 'The names you gave your units', areNamed) ?? [];
   }
 
   saveNamed(named: NamedUnit[]): void {
-    writeOwn(path.join(this.dir, 'named-units.json'), named);
+    this.saveOwn('named-units', '', named);
   }
 
   filmstrip(id: string): Filmstrip | undefined {
@@ -191,26 +185,18 @@ export class RecordingStore {
     writeFileSync(this.pathOf(`${id}.filmstrip.json`), JSON.stringify(strip));
   }
 
-  private chatFile(id: string): string {
-    return path.join(this.dir, `${id}.chat.json`);
-  }
-
   chat(id: string): SavedChat {
-    return readOwn(this.chatFile(id), `The saved conversation about ${id === ALL_GAMES ? 'your games' : 'this game'}`, isChat) ?? { messages: [] };
+    return this.own('chat', id, `The saved conversation about ${id === ALL_GAMES ? 'your games' : 'this game'}`, isChat) ?? { messages: [] };
   }
 
   saveChat(id: string, chat: SavedChat): void {
-    if (chat.messages.length) writeOwn(this.chatFile(id), chat);
-    else removeOwn(this.chatFile(id));
-  }
-
-  private notesFile(id: string): string {
-    return path.join(this.dir, `${id}.notes.json`);
+    if (chat.messages.length) this.saveOwn('chat', id, chat);
+    else this.removeOwn('chat', id);
   }
 
   /** What the player wrote about rounds before revealing them. */
   notes(id: string): RoundNotes {
-    return readOwn(this.notesFile(id), 'The saved notes of this game', areNotes) ?? {};
+    return this.own('notes', id, 'The saved notes of this game', areNotes) ?? {};
   }
 
   /** `at` is when it was written. A text that arrives after a newer one changes nothing. */
@@ -219,15 +205,15 @@ export class RecordingStore {
     const key = `${id} ${round}`;
     if (at < (this.written.get(key) ?? 0)) return this.notes(id);
     const notes = text.trim() ? { ...others, [round]: text.trim() } : others;
-    if (Object.keys(notes).length) writeOwn(this.notesFile(id), notes);
-    else removeOwn(this.notesFile(id));
+    if (Object.keys(notes).length) this.saveOwn('notes', id, notes);
+    else this.removeOwn('notes', id);
     this.written.set(key, at);
     return notes;
   }
 
   /** Oldest first. They outlive the recordings they came from. */
   lessons(): Lesson[] {
-    return readOwn(path.join(this.dir, 'lessons.json'), 'Your saved lessons', areLessons) ?? [];
+    return this.own('lessons', '', 'Your saved lessons', areLessons) ?? [];
   }
 
   addLesson(recording: string, text: string): Lesson[] {
@@ -241,51 +227,49 @@ export class RecordingStore {
 
   /** What the coach got wrong, oldest first. They outlive their recordings, as most hold for every game. */
   corrections(): Correction[] {
-    return readOwn(path.join(this.dir, 'corrections.json'), 'What you told the coach', areCorrections) ?? [];
+    return this.own('corrections', '', 'What you told the coach', areCorrections) ?? [];
   }
 
   addCorrection(correction: Omit<Correction, 'id'>): Correction[] {
     const all = [...this.corrections(), { id: randomUUID(), ...correction }];
-    writeOwn(path.join(this.dir, 'corrections.json'), all);
+    this.saveOwn('corrections', '', all);
     return all;
   }
 
   removeCorrection(id: string): Correction[] {
     const all = this.corrections().filter((c) => c.id !== id);
-    writeOwn(path.join(this.dir, 'corrections.json'), all);
+    this.saveOwn('corrections', '', all);
     return all;
   }
 
   facts(id: string): GameFacts {
-    return readOwn(this.pathOf(`${id}.facts.json`), 'What you told about this game', areFacts) ?? {};
+    return this.own('facts', id, 'What you told about this game', areFacts) ?? {};
   }
 
   saveFacts(id: string, facts: GameFacts): GameFacts {
-    const file = this.pathOf(`${id}.facts.json`);
-    if (facts.plan || facts.augments?.some(Boolean)) writeOwn(file, facts);
-    else removeOwn(file);
+    if (facts.plan || facts.augments?.some(Boolean)) this.saveOwn('facts', id, facts);
+    else this.removeOwn('facts', id);
     return facts;
   }
 
   /** The one thing to work on. */
   focus(): Focus | undefined {
-    return readOwn(path.join(this.dir, 'focus.json'), 'Your focus', isFocus);
+    return this.own('focus', '', 'Your focus', isFocus);
   }
 
   saveFocus(focus?: Focus): Focus | undefined {
-    const file = path.join(this.dir, 'focus.json');
-    if (focus) writeOwn(file, focus);
-    else removeOwn(file);
+    if (focus) this.saveOwn('focus', '', focus);
+    else this.removeOwn('focus', '');
     return focus;
   }
 
   /** What the coach saw in lost fights, by round. Only for the reading they were made with. */
   fights(id: string): Record<string, FightReview> {
-    return readOwn(this.pathOf(`${id}.fights.json`), 'The fights looked at in this game', areFights) ?? {};
+    return this.own('fights', id, 'The fights looked at in this game', areFights) ?? {};
   }
 
   saveFight(id: string, stage: string, review: FightReview): void {
-    writeOwn(this.pathOf(`${id}.fights.json`), { ...this.fights(id), [stage]: review });
+    this.saveOwn('fights', id, { ...this.fights(id), [stage]: review });
   }
 
   private stillDir(id: string): string {
@@ -307,19 +291,38 @@ export class RecordingStore {
     return readdirSync(this.stillDir(id)).flatMap((name) => (/^\d+\.\d\.jpg$/.test(name) && statSync(path.join(this.stillDir(id), name)).size ? [Number(name.slice(0, -4))] : [])).sort((a, b) => a - b);
   }
 
-  /** Deletes only the video. The game says so first, and no longer does if the video cannot be deleted. */
-  dropVideo(id: string): void {
+  /**
+   * Deletes the video and, unless they are kept, every picture of the game. What was read, said and written stays.
+   * The game says so first, and no longer does if the video cannot be deleted.
+   */
+  dropVideo(id: string, pictures = true): void {
     const meta = this.get(id);
-    if (!meta || meta.videoGone) return;
-    const own = path.join(this.dir, `${id}.json`);
-    writeOwn(own, { ...meta, videoGone: true });
+    if (!meta || (meta.videoGone && (pictures || meta.noPictures))) return;
+    this.saveOwn('game', id, { ...meta, videoGone: true, ...(pictures ? {} : { noPictures: true }) });
     this.pending.delete(id);
-    try { for (const file of [meta.file, meta.file.replace(/\.\w+$/, '.mkv')]) removeOwn(this.pathOf(file)); }
+    try { for (const file of this.videos(meta)) removeFile(file); }
     catch (error) {
-      if (existsSync(this.pathOf(meta.file))) writeOwn(own, meta);
+      if (existsSync(this.pathOf(meta.file))) this.saveOwn('game', id, meta);
       throw error;
     }
+    if (!pictures) this.dropPictures(id);
   }
+
+  private videos(meta: RecordingMeta): string[] {
+    return [meta.file, meta.file.replace(/\.\w+$/, '.mkv')].map((file) => this.pathOf(file));
+  }
+
+  private dropPictures(id: string): void {
+    for (const gone of [this.stillDir(id), this.pathOf(`${id}.filmstrip.json`)]) {
+      try { rmSync(gone, { recursive: true, force: true }); } catch { /* something has a picture open; without its game nobody finds it */ }
+    }
+  }
+
+  settings(): object | undefined {
+    try { return this.own('settings', '', 'Your settings', (x): x is object => isObject(x)); } catch { return undefined; }
+  }
+
+  saveSettings(settings: object): void { this.saveOwn('settings', '', settings); }
 
   /** What is free on the drive of the recordings, in bytes. */
   free(): number | undefined {
@@ -327,22 +330,26 @@ export class RecordingStore {
   }
 
   private saveLessons(lessons: Lesson[]): Lesson[] {
-    writeOwn(path.join(this.dir, 'lessons.json'), lessons);
+    this.saveOwn('lessons', '', lessons);
     return lessons;
   }
 
   remove(id: string): boolean {
     const meta = this.get(id);
     if (!meta) return false;
-    const own = path.join(this.dir, `${id}.json`);
-    // Renaming it to itself fails when it cannot be deleted. Then nothing is, or the game would stay listed without its video.
-    try { if (existsSync(own)) renameSync(own, own); }
-    catch (error) { throw inUse(error) ? blocked(own) : error; }
-    for (const file of [meta.file, meta.file.replace(/\.\w+$/, '.mkv'), meta.thumbnail, `${id}.timeline.json`, `${id}.units.json`, `${id}.filmstrip.json`, `${id}.chat.json`, `${id}.notes.json`, `${id}.facts.json`, `${id}.fights.json`, `${id}.json`]) {
-      if (file) removeOwn(this.pathOf(file));
-    }
-    try { rmSync(this.stillDir(id), { recursive: true, force: true }); } catch { /* something has a picture open; without its game nobody finds it */ }
+    // The rows come back if the video cannot be deleted, or the game would stay without it.
+    this.saved.whole(() => {
+      this.saved.forget(id);
+      for (const file of this.videos(meta)) removeFile(file);
+    });
     this.pending.delete(id);
+    this.dropPictures(id);
+    // Nor does a copy of it stay: the picture of the match, the files from before the database, and the backup.
+    const before = path.join(this.dir, BEFORE), names = (dir: string) => (existsSync(dir) ? readdirSync(dir).filter((name) => name.startsWith(`${id}.`)).map((name) => path.join(dir, name)) : []);
+    const copies = [...(meta.thumbnail ? [this.pathOf(meta.thumbnail)] : []), ...names(before), ...names(path.join(before, 'guided')),
+      ...(['game', 'timeline', 'units', 'chat', 'notes', 'facts', 'fights'] as const).map((kind) => this.pathOf(fileOf(kind, id)))];
+    for (const file of copies) try { removeFile(file); } catch { /* something has it open */ }
+    try { if (existsSync(path.join(this.dir, BACKUP_FILE))) this.saved.backup(); } catch { /* the next start makes a new one */ }
     return true;
   }
 }

@@ -2,6 +2,7 @@ import path from 'node:path';
 import type { ChatAppId, FightReviews } from '../src/capture/api';
 import type { ChatOptions, Start } from './chat';
 import { gameEvidence } from './guideEvidence';
+import { NO_PICTURES } from './guided';
 import { lookAtFight, turns } from './guideTurns';
 
 interface Looking { stage: string; abort: AbortController; job: Promise<void> }
@@ -16,6 +17,7 @@ export function createFights({ store, coach, start, gameRunning, reference }: Pi
   function look(id: string, stage: string, app: ChatAppId): FightReviews {
     if (gameRunning()) throw new Error('Reviews open again once your game is over.');
     if (looking.has(id)) throw new Error('The coach is still looking at another fight.');
+    if (store.get(id)?.noPictures) throw new Error(NO_PICTURES);
     const t = store.timeline(id);
     const index = t?.rounds.findIndex((r) => r.stage === stage) ?? -1;
     if (!t || index < 0) throw new Error('No such round.');

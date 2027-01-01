@@ -1,27 +1,34 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatMessage, RecordingMeta, Timeline } from '../src/capture/api';
 import { chatEnv, createChats, type Start } from './chat';
 import { CHAT_CLIS } from './chatApps';
 import { claim } from './claim';
+import { closeAll, DB_FILE, Saved, type Kind } from './db';
 import { route, type Capture } from './routes';
 import { RecordingStore } from './store';
 
-/** Files that another program has open: nobody else gets in, or others can only read it. */
-const { held } = vi.hoisted(() => ({ held: new Map<string, 'closed' | 'read'>() }));
+/** A video that another program has open. */
+const { held } = vi.hoisted(() => ({ held: new Set<string>() }));
 vi.mock('node:fs', async (load) => {
   const fs = await load<typeof import('node:fs')>();
-  const guard = <A extends unknown[], R>(act: (...args: A) => R, writes: boolean, files = 1) => (...args: A): R => {
-    for (const file of args.slice(0, files)) {
-      const how = held.get(path.basename(String(file)));
-      if (how === 'closed' || (how && writes)) throw Object.assign(new Error(`EBUSY: resource busy or locked, open '${file}'`), { code: 'EBUSY' });
-    }
-    return act(...args);
-  };
-  return { ...fs, readFileSync: guard(fs.readFileSync as (...args: unknown[]) => unknown, false), writeFileSync: guard(fs.writeFileSync, true), rmSync: guard(fs.rmSync, true), renameSync: guard(fs.renameSync, true, 2) };
+  return { ...fs, rmSync: (file: string, options?: object) => {
+    if (held.has(path.basename(file))) throw Object.assign(new Error(`EBUSY: resource busy or locked, unlink '${file}'`), { code: 'EBUSY' });
+    fs.rmSync(file, options);
+  } };
 });
+/** Another program has the database: nobody else gets in, or others can only read it. */
+let other: DatabaseSync | undefined;
+const lock = (how: 'closed' | 'read') => { other = new DatabaseSync(path.join(dir, DB_FILE)); other.exec(how === 'closed' ? 'BEGIN EXCLUSIVE' : 'BEGIN IMMEDIATE'); };
+const unlock = () => { other?.close(); other = undefined; };
+/** What is saved as it is, and a way to damage it. */
+const raw = (kind: Kind, game: string, json?: string) => {
+  const db = new Saved(dir);
+  try { if (json !== undefined) db.write(kind, game, json); return db.read(kind, game); } finally { db.close(); }
+};
 
 const ID = '2026-01-02_03-04-05';
 const meta: RecordingMeta = { id: ID, file: `${ID}.mp4`, startedAt: 0, encoder: 'libx264', monitor: 0, trigger: 'auto', status: 'linked' };
@@ -36,7 +43,7 @@ beforeEach(() => {
   store.save({ ...meta });
   store.saveTimeline(ID, timeline);
 });
-afterEach(() => { held.clear(); rmSync(dir, { recursive: true, force: true }); });
+afterEach(() => { held.clear(); unlock(); closeAll(); rmSync(dir, { recursive: true, force: true }); });
 
 interface Call { command: string; args: string[]; input: string; line(event: object): void; exit(code?: number, stderr?: string): void; stopped: boolean }
 
@@ -191,38 +198,37 @@ describe('review chat', () => {
 
   it('never writes over a conversation or lessons it cannot read, and still lets the game be deleted', async () => {
     const { chats, calls, settle } = setup();
-    const chat = path.join(store.dir, `${ID}.chat.json`), lessons = path.join(store.dir, 'lessons.json');
     for (const broken of ['{"messages":[{"from":"player","text":"Old"}]', '{"messages":19}', '[]', ...[
       '"from":"codex","text":"x","looked":5', '"from":"codex","text":"x","looked":["nuts"]', '"from":"codex","text":"x","hiddenFrom":"broken"',
       '"from":"player","text":"x","second":null', '"from":"player","text":"x","uncovered":"no"', '"from":"nobody","text":"x"',
     ].map((message) => `{"messages":[{${message}}]}`), '{"messages":[],"session":{"app":"codex"}}']) {
-      writeFileSync(chat, broken);
+      raw('chat', ID, broken);
       expect(() => chats.get(ID)).toThrow(/could not be read/);
       expect(() => chats.send(ID, 'claude-code', { text: 'New' })).toThrow(/could not be read/);
-      expect(readFileSync(chat, 'utf8')).toBe(broken);
+      expect(raw('chat', ID)).toBe(broken);
     }
     await settle();
     expect(calls).toEqual([]);
     for (const broken of ['[{"id":"1"', '[{"id":"1","text":"x"}]']) {
-      writeFileSync(lessons, broken);
+      raw('lessons', '', broken);
       expect(() => store.addLesson(ID, 'New')).toThrow(/could not be read/);
-      expect(readFileSync(lessons, 'utf8')).toBe(broken);
+      expect(raw('lessons', '')).toBe(broken);
     }
     await chats.halt(ID);
     expect(store.remove(ID)).toBe(true);
     expect(chats.get(ID).messages).toEqual([]);
   });
 
-  const file = `${ID}.chat.json`;
-  const saved = () => JSON.parse(readFileSync(path.join(dir, file), 'utf8')) as { messages: ChatMessage[]; session?: object };
+  const saved = () => JSON.parse(raw('chat', ID)!) as { messages: ChatMessage[]; session?: object };
 
   it('keeps an answer when the game is only locked, and does not call the game deleted', async () => {
     const { chats, calls, settle } = setup();
     const capture = { store, chats, service: {} } as unknown as Capture;
     chats.send(ID, 'claude-code', { text: 'Hi' });
     await settle();
-    held.set(`${ID}.json`, 'closed');
+    lock('closed');
     expect((await route(capture, 'POST', `/api/recordings/${ID}/notes`, async () => ({ round: '4-3', text: 'Roll.' })) as { status: number }).status).toBe(400);
+    unlock();
     say('Hello').forEach(calls[0].line);
     calls[0].exit();
     await settle();
@@ -235,15 +241,15 @@ describe('review chat', () => {
     await settle();
     calls[0].line(init('s1'));
     say('Hello').forEach(calls[0].line);
-    held.set(file, how);
+    lock(how);
     calls[0].exit();
     await settle();
     const chat = chats.get(ID);
     expect(chat.messages.map((m) => m.text)).toEqual(['Hi', 'Hello']);
-    expect([chat.unsaved, chat.problem]).toEqual([true, expect.stringMatching(/not saved yet\. Another program is using .*chat\.json/)]);
+    expect([chat.unsaved, chat.problem]).toEqual([true, expect.stringMatching(/not saved yet\. Another program is using hexline\.sqlite/)]);
     expect(chat.problem).not.toContain('EBUSY');
     expect(() => chats.send(ID, 'claude-code', { text: 'More' })).toThrow(/not saved yet/);
-    held.clear();
+    unlock();
     expect(chats.get(ID)).toEqual({ messages: [{ from: 'player', text: 'Hi' }, { from: 'claude-code', text: 'Hello' }] });
     expect(saved()).toMatchObject({ messages: [{ text: 'Hi' }, { text: 'Hello' }], session: { id: 's1' } });
   });
@@ -254,25 +260,25 @@ describe('review chat', () => {
       chats.send(ID, 'claude-code', { text: 'Hi' });
       await settle();
       say(text).forEach(calls[n].line);
-      held.set(file, 'read');
+      lock('read');
       calls[n].exit();
       await settle();
       expect(saved().messages.at(-1)!.text).toBe('Hi');
     };
     await wait(0, 'One');
-    held.clear();
+    unlock();
     await vi.waitFor(() => expect(saved().messages.at(-1)!.text).toBe('One'), 4_000);
     await wait(1, 'Two');
-    setTimeout(() => held.clear(), 300);
+    setTimeout(() => unlock(), 300);
     await chats.close();
     expect(saved().messages.map((m) => m.text)).toEqual(['Hi', 'One', 'Hi', 'Two']);
   });
 
   it('sends a message again only when it was not kept', async () => {
     const { chats, calls, settle } = setup();
-    held.set(`${file}.new`, 'read');
+    lock('read');
     expect(() => chats.send(ID, 'claude-code', { text: 'Hi' })).toThrow(/Another program is using/);
-    held.clear();
+    unlock();
     chats.send(ID, 'claude-code', { text: 'Hi' });
     await settle();
     expect([calls.length, saved().messages.length]).toEqual([1, 1]);
@@ -283,11 +289,11 @@ describe('review chat', () => {
     chats.send(ID, 'claude-code', { text: 'Hi' });
     await settle();
     say('Hello').forEach(calls[0].line);
-    writeFileSync(path.join(dir, file), '{"messages":[');
+    raw('chat', ID, '{"messages":[');
     calls[0].exit();
     await settle();
     expect(chats.get(ID)).toMatchObject({ unsaved: true, problem: expect.stringContaining('could not be read'), messages: [{ text: 'Hi' }, { text: 'Hello' }] });
-    expect(readFileSync(path.join(dir, file), 'utf8')).toBe('{"messages":[');
+    expect(raw('chat', ID)).toBe('{"messages":[');
   });
 
   it('keeps an unsaved answer when starting over fails, and drops it when that works', async () => {
@@ -295,37 +301,33 @@ describe('review chat', () => {
     chats.send(ID, 'claude-code', { text: 'Hi' });
     await settle();
     say('Hello').forEach(calls[0].line);
-    held.set(file, 'read');
+    lock('read');
     calls[0].exit();
     await settle();
     await expect(chats.clear(ID)).rejects.toThrow(/Another program is using/);
     expect(chats.get(ID).messages.at(-1)!.text).toBe('Hello');
-    held.clear();
+    unlock();
     expect(await chats.clear(ID)).toEqual({ messages: [] });
     expect(chats.get(ID)).toEqual({ messages: [] });
-    // Nor does a copy that was never put in place keep what was thrown away.
-    writeFileSync(path.join(dir, `${file}.new`), 'Hello');
-    await chats.clear(ID);
-    expect(readdirSync(dir)).not.toContain(`${file}.new`);
+    expect(raw('chat', ID)).toBeUndefined();
   });
 
-  it('leaves a file whole when it cannot be replaced, and deletes a game whatever a failed save left behind', () => {
+  it('keeps what was saved when it cannot be changed, and deletes all of a game or none of it', () => {
     store.saveNote(ID, '4-3', 'Old plan.');
-    held.set(`${ID}.notes.json`, 'read');
-    expect(() => store.saveNote(ID, '4-3', 'New plan.')).toThrow(/Another program is using .*notes\.json/);
+    lock('read');
+    expect(() => store.saveNote(ID, '4-3', 'New plan.')).toThrow(/Another program is using hexline\.sqlite/);
     expect(store.notes(ID)).toEqual({ '4-3': 'Old plan.' });
-    held.clear();
-    for (const own of ['notes.json', 'chat.json', 'json']) writeFileSync(path.join(dir, `${ID}.${own}.new`), '');
-    // All of a game goes, or none of it.
-    writeFileSync(path.join(dir, `${ID}.mp4`), 'video');
-    held.set(`${ID}.json`, 'read');
+    const video = path.join(dir, `${ID}.mp4`);
+    writeFileSync(video, 'video');
     expect(() => store.remove(ID)).toThrow(/Another program is using/);
-    expect(readdirSync(dir)).toContain(`${ID}.mp4`);
+    expect(existsSync(video)).toBe(true);
+    unlock();
+    held.add(`${ID}.mp4`);
+    expect(() => store.remove(ID)).toThrow(/Another program is using .*mp4/);
+    expect([store.get(ID)?.id, store.notes(ID)]).toEqual([ID, { '4-3': 'Old plan.' }]);
     held.clear();
-    held.set(`${ID}.chat.json.new`, 'closed');
     expect(store.remove(ID)).toBe(true);
-    held.clear();
-    expect(readdirSync(dir)).toEqual([`${ID}.chat.json.new`]);
+    expect([existsSync(video), store.list(), store.notes(ID)]).toEqual([false, [], {}]);
   });
 
   it.runIf(process.platform === 'win32')('lets one Hexline at a time have a recordings folder, however its path is written', async () => {
@@ -429,7 +431,7 @@ describe('review chat', () => {
     expect(store.lessons()).toMatchObject([{ text: 'Spend before 5-2.', recording: 'games' }]);
     expect((await api('POST', 'chat/nope', { app: 'claude-code', text: 'Hi' })).status).toBe(404);
     expect((await api('DELETE', 'chat/games')).json.messages).toEqual([]);
-    expect(readdirSync(dir)).not.toContain('games.chat.json');
+    expect(raw('chat', 'games')).toBeUndefined();
   });
 
   it('answers over the API and keeps lessons after their game is gone', async () => {
@@ -455,18 +457,18 @@ describe('review chat', () => {
     const later = Date.now() + 1000;
     await api('POST', `recordings/${ID}/notes`, { round: '4-3', text: 'New.', at: later });
     expect((await api('POST', `recordings/${ID}/notes`, { round: '4-3', text: 'Old.', at: later - 1 })).json).toEqual({ '4-3': 'New.' });
-    // A file that cannot be read is neither shown as empty nor written over.
-    const file = path.join(store.dir, `${ID}.notes.json`), text = readFileSync(file, 'utf8');
-    writeFileSync(file, text.slice(0, -4));
+    // What cannot be read is neither shown as empty nor written over.
+    const text = raw('notes', ID)!;
+    raw('notes', ID, text.slice(0, -4));
     expect((await api('GET', `recordings/${ID}/notes`)).status).toBe(400);
     expect((await api('POST', `recordings/${ID}/notes`, { round: '4-5', text: 'x' })).status).toBe(400);
-    expect(readFileSync(file, 'utf8')).toBe(text.slice(0, -4));
+    expect(raw('notes', ID)).toBe(text.slice(0, -4));
 
     for (const wrong of ['[]', '19', '{"4-5":19}', '{"round":"4-5","text":"Level."}']) {
-      writeFileSync(file, wrong);
+      raw('notes', ID, wrong);
       expect((await api('GET', `recordings/${ID}/notes`)).status, wrong).toBe(400);
       expect((await api('POST', `recordings/${ID}/notes`, { round: '4-5', text: 'x' })).status, wrong).toBe(400);
-      expect(readFileSync(file, 'utf8')).toBe(wrong);
+      expect(raw('notes', ID)).toBe(wrong);
     }
 
     expect((await api('POST', 'lessons', { recording: 'nope', text: 'x' })).status).toBe(400);

@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, readdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { guideAction, opened, reviewed, savedGuide, type Guide, type GuideState, type Step } from '../src/film/guide';
 import { decisionAt, cutAt } from '../src/film/hidden';
@@ -8,7 +7,6 @@ import type { ChatOptions, Start } from './chat';
 import { compare, judgeItems, plan, prepare, replayEvidence, reveal, trace, turns } from './guideTurns';
 import { gameEvidence } from './guideEvidence';
 import { itemLedger } from '../src/film/items';
-import { readOwn, removeOwn, writeOwn } from './store';
 
 type Kind = 'call' | 'compare' | 'footage';
 interface Session {
@@ -26,11 +24,13 @@ interface Session {
   failed: Set<string>;
 }
 
+export const NO_PICTURES = 'This game was kept without its pictures, so the coach has nothing to look at.';
+
 /** Requests made in advance that run at the same time. What the player waits for never queues. */
 const SLOTS = 2;
 
 /** One resumable review per recording. Only a player's action starts paid work, or work in advance for a review that asked for it. */
-export function createGuided({ store, coach, start, gameRunning, guideDir, reference }: Pick<ChatOptions, 'store' | 'coach' | 'gameRunning' | 'guideDir' | 'reference'> & { start: Start }) {
+export function createGuided({ store, coach, start, gameRunning, reference }: Pick<ChatOptions, 'store' | 'coach' | 'gameRunning' | 'reference'> & { start: Start }) {
   let running = 0;
   const queue: { order: number; go: () => void }[] = [];
   /** Waits for a free slot, the earliest decision first. */
@@ -54,12 +54,6 @@ export function createGuided({ store, coach, start, gameRunning, guideDir, refer
   const sessions = new Map<string, Session>();
   const waiting = new Map<string, Guide>();
   const errors = new Map<string, string>();
-  const recordings = path.resolve(store.dir);
-  const root = guideDir ?? path.join(path.dirname(recordings), 'data', 'guided');
-  // Two capture libraries can have different games with the same timestamp.
-  const dir = path.resolve(root, '../../recordings') === recordings ? root
-    : path.join(root, createHash('sha256').update(recordings).digest('hex'));
-  const file = (id: string) => path.join(dir, id + '.json');
 
   function recording(id: string) {
     const meta = store.get(id);
@@ -71,13 +65,12 @@ export function createGuided({ store, coach, start, gameRunning, guideDir, refer
 
   function load(id: string) {
     const { t, version } = recording(id);
-    const saved = waiting.get(id) ?? readOwn(file(id), 'This guided review', (x): x is Guide => savedGuide.safeParse(x).success);
+    const saved = waiting.get(id) ?? store.own('guided', id, 'This guided review', (x): x is Guide => savedGuide.safeParse(x).success);
     return { t, version, guide: saved?.version === version ? saved : undefined, archived: saved?.version !== version ? saved : undefined };
   }
 
   function save(id: string, guide: Guide) {
-    mkdirSync(dir, { recursive: true });
-    writeOwn(file(id), guide);
+    store.saveOwn('guided', id, guide);
     waiting.delete(id);
   }
 
@@ -126,13 +119,8 @@ export function createGuided({ store, coach, start, gameRunning, guideDir, refer
     if (!store.has(id)) throw new Error('No such recording.');
     await halt(id);
     if (remove && !remove()) return false;
-    removeOwn(file(id));
+    store.removeOwn('guided', id);
     waiting.delete(id);
-    if (remove && existsSync(dir)) {
-      for (const name of readdirSync(dir)) {
-        if (name.startsWith(id + '.archive.') && name.endsWith('.json')) removeOwn(path.join(dir, name));
-      }
-    }
     errors.delete(id);
     return true;
   }
@@ -179,7 +167,7 @@ export function createGuided({ store, coach, start, gameRunning, guideDir, refer
       if (!guide) throw new Error('Start a new review first.');
       const server = await coach();
       guard();
-      return turns(id, recordings, guide.app, server, start, signal, { facts: store.facts(id), corrections: store.corrections() })(...args);
+      return turns(id, path.resolve(store.dir), guide.app, server, start, signal, { facts: store.facts(id), corrections: store.corrections() })(...args);
     }) as ReturnType<typeof turns>;
     return { t, units, guard, ask, context: gameEvidence(store, id, t, units, reference?.()) };
   }
@@ -333,9 +321,10 @@ export function createGuided({ store, coach, start, gameRunning, guideDir, refer
     if (waiting.has(id)) throw new Error('Save the last answer before continuing.');
     const { t, version, guide: previous, archived } = load(id);
     if (previous && action.type === 'start') throw new Error('This game already has a review.');
+    if (store.get(id)?.noPictures) throw new Error(NO_PICTURES);
     const guide: Guide | undefined = action.type === 'start' ? { app: action.app, preload: action.preload, skip: action.skip, steps: [], version } : previous;
     if (!guide) throw new Error('Start a new review first.');
-    if (archived) writeOwn(path.join(dir, id + '.archive.' + Date.now() + '.json'), archived);
+    if (archived) store.saveOwn(`guided-archive-${Date.now()}`, id, archived);
     const pending = guide.steps.find(s => s.discussion.some(d => !d.reply));
     const unfinished = guide.steps.some(s => s.call && !reviewed(s));
     const current = pending ?? guide.steps.find(s => s.call && !reviewed(s)) ?? guide.steps.findLast(s => s.call);

@@ -8,12 +8,23 @@ export const STILL = '[0:v]scale=1920:-2[out]';
 /** The name of a picture goes down to a tenth of a second. */
 export const tenth = (second: number) => Math.round(second * 10) / 10;
 
-/** The moments that tell a game without its video: every round as it opened, the board going in, the fight and how it ended. They include all the coach looks at. */
+/** Seconds between two pictures while the player plans. */
+const PLANNING = 3;
+/** A shop is first read up to this long before all its cards are on the screen. */
+const DEALT = .2;
+
+/**
+ * The moments that tell a game without its video: the planning of every round with each shop, the board going in, the fight and how it ended.
+ * They include all the coach looks at.
+ */
 export function stillSeconds(t: Timeline): number[] {
   const all = t.rounds.flatMap((r, i) => {
     const board = r.board?.at;
+    const until = board ?? r.end;
     return [
-      r.start, r.start + 1, ...decisionFrames(t, i, decisionAt(t, i)),
+      ...Array.from({ length: Math.ceil((until - r.start) / PLANNING) }, (_, n) => r.start + n * PLANNING),
+      ...(t.shops ?? []).flatMap((s) => (s.at >= r.start && s.at < r.end ? [s.at + DEALT] : [])),
+      r.start + 1, ...decisionFrames(t, i, decisionAt(t, i)),
       ...(board === undefined ? [(r.start + r.end) / 2] : [board, board + READ_LATE, Math.min(board + 10, r.end - 4), ...fightSeconds(t, i)]),
       r.end - 4,
     ].filter((s) => s >= t.rounds[0].start && s < r.end);
