@@ -20,6 +20,8 @@ export interface Fight {
   lobbyLevel?: number;
   /** How many components lay on your item bench. */
   components?: number;
+  /** How many of your units had one star, of those whose stars could be read. */
+  oneStar?: { n: number; of: number };
 }
 
 /** Gold beyond this earns no more interest. */
@@ -32,11 +34,11 @@ const goldAt = ({ gold }: Timeline, second: number) => gold.findLast(([at]) => a
 /** Every round from 2-1 on in which there was somebody or something to fight. */
 export function fightsOf(timeline: Timeline): Fight[] {
   return timeline.rounds.flatMap((round, i): Fight[] => {
-    const { stage, board, bench } = round;
+    const { stage, board, bench, oneStar } = round;
     if (stage.startsWith('1-') || isCarousel(stage)) return [];
     return [{
       stage, at: board?.at ?? round.start, lost: healthLost(round), gold: board && goldAt(timeline, board.at),
-      level: round.levelEnd, lobbyLevel: lobbyLevel(timeline, i), components: bench?.items.filter(isComponent).length,
+      level: round.levelEnd, lobbyLevel: lobbyLevel(timeline, i), components: bench?.items.filter(isComponent).length, oneStar,
     }];
   });
 }

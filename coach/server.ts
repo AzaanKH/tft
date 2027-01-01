@@ -6,6 +6,7 @@ import { nameRecording } from '../capture/names';
 import { createGameFinder } from '../capture/process';
 import { pictureAt } from '../capture/stills';
 import { RecordingStore } from '../capture/store';
+import { timelineWithStars } from '../capture/stars';
 import type { ExplorerData } from '../src/explorer/data';
 import type { Games } from './games';
 import { guidedServer } from './guided';
@@ -29,7 +30,7 @@ const guided = process.argv[2] === '--guided';
 const store = new RecordingStore(guided ? process.argv[3] : fileURLToPath(new URL('../recordings', import.meta.url)));
 const games: Games = {
   list: () => store.list(),
-  timeline: (id) => store.timeline(id),
+  timeline: (id) => timelineWithStars(store, id),
   units: (id) => nameRecording(store, id, (unit) => snapshot.units.find((u) => u.id === unit)?.name),
   // A game can be reviewed without them. The app says so when they cannot be read.
   lessons: () => { try { return store.lessons(); } catch { return []; } },

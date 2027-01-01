@@ -190,7 +190,8 @@ screen and reads Riot's public API after the game: it never reads game memory, i
   the AI gets the same comparison from the coach tool `compare_games`
 - **What keeps happening** in Match report looks at every read game. It tells apart what went with worse finishes and what did not, and says
   what to do instead, with the rounds behind it. It takes three games, and six to compare finishes. Patches are kept apart: the page stays on the
-  older patch until the new one has six games, and you can switch to either one or to all of them. The rules are in `src/report/trends.ts`, and `compare_games` gives the AI the same list.
+  older patch until the new one has six games, and you can switch to either one or to all of them. What went with the most places over
+  all games comes first. For a stage that costs you more than the others, it also counts how your fights went with mostly one-star units. The rules are in `src/report/trends.ts`, and `compare_games` gives the AI the same list.
 - **One focus:** make one of those patterns your focus. It stays at the top of Match report, and each later game is checked against it once it has been read. Your own answer counts over the reading.
 - **Results by comp** in Match report groups your games by the units that held the items, next to how ranked boards with the same carries finished
 - **Five-minute review** in Match report, or **Review the next game** in Capture, goes through the games you have not reviewed yet, newest first. It plays up to three fights you lost:

@@ -19,6 +19,8 @@ export interface Trend {
   of: number;
   /** The average finish with it and without it, once there are enough games of both. */
   finish?: { with: number; without: number };
+  /** What else these games show about it. */
+  seen?: string;
   /** What to do about it, and a rule short enough to remember. */
   instead: string;
   rule: string;
@@ -104,7 +106,7 @@ function kept(t: Timeline): Example[] | undefined {
 
 const mean = (all: number[]) => all.reduce((sum, n) => sum + n, 0) / all.length;
 
-type Words = Pick<Trend, 'title' | 'instead' | 'rule'>;
+type Words = Pick<Trend, 'title' | 'seen' | 'instead' | 'rule'>;
 
 function trend(kind: TrendKind, games: Finished[], found: (g: Finished) => Example[] | undefined, words: Words): Trend {
   const rows = games.map((g) => ({ id: g.id, place: g.place, examples: found(g) }));
@@ -130,8 +132,22 @@ export const lately = (t: Trend) => {
 
 /** Seen often over all games, or often enough lately. */
 const recurs = (t: Trend) => t.times >= ENOUGH && (t.times * SHARE >= t.of || lately(t).times >= ENOUGH);
-/** What still happens and goes with the worst finishes comes first. */
-const weight = (t: Trend) => Math.max(WORSE, gap(t)) * (lately(t).times + t.times / t.of);
+/** The places it went with in all games together come first, and the latest games count twice. */
+const weight = (t: Trend) => Math.max(WORSE, gap(t)) * (t.times + lately(t).times);
+
+/** Two in three or more, of at least three that could be read. */
+const mostlyOne = ({ oneStar }: Fight) => (oneStar && oneStar.of >= 3 ? oneStar.n * 3 >= oneStar.of * 2 : undefined);
+/** Fewer fights than this on either side, or a smaller difference, can be luck. */
+const FIGHTS = 10;
+const DIFFERENCE = 0.15;
+
+/** How fights in a stage went with mostly one-star units and with more upgrades, if that made a difference. The last round of a stage is against monsters. */
+function starsSay(fights: Fight[]): string | undefined {
+  const read = fights.filter((f) => f.lost !== undefined && !f.stage.endsWith('-7'));
+  const [weak, strong] = [true, false].map((is) => { const all = read.filter((f) => mostlyOne(f) === is); return { of: all.length, lost: all.filter((f) => f.lost! > 0).length }; });
+  if (weak.of < FIGHTS || strong.of < FIGHTS || weak.lost / weak.of - strong.lost / strong.of < DIFFERENCE) return undefined;
+  return `With mostly one-star units you lost ${weak.lost} of ${weak.of} fights there, and with more upgrades ${strong.lost} of ${strong.of}.`;
+}
 
 /** The worst fight of a stage that cost much more health than it cost the others. */
 function stageLoss(t: Timeline, stage: string): Example[] | undefined {
@@ -139,7 +155,7 @@ function stageLoss(t: Timeline, stage: string): Example[] | undefined {
   if (!loss) return undefined;
   if (loss.you - loss.others < STAGE_COST) return [];
   const worst = fightsOf(t).filter((f) => f.stage[0] === stage).sort((a, b) => (b.lost ?? 0) - (a.lost ?? 0))[0];
-  return worst ? [{ stage: worst.stage, at: worst.at, says: `${loss.you} health lost in stage ${stage}, the others ${Math.round(loss.others)}` }] : [];
+  return worst ? [{ stage: worst.stage, at: worst.at, says: `${loss.you} health lost in stage ${stage}, the others ${Math.round(loss.others)}${worst.oneStar ? `, and ${worst.oneStar.n} of ${worst.oneStar.of} units had one star in the costliest fight` : ''}` }] : [];
 }
 
 /** Where one game shows a pattern: nowhere if it is empty, and undefined if it could not be read. */
@@ -164,13 +180,16 @@ export function findTrends(played: Finished[], name: (id: string) => string, wro
     const shown = (g: Finished) => stageLoss(g.timeline, stage);
     const hurt = games.filter((g) => shown(g)?.length).flatMap(fightsIn).filter((f) => (f.lost ?? 0) > 0 && f.gold !== undefined);
     const each = Math.round(lostIn(hurt) / hurt.length);
+    const stars = starsSay(games.flatMap(fightsIn));
+    const weak = stars ? ' with mostly one-star units' : '';
     const rich = hurt.filter((f) => f.gold! >= FULL_INTEREST).length;
     return { stage, ...trend('stage', games, shown, {
       title: `You lose more health in stage ${stage} than the others`,
+      seen: [stars, rich * 2 > hurt.length && `You had ${FULL_INTEREST} gold or more going into ${rich} of the ${hurt.length} fights you lost in the marked games.`].filter(Boolean).join(' ') || undefined,
       instead: rich * 2 > hurt.length
-        ? `You had ${FULL_INTEREST} gold or more going into ${rich} of the ${hurt.length} fights you lost there. They cost ${each} health each on average. Going down to 30 once costs 2 gold of interest a round until you are back. After two losses in a row, make that trade if you have pairs to upgrade.`
-        : `Open the rounds below and compare your board with the one that beat you. Look for the first fight where a pair, an item or a slot was left unused, and fix that one a round earlier.`,
-      rule: rich * 2 > hurt.length ? `When I lose two fights in a row in stage ${stage} and have pairs, I roll down to 30 gold.` : `When I lose two fights in a row in stage ${stage}, I check pairs, items and slots before I save.`,
+        ? `After two losses in a row${weak}, go down to 30 gold if you have pairs to upgrade. That costs 2 gold of interest a round until you are back at ${FULL_INTEREST}. Each fight you lost there cost ${each} health on average.`
+        : `Open the rounds above and compare your board with the one that beat you. Look for the first fight where a pair, an item or a slot was left unused, and fix that one a round earlier.`,
+      rule: rich * 2 > hurt.length ? `When I lose two fights in a row in stage ${stage}${weak} and have pairs, I roll down to 30 gold.` : `When I lose two fights in a row in stage ${stage}, I check pairs, items and slots before I save.`,
     }) };
   });
   const stage = stages.filter((s) => recurs(s) && costs(s)).sort((a, b) => gap(b) * b.times - gap(a) * a.times)[0];

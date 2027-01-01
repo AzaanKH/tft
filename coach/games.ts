@@ -198,6 +198,7 @@ export function registerGames(server: McpServer, games: Games, data: ExplorerDat
     const trendText = (t: Trend) => ({
       pattern: t.title, happenedIn: `${t.times} of ${t.of} games, ${lately(t).times} of the last ${lately(t).of}`,
       averageFinish: t.finish && { with: +t.finish.with.toFixed(1), without: +t.finish.without.toFixed(1) },
+      ...(t.seen ? { alsoSeen: t.seen } : {}),
       examples: t.games.filter((g) => g.examples?.length).slice(-5).map((g) => ({ recording: g.id, finished: g.place, rounds: g.examples!.map((e) => `${e.stage}: ${e.says}`) })),
     });
     return text({

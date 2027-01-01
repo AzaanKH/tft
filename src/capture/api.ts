@@ -48,6 +48,8 @@ export interface RoundReading {
   board?: Board;
   /** What lay on your item bench going into the fight. Missing where `board` is, and in games read before version 7. */
   bench?: Benched;
+  /** How many of your units had one star going into the fight, of those whose stars could be read. Not saved with the reading: it is counted from your units when the timeline is asked for. */
+  oneStar?: { n: number; of: number };
 }
 
 /** The items you had not given to anyone. */

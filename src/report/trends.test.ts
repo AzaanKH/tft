@@ -76,6 +76,35 @@ describe('findTrends', () => {
     expect([trend.games[1].examples, trend.games[5].examples]).toEqual([undefined, []]);
   });
 
+  it('says what one-star boards went with, from ten fights of each on', () => {
+    // Out of the others, so that the stage cost more: seven who lose nothing.
+    const lobby = Array.from({ length: 7 }, () => ({ rounds: stages.map(() => ({ hp: 90 })) })) as Timeline['lobby'];
+    const stage = (i: number, place: number, n: number, loses: boolean): Finished => {
+      const g = game(i, place, [60, 60, 60, 60, 60], { oneStar: { n, of: 6 } });
+      if (!loses) for (const r of g.timeline.rounds) r.hpStart = r.hpEnd = 90;
+      return { ...g, timeline: { ...g.timeline, lobby } };
+    };
+    const games = [1, 2, 3, 4, 5, 6].map((i) => stage(i, i % 2 ? 7 : 2, i % 2 ? 4 : 3, i % 2 === 1));
+    const trend = findTrends(games, name).costly.find((t) => t.kind === 'stage')!;
+    expect(trend.seen).toBe('With mostly one-star units you lost 15 of 15 fights there, and with more upgrades 0 of 15. You had 50 gold or more going into 15 of the 15 fights you lost in the marked games.');
+    expect(trend.instead).toMatch(/^After two losses in a row with mostly one-star units, go down to 30 gold/);
+    expect(trend.rule).toBe('When I lose two fights in a row in stage 4 with mostly one-star units and have pairs, I roll down to 30 gold.');
+    expect(trend.games[0].examples![0].says).toContain('4 of 6 units had one star');
+    // As bad with upgrades: nothing to say about stars.
+    const same = findTrends(games.map((g, i) => (i % 2 ? g : { ...g, timeline: { ...g.timeline, rounds: g.timeline.rounds.map((r) => ({ ...r, oneStar: { n: 1, of: 6 } })) } })), name).costly.find((t) => t.kind === 'stage')!;
+    expect(same.seen).toMatch(/^You had 50 gold/);
+    expect(same.instead).toMatch(/^After two losses in a row, go down/);
+  });
+
+  it('puts what went with the most places first, and not only what happened last', () => {
+    const order = findTrends(Array.from({ length: 20 }, (_, i) => {
+      const often = i < 9 && i % 3 !== 2, late = i >= 17;
+      const g = game(i + 1, often || late ? 7 : 3, late ? poor : fine, often ? { bench: { items: ['Tear Of The Goddess', 'Chain Vest'] } } : { bench: { items: [] } });
+      return g;
+    }), name).costly.map((t) => t.kind);
+    expect(order).toEqual(['items', 'broke']);
+  });
+
   it('needs no comparison for gold left at the end', () => {
     const out = (i: number, place: number) => game(i, place, [50, 50, 50, 50, 44], {}, 20);
     const games = [out(1, 2), out(2, 5), out(3, 7)];

@@ -3,6 +3,7 @@ import type { Apps } from './apps';
 import type { Chats } from './chat';
 import type { CaptureService } from './service';
 import type { RecordingStore } from './store';
+import { timelineWithStars } from './stars';
 
 /** A JSON answer, or a file to send (with Range support) by whichever transport asked. */
 export type RouteResult = { status: number; json: unknown } | { status: 200; file: string };
@@ -180,7 +181,7 @@ export async function route(
       if (method === 'POST' && parts[3] === 'link') return ok(await service.link(id, true));
       if (method === 'POST' && parts[3] === 'read') return ok(service.startReading(id));
       if (method === 'GET' && parts[3] === 'timeline') {
-        const timeline = store.timeline(id);
+        const timeline = timelineWithStars(store, id);
         return timeline ? ok(timeline) : { status: 404, json: { error: 'This recording has not been read yet.' } };
       }
       if (parts[3] === 'units') {

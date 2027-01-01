@@ -69,6 +69,7 @@ export function KeepsHappening({ games, onWatch, children }: { children?: ReactN
     {found.costly.map((t) => <section className="trend" key={t.kind} aria-label={t.title}>
       <h2>{t.title}</h2>
       <p>{often(t)} {t.finish && <>You finished <strong>{t.finish.with.toFixed(1)}</strong> on average in those, and <strong>{t.finish.without.toFixed(1)}</strong> in the others.</>}</p>
+      {t.seen && <p>{t.seen}</p>}
       <Tape trend={t} dates={dates} onWatch={onWatch} />
       <div className="trend-instead">
         <div><h3>Do this instead</h3><p>{t.instead}</p>
