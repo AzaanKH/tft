@@ -191,6 +191,9 @@ screen and reads Riot's public API after the game: it never reads game memory, i
   what to do instead, with the rounds behind it. It takes three games. The rules are in `src/report/trends.ts`, and `compare_games` gives the AI the same list.
 - **One focus:** make one of those patterns your focus. It stays at the top of Match report, and each later game is checked against it once it has been read. Your own answer counts over the reading.
 - **Results by comp** in Match report groups your games by the units that held the items, next to how ranked boards with the same carries finished
+- **Five-minute review** in Match report, or **Review the next game** in Capture, goes through the games you have not reviewed yet, newest first. It plays up to three fights you lost:
+  one from up to stage 3, one from stage 4 and one later, as a later loss always costs more and would hide the early ones. The knock-out is left out unless there is nothing else. You say what you would change, write down one lesson,
+  and choose what to keep of the game. The video stays unless you pick something else. It uses no AI. Pictures of several games are saved one after another in the background. The picks are in `src/report/quick.ts`.
 - **Why you lost these fights** in Match report shows the costliest fights with your gold, components and level going in. **Find out why** has your AI app look at five frames:
   who you faced, what decided it, and what you could have changed before it (1 request, up to 3 once you have corrected the coach)
 - **That's wrong** under anything the coach says takes it away and asks what is true instead, for any game or only this one. Every later question carries your corrections, and each

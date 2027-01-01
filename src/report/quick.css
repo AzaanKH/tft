@@ -1,0 +1,67 @@
+.five { min-height: 0; overflow-y: auto; }
+.five-page { max-width: 1680px; margin: 0 auto; padding: 14px var(--gutter) 48px; container-type: inline-size; }
+.five-page > header { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 18px; }
+.five-page > header ol { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.five-page > header li button { position: relative; display: grid; justify-items: start; min-width: 100px; padding: 7px 30px 7px 14px; border: 0; border-radius: 12px; background: none; color: var(--muted); }
+.five-page > header li button:hover { background: var(--raised); }
+.five-page > header [aria-current] { background: color-mix(in oklab, var(--accent) 24%, transparent); color: var(--ink); }
+.five-page > header b { color: var(--ink); font-size: 18px; font-weight: 700; }
+.five-page > header small { font-size: 13px; }
+.five-page > header li svg { position: absolute; top: 13px; right: 11px; color: var(--good); }
+.five h1 { max-width: 22ch; margin: 0; outline: none; font-size: clamp(30px, 3vw, 44px); font-weight: 680; line-height: 1.08; letter-spacing: -.03em; text-wrap: balance; }
+.five p { max-width: 64ch; margin: 0; font-size: 16px; line-height: 1.5; }
+.five [role=alert] { color: var(--bad); }
+.five-problem { padding-bottom: 14px; }
+
+.five-fight { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 24px 40px; align-items: start; }
+.five-fight > div { display: grid; gap: 18px; min-width: 0; }
+.five-fight .round-board { margin: 0; }
+.five-fight h2 { margin: 0 0 8px; font-size: 16px; font-weight: 650; }
+.five-left { color: var(--muted); }
+.five-weigh { padding: 14px 18px; border-radius: 16px; background: color-mix(in oklab, var(--two) 17%, var(--sky)); }
+.five-none { padding: 40px 24px; border-radius: 18px; background: var(--surface); color: var(--muted); }
+
+.five-screen { position: relative; display: grid; place-items: center; width: 100%; max-height: 66dvh; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; background: #100c20; color: var(--muted); }
+.five-screen :is(video, img) { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.five-screen :is(p, small) { position: absolute; inset: auto 16px 16px; padding: 10px 14px; border-radius: 12px; background: var(--surface); }
+.five-clip { display: grid; gap: 12px; min-width: 0; }
+.five-controls { display: flex; align-items: center; gap: 14px; }
+.five-controls input { flex: 1; min-width: 60px; accent-color: var(--accent); }
+.five-controls [aria-pressed=true] { background: color-mix(in oklab, var(--accent) 30%, transparent); }
+
+.five fieldset { margin: 0; padding: 0; border: 0; }
+.five legend { margin-bottom: 10px; padding: 0; font-size: 18px; font-weight: 650; }
+.five fieldset:not(.cap-keep) > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.five :is(fieldset:not(.cap-keep) > div, .five-rules) > button { min-height: 40px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 14px; background: none; font-size: 15px; font-weight: 600; text-align: left; }
+.five :is(fieldset:not(.cap-keep) > div, .five-rules) > button:hover { background: var(--raised); }
+.five :is(fieldset:not(.cap-keep) > div, .five-rules) > [aria-pressed=true] { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 28%, transparent); }
+.five-text { display: grid; gap: 8px; color: var(--muted); font-size: 15px; }
+.five-text textarea { width: 100%; padding: 11px 14px; border: 1px solid var(--edge); border-radius: 14px; color: var(--ink); font-size: 16px; line-height: 1.45; resize: vertical; }
+.five-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+
+.five :is(.five-lesson, .five-keep, .five-done) { display: grid; justify-items: start; gap: 20px; max-width: 760px; }
+.five .five-done { max-width: 1680px; padding-top: 12dvh; }
+.five-lesson .five-text { width: 100%; }
+/* The page's own heading asks the same. */
+.five-keep .cap-keep legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.five-lesson dl { display: grid; gap: 8px; margin: 0; font-size: 16px; line-height: 1.5; }
+.five-lesson dl div { display: flex; gap: 16px; }
+.five-lesson dt { flex: none; width: 36px; font-weight: 700; }
+.five-lesson dd { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.five-rules { display: grid; justify-items: start; gap: 8px; }
+.five-rules p { color: var(--muted); font-size: 15px; }
+.five-check { display: flex; gap: 12px; font-size: 16px; cursor: pointer; }
+.five-check input { flex: none; width: 18px; height: 18px; margin: 3px 0 0; }
+.five-check small { display: block; color: var(--muted); font-size: 14px; }
+
+@container (max-width: 940px) {
+  .five-fight { grid-template-columns: minmax(0, 1fr); }
+  .five-page > header { align-items: flex-start; }
+  .five-page > header li button { min-width: 0; }
+}
+@container (max-width: 560px) {
+  .five-page > header { flex-direction: column-reverse; }
+  .five-page > header small { display: none; }
+  .five-page > header li button { padding-right: 14px; }
+  .five-page > header li svg { display: none; }
+}

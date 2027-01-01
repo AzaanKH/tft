@@ -42,6 +42,13 @@ export interface LostFight {
   oneStar?: { n: number; of: number };
 }
 
+/** What was true as a fight began, in words that go on from "Going in, you had". */
+export const goingIn = (fight: LostFight): string[] => [
+  fight.gold !== undefined && fight.gold >= 10 && `${fight.gold} gold in the bank`,
+  fight.could.length > 0 && `components on the bench for ${fight.could.length === 1 ? fight.could[0] : `an item (${fight.could.slice(0, 3).join(', ')}${fight.could.length > 3 ? ' and others' : ''})`}`,
+  fight.level !== undefined && fight.lobbyLevel !== undefined && fight.level !== fight.lobbyLevel && `level ${fight.level}, the lobby ${fight.lobbyLevel}`,
+].filter((f) => typeof f === 'string');
+
 /** Every lost fight, costliest first, with what was true as it began. */
 export function lostFights(t: Timeline, units: ReadUnits | undefined, name: (id: string) => string): LostFight[] {
   return t.rounds.flatMap((r, index): LostFight[] => {

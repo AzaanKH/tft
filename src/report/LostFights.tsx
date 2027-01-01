@@ -4,7 +4,7 @@ import { CHAT_APP_NAME, type ChatApp, type FightReason, type FightReviews, type 
 import type { ExplorerData } from '../explorer/data';
 import { ItemIcon, UnitIcon } from '../explorer/parts';
 import { remembered, request } from '../film/useChat';
-import { lostFights, type LostFight } from './fights';
+import { goingIn, lostFights, type LostFight } from './fights';
 import { Claim } from './told';
 import { usePicture } from './usePicture';
 import './fights.css';
@@ -59,11 +59,7 @@ function Fight({ game, fight, state, error, data, onLook, onWatch }: { game: Rec
   const second = review?.second ?? fight.at;
   const picture = usePicture(game.id, second);
   const problem = error || state?.problem;
-  const facts = [
-    fight.gold !== undefined && fight.gold >= 10 && `${fight.gold} gold in the bank`,
-    fight.could.length > 0 && `components on the bench for ${fight.could.length === 1 ? fight.could[0] : `an item (${fight.could.slice(0, 3).join(', ')}${fight.could.length > 3 ? ' and others' : ''})`}`,
-    fight.level !== undefined && fight.lobbyLevel !== undefined && fight.level !== fight.lobbyLevel && `level ${fight.level}, the lobby ${fight.lobbyLevel}`,
-  ].filter((f) => typeof f === 'string');
+  const facts = goingIn(fight);
   return <div className="fight">
     <button type="button" className="fight-picture" aria-label={`${game.videoGone ? 'Open' : 'Watch'} the fight in ${fight.stage}`} onClick={() => onWatch(Math.max(0, fight.at - 2))}>
       {picture ? <img src={picture} alt={`Both boards in ${fight.stage}`} /> : <span>{game.noPictures ? 'No pictures were kept' : picture === null ? 'No picture right now' : 'Opening the fight…'}</span>}

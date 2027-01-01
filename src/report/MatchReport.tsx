@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { MessageSquare, Play, Scale } from 'lucide-react';
+import { MessageSquare, Play, Scale, Timer } from 'lucide-react';
 import type { Lesson, LinkedMatch, RecordingMeta, Timeline } from '../capture/api';
 import { useCapture } from '../capture/useCapture';
 import { Legal } from '../Legal';
@@ -17,6 +17,8 @@ import { FocusCard } from './Focus';
 import { KeepsHappening } from './KeepsHappening';
 import { LostFights } from './LostFights';
 import { TellCoach } from './TellCoach';
+import { visit, usePlace } from '../place';
+import { QuickReview, ReviewDone } from './QuickReview';
 import { InTheShop } from './InTheShop';
 import { WhatWaited } from './WhatWaited';
 import { WhereTheyStood } from './WhereTheyStood';
@@ -35,19 +37,27 @@ interface Props {
   across?: Across;
   onAcross: (across: Across) => void;
   onFilm: (start: FilmStart) => void;
+  /** Starts the five-minute review of a game. */
+  onReview: (id: string) => void;
   /** Opens this game's final boards in Who wins? */
   onCompare: (recording: string) => void;
   onCapture: () => void;
 }
 
 /** One of your finished games on a page: how it ended, how it went, and where to look first. Facts only; judging them is what the review chat is for. */
-export function MatchReport({ recordingId, onSelect, across, onAcross, onFilm, onCompare, onCapture }: Props) {
+export function MatchReport({ recordingId, onSelect, across, onAcross, onReview, onFilm, onCompare, onCapture }: Props) {
   const { connection } = useCapture();
+  const quick = usePlace<number | 'done'>('quick');
   if (connection.status === 'connecting') return <p className="empty" role="status">Looking for your recordings…</p>;
   const games = connection.status === 'online' ? connection.snapshot.recordings.filter((r) => r.match || r.read?.status === 'done') : [];
   const game = games.find((r) => r.id === recordingId) ?? games[0];
   if (!game) return <NoGames offline={connection.status === 'offline'} onCapture={onCapture} />;
   const read = games.filter((g) => g.read?.status === 'done');
+  if (quick === 'done') return <ReviewDone games={read} onReview={onReview} onReport={() => visit({ quick: undefined })} />;
+  if (quick !== undefined && game.read?.status === 'done') return <>
+    <GameBar game={game} games={[game]} onSelect={onSelect} />
+    <QuickReview key={game.id} game={game} step={quick} onFilm={(second) => onFilm({ recording: game.id, second })} />
+  </>;
   const both = read.length > 1 && <div className="pick report-view" role="group" aria-label="What to report on">
     <button type="button" aria-pressed={!across} onClick={() => onAcross(false)}>One game</button>
     <button type="button" aria-pressed={across === true} onClick={() => onAcross(true)}>Your last games</button>
@@ -63,12 +73,12 @@ export function MatchReport({ recordingId, onSelect, across, onAcross, onFilm, o
   return (
     <>
       <GameBar game={game} games={games} onSelect={onSelect} />
-      <Report key={`${game.id} ${game.read?.status === 'done' && game.read.version}`} game={game} games={read} onFilm={onFilm} onCompare={() => onCompare(game.id)}>{both}{focus}</Report>
+      <Report key={`${game.id} ${game.read?.status === 'done' && game.read.version}`} game={game} games={read} onFilm={onFilm} onReview={() => onReview(game.id)} onCompare={() => onCompare(game.id)}>{both}{focus}</Report>
     </>
   );
 }
 
-function Report({ game, games, onFilm, onCompare, children }: { children?: ReactNode; game: RecordingMeta; games: RecordingMeta[]; onFilm: (start: FilmStart) => void; onCompare: () => void }) {
+function Report({ game, games, onFilm, onReview, onCompare, children }: { onReview: () => void; children?: ReactNode; game: RecordingMeta; games: RecordingMeta[]; onFilm: (start: FilmStart) => void; onCompare: () => void }) {
   const { match } = game;
   const { timeline, error } = useTimeline(game);
   /** The video was read, and there was something to read. */
@@ -96,7 +106,10 @@ function Report({ game, games, onFilm, onCompare, children }: { children?: React
               {out && ` Knocked out in ${out.stage}.`}
             </p>
           </div>
-          {read && <button className="button button--primary" onClick={() => onFilm({ recording: game.id, guided: true })}>Guided review</button>}
+          {read && <div className="report-start">
+            <button className="button button--primary" onClick={onReview}><Timer size={16} /> {game.reviewed ? 'Review it again' : 'Five-minute review'}</button>
+            <button className="button" onClick={() => onFilm({ recording: game.id, guided: true })}>Guided review</button>
+          </div>}
           {match && data && <div className="report-carries" aria-hidden="true">
             {carries.map((id) => {
               const unit = match.units.find((u) => u.id === id)!;

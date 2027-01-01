@@ -117,3 +117,6 @@
 .cap-keep input { flex: none; width: 17px; height: 17px; margin: 3px 0 0; accent-color: var(--ink); }
 .cap-keep span { max-width: 74ch; color: var(--muted); font-size: 14px; line-height: 1.45; }
 .cap-keep strong { display: block; color: var(--ink); font-size: 15px; }
+.cap-review { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 28px; padding: 20px 24px; border-radius: 20px; background: color-mix(in oklab, var(--accent) 17%, var(--sky)); }
+.cap-review h2 { margin: 0 0 4px; }
+.cap-review p { max-width: 70ch; margin: 0; font-size: 15px; line-height: 1.5; }

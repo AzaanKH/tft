@@ -234,6 +234,10 @@ export interface RecordingMeta {
   noPictures?: true;
   /** Never make room by deleting this video. */
   keepVideo?: true;
+  /** When the player finished the five-minute review of it, in ms. */
+  reviewed?: number;
+  /** The player wants only pictures of it. The video goes once they are saved. */
+  wish?: 'pictures';
 }
 
 /** When a patch went live, in ms. */
@@ -400,6 +404,14 @@ export interface Chat {
 
 /** What the player wrote about rounds before revealing how they went, by round ("4-3"). */
 export type RoundNotes = Record<string, string>;
+/** What the player would change before a fight. */
+export const FIGHT_CHANGES = ['roll', 'less', 'level', 'items', 'units', 'place', 'none'] as const;
+export type FightChange = (typeof FIGHT_CHANGES)[number];
+/** What the player said about the fights of a five-minute review, by round. */
+export type QuickAnswers = Record<string, { changes: FightChange[]; text?: string }>;
+export const areAnswers = (x: unknown): x is QuickAnswers => typeof x === 'object' && x !== null && !Array.isArray(x)
+  && Object.entries(x).every(([round, a]) => isRound(round) && Array.isArray(a?.changes) && a.changes.every((c: unknown) => FIGHT_CHANGES.includes(c as FightChange)) && (a.text === undefined || typeof a.text === 'string'));
+
 /** Stages and rounds as the game counts them, from 1. */
 export const isRound = (name: string) => /^[1-9]-[1-9]$/.test(name);
 export const areNotes = (x: unknown): x is RoundNotes =>

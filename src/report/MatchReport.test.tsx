@@ -58,7 +58,7 @@ describe('Match report', () => {
   });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
   const open = async (recordings: RecordingMeta[]) => {
-    const view = render(<MatchReport onSelect={() => {}} onAcross={() => {}} onFilm={onFilm} onCompare={onCompare} onCapture={onCapture} />);
+    const view = render(<MatchReport onSelect={() => {}} onAcross={() => {}} onFilm={onFilm} onReview={() => {}} onCompare={onCompare} onCapture={onCapture} />);
     push({ recordings });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     return view;
@@ -158,7 +158,7 @@ describe('Match report', () => {
         const id = /recordings\/(.)\/timeline/.exec(url)?.[1];
         return id && !games[id] ? new Response('{}', { status: 500 }) : new Response(JSON.stringify(id ? games[id] : url === '/api/lessons' ? [] : url.endsWith('index.json') ? { patches: ['19.2'] } : data));
       }));
-      render(<MatchReport across onSelect={onSelect} onAcross={onAcross} onFilm={onFilm} onCompare={onCompare} onCapture={onCapture} />);
+      render(<MatchReport across onSelect={onSelect} onAcross={onAcross} onFilm={onFilm} onReview={() => {}} onCompare={onCompare} onCapture={onCapture} />);
       push({ recordings: ids.map((id) => game({ id, match, read: { status: 'done', version: 9 } })) });
       await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
       return { onAcross, onSelect };
@@ -221,7 +221,7 @@ describe('Match report', () => {
         if (init?.method === 'POST') { sent.push([url, JSON.parse(init.body as string)]); chat = answers(`Look at [[${id} 4-2]] and **[[${id} 0:25]]**, but not [[2020-01-02_03-04-05 5-1]].\n\nLesson: Spend it.\n\nThen [[${id}`); }
         return new Response(JSON.stringify(recording ? games[recording] : url === '/api/chat/games' ? chat : url === '/api/chat/apps' ? [{ id: 'claude-code' }] : url === '/api/lessons' ? [] : url.endsWith('index.json') ? { patches: ['19.2'] } : data));
       }));
-      render(<MatchReport across onSelect={() => {}} onAcross={() => {}} onFilm={onFilm} onCompare={onCompare} onCapture={onCapture} />);
+      render(<MatchReport across onSelect={() => {}} onAcross={() => {}} onFilm={onFilm} onReview={() => {}} onCompare={onCompare} onCapture={onCapture} />);
       push({ recordings: [id, 'b'].map((x) => game({ id: x, match, read: { status: 'done', version: 9 } })) });
       const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
       await settle();
@@ -243,7 +243,7 @@ describe('Match report', () => {
       // What was being written is still there after a look at Film room.
       fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'I was going' } });
       cleanup();
-      render(<MatchReport across onSelect={() => {}} onAcross={() => {}} onFilm={onFilm} onCompare={onCompare} onCapture={onCapture} />);
+      render(<MatchReport across onSelect={() => {}} onAcross={() => {}} onFilm={onFilm} onReview={() => {}} onCompare={onCompare} onCapture={onCapture} />);
       push({ recordings: [id, 'b'].map((x) => game({ id: x, match, read: { status: 'done', version: 9 } })) });
       await settle();
       expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toBe('I was going');
@@ -262,7 +262,7 @@ describe('Match report', () => {
         if (init?.method === 'POST') sent.push([url, JSON.parse(init.body as string)]);
         return new Response(JSON.stringify(id ? games[id] : url === '/api/focus' ? null : url === '/api/corrections' ? [] : url === '/api/chat/games' ? { messages: [] } : url === '/api/chat/apps' ? [{ id: 'claude-code' }] : url === '/api/lessons' ? [] : url.endsWith('index.json') ? { patches: ['19.2'] } : data));
       }));
-      render(<MatchReport across="trends" onSelect={() => {}} onAcross={() => {}} onFilm={onFilm} onCompare={onCompare} onCapture={onCapture} />);
+      render(<MatchReport across="trends" onSelect={() => {}} onAcross={() => {}} onFilm={onFilm} onReview={() => {}} onCompare={onCompare} onCapture={onCapture} />);
       push({ recordings: ids.map((id, i) => game({ id, match: { ...match, placement: i % 2 ? 7 : 2 }, read: { status: 'done', version: 9 } })) });
       const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
       await settle();
@@ -284,7 +284,7 @@ describe('Match report', () => {
     });
 
     it('asks for more games before it speaks of anything that keeps happening', async () => {
-      render(<MatchReport across="trends" onSelect={() => {}} onAcross={() => {}} onFilm={onFilm} onCompare={onCompare} onCapture={onCapture} />);
+      render(<MatchReport across="trends" onSelect={() => {}} onAcross={() => {}} onFilm={onFilm} onReview={() => {}} onCompare={onCompare} onCapture={onCapture} />);
       push({ recordings: ['a', 'b'].map((id) => game({ id, match, read: { status: 'done', version: 9 } })) });
       await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
       expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^It takes 3 games/);

@@ -34,11 +34,13 @@ export function App() {
   /** The game that Match report asked Who wins? to open. */
   const [compare, setCompare] = useState<{ recording: string }>();
   // Another page or game starts outside the guided review, unless it asks for it.
-  const open = (changes: Partial<Page>) => visit({ page: { ...page, ...changes }, guided: undefined, step: undefined });
+  const open = (changes: Partial<Page>) => visit({ page: { ...page, ...changes }, guided: undefined, step: undefined, quick: undefined });
   const go = (next: Section) => open({ section: next, start: undefined });
   const openFilm = (at: FilmStart) => open({ section: 'film', recordingId: at.recording, start: at });
   /** Another game in the same view, which a guided review stays in. */
   const select = (id: string) => visit({ page: { ...page, recordingId: id }, step: undefined });
+  /** The five-minute review of a game. */
+  const review = (id: string) => visit({ page: { ...page, section: 'report', recordingId: id, across: false, start: undefined }, guided: undefined, step: undefined, quick: 0 });
   const setAcross = (on: Across) => visit({ page: { ...page, across: on } });
   const lab = section === 'learn' || section === 'explorer' || section === 'lobby' ? section : null;
 
@@ -56,9 +58,9 @@ export function App() {
 
       <div className="app-page">
         <LabArea section={lab} compare={compare} />
-        {section === 'capture' && <CaptureView onOpenFilm={(id) => openFilm({ recording: id })} />}
+        {section === 'capture' && <CaptureView onOpenFilm={(id) => openFilm({ recording: id })} onReview={review} />}
         {section === 'film' && <FilmRoom recordingId={recordingId} onSelect={select} start={start} onCapture={() => go('capture')} />}
-        {section === 'report' && <MatchReport recordingId={recordingId} onSelect={select} across={across} onAcross={setAcross} onFilm={openFilm} onCompare={(recording) => { setCompare({ recording }); go('learn'); }} onCapture={() => go('capture')} />}
+        {section === 'report' && <MatchReport recordingId={recordingId} onSelect={select} across={across} onAcross={setAcross} onReview={review} onFilm={openFilm} onCompare={(recording) => { setCompare({ recording }); go('learn'); }} onCapture={() => go('capture')} />}
       </div>
     </div>
   );

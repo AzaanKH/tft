@@ -21,10 +21,12 @@ export const KEEPS: Record<Keep, { name: string; says: string }> = {
   nothing: { name: 'Delete the whole game', says: 'The game leaves your report, trends and results by comp, along with its chats, notes and reviews. Lessons and corrections stay.' },
 };
 
-export function KeepPicker({ name, keep, pick, only = KEEP }: { name: string; keep: Keep; pick: (keep: Keep) => void; only?: readonly Keep[] }) {
+const CHOICE: Record<Keep | 'video', { name: string; says: string }> = { ...KEEPS, video: { name: 'Keep the video', says: 'The game stays as it is, and you can watch it again.' } };
+
+export function KeepPicker<K extends Keep | 'video' = Keep>({ name, keep, pick, only = KEEP as readonly Keep[] as readonly K[] }: { name: string; keep: K; pick: (keep: K) => void; only?: readonly K[] }) {
   return <fieldset className="cap-keep">
     <legend>What should stay?</legend>
-    {only.map((k) => <label key={k}><input type="radio" name={name} checked={keep === k} onChange={() => pick(k)} /><span><strong>{KEEPS[k].name}</strong>{KEEPS[k].says}</span></label>)}
+    {only.map((k) => <label key={k}><input type="radio" name={name} checked={keep === k} onChange={() => pick(k)} /><span><strong>{CHOICE[k].name}</strong>{CHOICE[k].says}</span></label>)}
   </fieldset>;
 }
 

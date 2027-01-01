@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { BACKUP_FILE, BEFORE, fileOf, Saved, type Kind } from './db';
-import { ALL_GAMES, areNotes, CHAT_APP_NAME, type ChatAppId, type ChatMessage, type Correction, FIGHT_REASONS, type FightReview, type Filmstrip, type Focus, type GameFacts, type Lesson, type NamedUnit, type ReadUnits, type RecordingMeta, type RoundNotes, type Timeline } from '../src/capture/api';
+import { areAnswers, type QuickAnswers, ALL_GAMES, areNotes, CHAT_APP_NAME, type ChatAppId, type ChatMessage, type Correction, FIGHT_REASONS, type FightReview, type Filmstrip, type Focus, type GameFacts, type Lesson, type NamedUnit, type ReadUnits, type RecordingMeta, type RoundNotes, type Timeline } from '../src/capture/api';
 
 export type { RecordingMeta, RecordingStatus } from '../src/capture/api';
 
@@ -211,6 +211,16 @@ export class RecordingStore {
     return notes;
   }
 
+  /** What the player said in the five-minute review. */
+  quick(id: string): QuickAnswers {
+    return this.own('quick', id, 'Your answers about this game', areAnswers) ?? {};
+  }
+
+  saveQuick(id: string, answers: QuickAnswers): QuickAnswers {
+    this.saveOwn('quick', id, answers);
+    return answers;
+  }
+
   /** Oldest first. They outlive the recordings they came from. */
   lessons(): Lesson[] {
     return this.own('lessons', '', 'Your saved lessons', areLessons) ?? [];
@@ -298,7 +308,8 @@ export class RecordingStore {
   dropVideo(id: string, pictures = true): void {
     const meta = this.get(id);
     if (!meta || (meta.videoGone && (pictures || meta.noPictures))) return;
-    this.saveOwn('game', id, { ...meta, videoGone: true, ...(pictures ? {} : { noPictures: true }) });
+    const { wish: _, ...rest } = meta;
+    this.saveOwn('game', id, { ...rest, videoGone: true, ...(pictures ? {} : { noPictures: true }) });
     this.pending.delete(id);
     try { for (const file of this.videos(meta)) removeFile(file); }
     catch (error) {
@@ -347,7 +358,7 @@ export class RecordingStore {
     // Nor does a copy of it stay: the picture of the match, the files from before the database, and the backup.
     const before = path.join(this.dir, BEFORE), names = (dir: string) => (existsSync(dir) ? readdirSync(dir).filter((name) => name.startsWith(`${id}.`)).map((name) => path.join(dir, name)) : []);
     const copies = [...(meta.thumbnail ? [this.pathOf(meta.thumbnail)] : []), ...names(before), ...names(path.join(before, 'guided')),
-      ...(['game', 'timeline', 'units', 'chat', 'notes', 'facts', 'fights'] as const).map((kind) => this.pathOf(fileOf(kind, id)))];
+      ...(['game', 'timeline', 'units', 'chat', 'notes', 'facts', 'fights', 'quick'] as const).map((kind) => this.pathOf(fileOf(kind, id)))];
     for (const file of copies) try { removeFile(file); } catch { /* something has it open */ }
     try { if (existsSync(path.join(this.dir, BACKUP_FILE))) this.saved.backup(); } catch { /* the next start makes a new one */ }
     return true;

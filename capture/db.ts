@@ -28,7 +28,7 @@ PRAGMA user_version = ${VERSION};
 `;
 
 /** Everything Hexline saves as one piece. Without a game it is about the player. */
-export type Kind = 'game' | 'timeline' | 'units' | 'chat' | 'notes' | 'facts' | 'fights' | 'guided' | `guided-archive-${number}`
+export type Kind = 'game' | 'timeline' | 'units' | 'chat' | 'notes' | 'facts' | 'fights' | 'quick' | 'guided' | `guided-archive-${number}`
   | 'lessons' | 'corrections' | 'focus' | 'named-units' | 'settings';
 
 /** The file it was before there was a database. */

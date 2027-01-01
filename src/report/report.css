@@ -129,3 +129,4 @@
   .waited-chart { --names: 40px; }
   .waited-item > span:last-child { display: none; }
 }
+.report-start { display: flex; flex-wrap: wrap; gap: 8px; }

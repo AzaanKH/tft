@@ -1,4 +1,4 @@
-import { ALL_GAMES, AUGMENT_ROUNDS, CHAT_APP_NAME, isRound, KEEP, type ChatAppId } from '../src/capture/api';
+import { areAnswers, ALL_GAMES, AUGMENT_ROUNDS, CHAT_APP_NAME, isRound, KEEP, type ChatAppId } from '../src/capture/api';
 import type { Apps } from './apps';
 import type { Chats } from './chat';
 import type { CaptureService } from './service';
@@ -212,6 +212,15 @@ export async function route(
           if (typeof round !== 'string' || !isRound(round)) throw new Error('No such round.');
           if (typeof text !== 'string' || text.length > MAX_NOTE) throw new Error(`Keep a note under ${MAX_NOTE} characters.`);
           return ok(store.saveNote(id, round, text, typeof at === 'number' && Number.isFinite(at) ? at : undefined));
+        }
+      }
+      if (parts[3] === 'quick') {
+        if (method === 'GET') return ok(store.quick(id));
+        if (method === 'POST' && parts[4] === 'done') return ok(service.reviewed(id, (await body()).pictures === true));
+        if (method === 'POST') {
+          const { answers } = await body();
+          if (!areAnswers(answers) || Object.values(answers).some((a) => (a.text?.length ?? 0) > MAX_LESSON)) throw new Error(`Keep an answer under ${MAX_LESSON} characters.`);
+          return ok(store.saveQuick(id, answers));
         }
       }
       if (parts[3] === 'guided') {

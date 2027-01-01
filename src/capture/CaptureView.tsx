@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CopyButton } from '../CopyButton';
 import { Legal } from '../Legal';
-import { Check, Circle, Clapperboard, Clock, Link2, LoaderCircle, MonitorPlay, Play, ScanText, Square, Star, Trash2, TriangleAlert, X } from 'lucide-react';
+import { Check, Circle, Clapperboard, Clock, Link2, LoaderCircle, MonitorPlay, Play, ScanText, Square, Star, Timer, Trash2, TriangleAlert, X } from 'lucide-react';
 import type { ExplorerData } from '../explorer/data';
 import { ordinal, UnitIcon } from '../explorer/parts';
 import { useExplorerData } from '../explorer/useExplorerData';
+import { unreviewed } from '../report/quick';
 import { ENCODER_LABEL, type CaptureSnapshot, type CaptureState, type LinkedMatch, type RecordingMeta } from './api';
 import { FreeSpace, StorageOptions, PatchSetting, size } from './StorageOptions';
 import { inDesktopApp, useCapture } from './useCapture';
@@ -13,7 +14,7 @@ import './capture.css';
 type Call = ReturnType<typeof useCapture>['call'];
 
 /** Record → link → read: the Capture tab. The work happens in `npm run capture`; this page shows and steers it. */
-export function CaptureView({ onOpenFilm }: { onOpenFilm: (id: string) => void }) {
+export function CaptureView({ onOpenFilm, onReview }: { onOpenFilm: (id: string) => void; /** Starts the five-minute review of a game. */ onReview: (id: string) => void }) {
   const { connection, call } = useCapture();
   const explorer = useExplorerData();
   const data = explorer.status === 'ready' ? explorer.data : undefined;
@@ -25,7 +26,7 @@ export function CaptureView({ onOpenFilm }: { onOpenFilm: (id: string) => void }
         <div className="lab-page cap-page">
           {connection.status === 'offline' && <Offline />}
           {connection.status === 'connecting' && <p className="empty" role="status">Connecting to the recorder…</p>}
-          {connection.status === 'online' && <Online snapshot={connection.snapshot} call={call} data={data} onOpenFilm={onOpenFilm} />}
+          {connection.status === 'online' && <Online snapshot={connection.snapshot} call={call} data={data} onOpenFilm={onOpenFilm} onReview={onReview} />}
         </div>
         <Legal />
       </main>
@@ -58,7 +59,7 @@ function Offline() {
   );
 }
 
-function Online({ snapshot, call, data, onOpenFilm }: { snapshot: CaptureSnapshot; call: Call; data?: ExplorerData; onOpenFilm: (id: string) => void }) {
+function Online({ snapshot, call, data, onOpenFilm, onReview }: { onReview: (id: string) => void; snapshot: CaptureSnapshot; call: Call; data?: ExplorerData; onOpenFilm: (id: string) => void }) {
   const { state, recordings } = snapshot;
   const empty = state.current ? 'This recording shows up here once it is saved.'
     : state.phase !== 'starting' && !isReady(state) ? 'No recordings yet. Your games show up here once the setup above works.'
@@ -75,11 +76,26 @@ function Online({ snapshot, call, data, onOpenFilm }: { snapshot: CaptureSnapsho
       <Console state={state} act={act} call={call} />
       {error && <p className="cap-error" role="alert"><TriangleAlert size={15} /> {error}</p>}
       <Setup state={state} act={act} call={call} />
+      <ReviewQueue recordings={recordings} onReview={onReview} />
       <StorageOptions state={state} recordings={recordings} act={act} call={call} />
       <PatchSetting state={state} act={act} call={call} />
       <Recordings empty={empty} recordings={recordings.filter((r) => r.id !== state.current?.id)} keeping={state.keeping} busy={state.gameRunning} reading={state.reading} onOpenFilm={onOpenFilm} act={act} call={call} data={data} />
     </>
   );
+}
+
+/** The way through a pile of videos: one short review at a time, each ending with what to keep. */
+function ReviewQueue({ recordings, onReview }: { recordings: RecordingMeta[]; onReview: (id: string) => void }) {
+  const left = unreviewed(recordings);
+  const all = recordings.filter((r) => r.read?.status === 'done').length;
+  if (!left.length) return null;
+  return <section className="cap-review" aria-labelledby="review-title">
+    <div>
+      <h2 id="review-title">{left.length === all ? `${all} ${all === 1 ? 'game' : 'games'} to review` : `${left.length} of ${all} games left to review`}</h2>
+      <p>About five minutes each. Watch up to three fights you lost, write down one lesson, then choose what to keep.</p>
+    </div>
+    <button type="button" className="button button--primary" onClick={() => onReview(left[0].id)}><Timer size={16} /> Review {left.length === all ? 'the newest game' : 'the next game'}</button>
+  </section>;
 }
 
 function useNow(active: boolean) {
@@ -356,7 +372,8 @@ function RecordingRow({ r, reading, keeping, busy, act, call, data, playing, onP
 
       <div className="cap-rec__when">
         <strong>{dateFmt.format(r.startedAt)}</strong>
-        <span>{minutes !== undefined ? `${minutes} min` : '…'}{r.noPictures ? ', stats only' : r.videoGone ? ', kept as pictures' : r.bytes ? <>, {size(r.bytes)}</> : null}{r.patch && `, patch ${r.patch}`}</span>
+        <span>{minutes !== undefined ? `${minutes} min` : '…'}{r.noPictures ? ', stats only' : r.videoGone ? ', kept as pictures' : r.bytes ? <>, {size(r.bytes)}</> : null}{r.patch && `, patch ${r.patch}`}{r.reviewed && ', reviewed'}</span>
+        {r.wish && keeping?.id !== r.id && <span className="cap-muted">Saves pictures soon, then the video goes. Star the game to keep the video.</span>}
         <span className="cap-muted">{r.trigger === 'auto' ? 'Recorded automatically' : 'Recorded by hand'}</span>
       </div>
 

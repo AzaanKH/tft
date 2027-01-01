@@ -276,12 +276,16 @@ export class CaptureService extends EventEmitter {
   /** Makes room one old game after the other, if the player asked for that. */
   private async makeRoom(): Promise<void> {
     if (this.reading || this.testing) return;
-    for (const { id } of this.overdue()) {
-      if (this.stuck.has(id)) continue;
-      if (!this.overdue().some((m) => m.id === id)) continue;
+    const tried = new Set<string>();
+    // Looked up again each time: saving pictures takes minutes, in which the player can change their mind or review another game.
+    const next = () => [...this.store.list().filter((m) => m.wish && !m.videoGone), ...this.overdue()].find(({ id }) => !this.stuck.has(id) && !tried.has(id));
+    for (let game = next(); game; game = next()) {
+      const { id, wish } = game;
       if (this.reading || this.busyWith(id)) return;
+      tried.add(id);
       const older = this.settings.older;
       try {
+        if (wish) { await this.keepPictures(id); continue; }
         if (older === 'nothing') { await this.erase(id); continue; }
         if (older === 'stats') { await this.keepStats(id); continue; }
         await this.keepPictures(id, true);
@@ -296,9 +300,21 @@ export class CaptureService extends EventEmitter {
   setKeepVideo(id: string, keep: boolean): RecordingMeta | undefined {
     const meta = this.store.get(id);
     if (!meta) return undefined;
-    const { keepVideo: _, ...rest } = meta;
+    const { keepVideo: _, wish, ...others } = meta;
+    const rest = { ...others, ...(wish && !keep ? { wish } : {}) };
     this.changed(this.store.save(keep ? { ...rest, keepVideo: true } : rest));
     if (keep && this.keeping?.id === id) this.keeping.abort.abort();
+    return this.store.get(id);
+  }
+
+  /** The five-minute review of a game is done. Pictures are saved one game after another, when nothing else needs the computer. */
+  reviewed(id: string, pictures: boolean): RecordingMeta | undefined {
+    const meta = this.store.get(id);
+    if (!meta) return undefined;
+    const { wish: _, ...rest } = meta;
+    this.stuck.delete(id);
+    this.changed(this.store.save({ ...rest, reviewed: this.now(), ...(pictures && !meta.videoGone ? { wish: 'pictures' as const } : {}) }));
+    if (pictures) void this.makeRoom().catch(() => {});
     return this.store.get(id);
   }
 
@@ -520,7 +536,7 @@ export class CaptureService extends EventEmitter {
     // Riot can take a while to answer: the recording may have been read or deleted meanwhile.
     const latest = this.store.get(id);
     if (!latest) return undefined;
-    Object.assign(meta, { read: latest.read, file: latest.file, patch: latest.patch, keepVideo: latest.keepVideo, videoGone: latest.videoGone });
+    Object.assign(meta, { read: latest.read, file: latest.file, patch: latest.patch, keepVideo: latest.keepVideo, videoGone: latest.videoGone, noPictures: latest.noPictures, reviewed: latest.reviewed, wish: latest.wish });
     this.changed(this.store.save(meta));
     return meta;
   }

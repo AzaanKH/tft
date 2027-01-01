@@ -215,3 +215,40 @@ it('labels games with the patch of their day, and again when a patch is added', 
   expect(store.get(id)?.patch).toBe('19.3');
   await expect(s.updateSettings({ patch: { patch: 'new', start: 1 } })).rejects.toThrow('19.3');
 });
+
+it('saves the pictures of reviewed games one after another, whatever else is reviewed meanwhile', async () => {
+  const other = '2026-12-28_00-00-00', starred = '2026-12-27_00-00-00';
+  for (const game of [other, starred]) { store.save({ ...store.get(id)!, id: game, file: `${game}.mp4` }); store.saveTimeline(game, t); }
+  const files = [id, other, starred].map(video);
+  let go = () => {};
+  const first = new Promise<void>((resolve) => { go = resolve; });
+  const { s } = service({ still: async () => { await first; return Buffer.from('jpeg'); } });
+  const { chats } = chatsWith();
+  const capture = { service: s, chats };
+  await s.updateSettings({ autoRecord: false });
+  const done = (game: string) => call(capture, 'POST', `recordings/${game}/quick/done`, { pictures: true });
+  for (const game of [id, other, starred]) expect((await done(game)).json).toMatchObject({ reviewed: expect.any(Number), wish: 'pictures' });
+  // The player can still change their mind.
+  await call(capture, 'POST', `recordings/${starred}/keep`, { keep: true });
+  expect(store.get(starred)?.wish).toBeUndefined();
+  expect(files.every((f) => existsSync(f))).toBe(true);
+  go();
+  await vi.waitFor(() => expect(files.map((f) => existsSync(f))).toEqual([false, false, true]));
+  expect(store.list().filter((g) => g.wish)).toEqual([]);
+  expect(store.get(id)).toMatchObject({ videoGone: true, reviewed: expect.any(Number) });
+});
+
+it('keeps what was said in a five-minute review with the game, and takes only real answers', async () => {
+  const { s } = service();
+  const { chats } = chatsWith();
+  const capture = { service: s, chats };
+  const answers = { '4-1': { changes: ['roll'], text: 'I had 90 gold.' } };
+  expect((await call(capture, 'POST', `recordings/${id}/quick`, { answers })).status).toBe(200);
+  expect((await call(capture, 'GET', `recordings/${id}/quick`)).json).toEqual(answers);
+  for (const bad of [undefined, { '4-1': { changes: ['dance'] } }, { x: { changes: [] } }, { '4-1': { changes: [], text: 'a'.repeat(301) } }, { '4-1': null }]) {
+    expect((await call(capture, 'POST', `recordings/${id}/quick`, { answers: bad })).status).toBe(400);
+  }
+  expect(store.quick(id)).toEqual(answers);
+  await call(capture, 'DELETE', `recordings/${id}`);
+  expect(store.quick(id)).toEqual({});
+});
