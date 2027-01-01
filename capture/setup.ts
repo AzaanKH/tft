@@ -8,6 +8,7 @@ import { claim } from './claim';
 import { duration, ffmpegVersion, filmstrip, meanLuma, probeEncoder, remuxToMp4, startRecording, still, thumbnail, unitPicture } from './ffmpeg';
 import { findMatch, otherBoards } from './link';
 import { createGameFinder } from './process';
+import { loadAugments, readAugments, type Art } from './reader/augments';
 import { loadItems, type ItemArt } from './reader/items';
 import { loadChampions, type ChampionArt } from './reader/panel';
 import { readTimeline } from './reader/read';
@@ -49,6 +50,8 @@ export async function createCapture(root: string, recordingsDir = path.join(root
   /** Loaded when they are first needed. */
   let items: ItemArt[] | undefined;
   let champions: ChampionArt[] | undefined;
+  let augments: Art | null | undefined;
+  const augmentArt = () => (augments === undefined ? augments = loadAugments(data) ?? null : augments) ?? undefined;
   const data = path.join(root, 'public', 'data');
   const usual = path.resolve(recordingsDir) === path.join(root, 'recordings');
   // Two capture libraries could have different games with the same timestamp, so each had its own reviews.
@@ -67,6 +70,10 @@ export async function createCapture(root: string, recordingsDir = path.join(root
     probeEncoder: () => probeEncoder(),
     ffmpegVersion,
     readTimeline: (video, onProgress, signal) => readTimeline(video, onProgress, signal, items ??= loadItems(data), champions ??= loadChampions(data)),
+    augments: {
+      art: () => augmentArt()?.patch,
+      read: async (video, timeline, signal) => { const art = augmentArt(); return art && readAugments(video, timeline, art, signal); },
+    },
     championOf: (id) => (champions ??= loadChampions(data)).find((c) => c.id === id)?.name,
     unitPicture,
     still: (video, second, signal) => still(video, second, STILL, signal),

@@ -1,6 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { AUGMENT_ROUNDS, READ_LATE, type Correction, type GameFacts, type Lesson, type RecordingMeta, type RosterUnit, type Timeline } from '../src/capture/api';
+import { AUGMENT_ROUNDS, augmentsOf, READ_LATE, type Correction, type GameFacts, type Lesson, type RecordingMeta, type RosterUnit, type Timeline } from '../src/capture/api';
 import type { ExplorerData } from '../src/explorer/data';
 import { colOf, rowOf } from '../src/learn/hexes';
 import { clock, knockedOut, placeByHealth, roundAt, standings } from '../src/film/timeline';
@@ -128,6 +128,7 @@ export function registerGames(server: McpServer, games: Games, data: ExplorerDat
     })));
     const [offered, bought] = [shopsByRound(timeline), boughtByRound(timeline)];
     const told = toldTo(games, recording.id);
+    const augments = augmentsOf(games.facts?.(recording.id), recording.augments);
     const lessons = games.lessons().slice(-MAX_LESSONS).map((l) => ({ lesson: l.text, ...(l.recording === recording.id ? { from: 'this game' } : {}) }));
     return text({
       source: {
@@ -135,7 +136,8 @@ export function registerGames(server: McpServer, games: Games, data: ExplorerDat
         yourBoard: 'The hexes your units stood on going into the fight, 1 to 7 from the left as the player sees it, with the champion, stars and items where they are known. The names come from the player, or were worked out from the lists of who fought that the game shows after fights and from what the units look like, which can be wrong. Stars and items were read from the icons at the health bar. For anything missing, use view_recording at “seenAt”.',
         itemBench: 'What lay on the player’s item bench going into the fight, read from its icons. “more” counts things that could not be named: consumables, or items that something covered. Missing means it was not read, not that it was empty.',
         shops: 'The shops read while the player looked at them, up to ten times a second. “seen” counts the ones that came up in a round, the free one included. “bought” lists what the player took. “copiesInShops” on the final board counts how often a champion was offered and taken over the whole game. A “?” in a name is a letter Hexline does not know yet. Other copies can come from elsewhere, and letting one go can be right.',
-        notRead: 'Cards that were not taken, augments and the other boards: use view_recording to see them. A missing value could not be read. “Possible opponent” is who the game said the player could fight in that round, with their health after it. An empty comparison with the lobby means someone’s value was missing.',
+        notRead: 'Cards that were not taken, the augments that were offered and the other boards: use view_recording to see them. A missing value could not be read. “Possible opponent” is who the game said the player could fight in that round, with their health after it. An empty comparison with the lobby means someone’s value was missing.',
+        augments: 'The player’s own augments with the round they were taken in, read from their pictures or written by the player. “or” means that several share a picture. Say what one meant for the plays in this game. Never say how well an augment does in general: nobody has those results.',
         patch: recording.patch ? `Played on ${recording.patch}, by the date it was played. The ranked data on this server is from ${data.patch}${recording.patch === data.patch ? '' : ', so comparisons with it may be out of date'}.`
           : `Not recorded. The ranked data on this server is from ${data.patch}; check with the player before comparing.`,
       },
@@ -143,6 +145,7 @@ export function registerGames(server: McpServer, games: Games, data: ExplorerDat
       finished: match && { placement: match.placement, level: match.level, ranked: match.ranked },
       ...(lessons.length ? { lessons } : {}),
       ...(told ? { playerSays: told } : {}),
+      ...(augments.length ? { augments } : {}),
       moments: findMoments(timeline),
       rounds: timeline.rounds.map((r, i) => ({
         round: r.stage, start: r.start, end: r.end, at: clock(r.start),

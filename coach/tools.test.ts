@@ -154,7 +154,7 @@ describe('recorded games', () => {
   it('reviews the latest read game and shows frames from it', async () => {
     const asked: [string, number][] = [];
     const { client, call } = await connect({
-      list: () => [recording('live'), recording('new', { status: 'done', version: 2 }), recording('old', { status: 'done' })],
+      list: () => [recording('live'), { ...recording('new', { status: 'done', version: 2 }), augments: { art: '19.2', seen: [{ round: '2-1', names: ['Ionic Spark Circlet', 'Ionic Spark Crown'] }] } }, recording('old', { status: 'done' })],
       timeline: () => timeline,
       units: async () => [{ name: 'Annie', by: 'you', rounds: [['3-3', 3]], held: [{ stars: 2, items: ['it1'] }], from: 100 }, { rounds: [['3-3', 27]], held: [{ items: [], unsure: true }], from: 100 }],
       lessons: () => [{ id: '1', text: 'Remove items at the start of planning.', recording: 'old' }, { id: '2', text: 'Scout first.', recording: 'new' }],
@@ -172,6 +172,7 @@ describe('recorded games', () => {
     const reply = await call('review_recording');
     const review = reply.json();
     expect(review.recording).toBe('new');
+    expect(review.augments).toEqual([{ round: '2-1', name: 'Ionic Spark Circlet or Ionic Spark Crown' }]);
     expect(review.lessons).toEqual([{ lesson: 'Remove items at the start of planning.' }, { lesson: 'Scout first.', from: 'this game' }]);
     expect(review.finalBoard.units).toEqual([{ name: 'Anchor', stars: 2, items: ['Item 1', 'unlisted'], copiesInShops: { offered: 3, taken: 1 } }]);
     expect(review.rounds.map((r: { yourBoard?: object }) => r.yourBoard)).toEqual([undefined, { frontRow: [1, '4 Annie (2-star, with Item 1)'], secondRow: [], thirdRow: [], backRow: ['7 unnamed unit (maybe more items)'], seenAt: 190.4 }, undefined]);

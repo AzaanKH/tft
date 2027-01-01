@@ -136,7 +136,7 @@ function Report({ game, games, onFilm, onReview, onCompare, children }: { onRevi
           <Held timeline={read} onAsk={(draft) => open(undefined, draft)} />
           <Lessons recording={game.id} onAsk={(draft) => open(undefined, draft)} />
         </div>}
-        {read && <TellCoach recording={game.id} patch={data?.patch} />}
+        {read && <TellCoach recording={game.id} read={game.augments} patch={data?.patch} />}
       </div>
       <Legal />
     </main>

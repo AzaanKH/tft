@@ -3,7 +3,7 @@ import { existsSync, readFileSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { overdue } from '../src/capture/overdue';
 import { calendar, isPatch, patchAt } from '../src/capture/patches';
-import { READ_LATE, READER_VERSION, type CaptureState, type Encoder, type Filmstrip, type Keep, type LinkedMatch, type PatchStart, type Phase, type ReadUnits, type RosterUnit, type TestResult, type Timeline } from '../src/capture/api';
+import { READ_LATE, READER_VERSION, type CaptureState, type Encoder, type Filmstrip, type Keep, type LinkedMatch, type PatchStart, type Phase, type ReadAugments, type ReadUnits, type RosterUnit, type TestResult, type Timeline } from '../src/capture/api';
 import type { Recording, RecordOptions } from './ffmpeg';
 import { lookOf, nameRecording, readOf, settle, typical } from './names';
 import { pictureAt, stillSeconds } from './stills';
@@ -47,6 +47,8 @@ export interface CaptureDeps {
   probeEncoder(): Promise<Encoder | undefined>;
   ffmpegVersion(): Promise<string | undefined>;
   readTimeline(video: string, onProgress: (fraction: number) => void, signal: AbortSignal): Promise<Timeline & { units?: ReadUnits; /** Why there are none. */ noUnits?: string }>;
+  /** Your augments in a game that was read. Undefined without their pictures. `art` is the patch those are from. */
+  augments?: { art(): string | undefined; read(video: string, timeline: Timeline, signal: AbortSignal): Promise<ReadAugments | undefined> };
   /** The name of a champion by Riot's id. */
   championOf?(id: string): string | undefined;
   /** A unit's picture, given where its health bar is. */
@@ -100,6 +102,8 @@ export class CaptureService extends EventEmitter {
   private keeping?: { id: string; progress: number; auto: boolean; abort: AbortController };
   /** Old videos that could not be turned into pictures. Not tried again until the next start. */
   private readonly stuck = new Set<string>();
+  /** Games whose augments could not be read. Not tried again until the next start. */
+  private readonly unread = new Set<string>();
   /** Pictures being cut from videos. */
   private readonly pictures = new Set<AbortController>();
   private strips = new Map<string, { abort: AbortController; job: Promise<Filmstrip | undefined> }>();
@@ -582,7 +586,35 @@ export class CaptureService extends EventEmitter {
     if (again && this.store.has(again)) return void this.read(again, true).catch(() => {});
     const next = this.store.list().find((meta) => meta.status === 'linked' && !meta.videoGone && this.keeping?.id !== meta.id
       && (!meta.read || (meta.read.status === 'done' && meta.read.version !== READER_VERSION)));
-    if (next) void this.read(next.id, false).catch(() => {});
+    if (next) return void this.read(next.id, false).catch(() => {});
+    const unseen = this.deps.augments && this.store.list().find((meta) => this.needsAugments(meta));
+    if (unseen) void this.readAugments(unseen.id).catch(() => {});
+  }
+
+  /** Not looked at yet, or a picture was not known that a newer patch may have. */
+  private needsAugments({ id, read, videoGone, file, augments }: RecordingMeta): boolean {
+    if (read?.status !== 'done' || videoGone || file.endsWith('.mkv') || this.unread.has(id) || this.busyWith(id)) return false;
+    const art = this.deps.augments?.art();
+    return Boolean(art) && (!augments || (augments.art !== art && augments.seen.some((a) => !a.names.length)));
+  }
+
+  /** Only a few moments of the video are looked at, so this takes seconds. It gives way to a game like any reading. */
+  private async readAugments(id: string): Promise<void> {
+    const [meta, timeline] = [this.store.get(id), this.store.timeline(id)];
+    if (!meta || !timeline) return void this.unread.add(id);
+    const reading = { id, progress: 0, byHand: false, abort: new AbortController() };
+    this.reading = reading;
+    this.changed();
+    let augments: ReadAugments | undefined;
+    try { augments = await this.deps.augments?.read(this.store.pathOf(meta.file), timeline, reading.abort.signal); }
+    catch { /* counted as unread below */ }
+    this.reading = undefined;
+    if (!augments && !reading.abort.signal.aborted) this.unread.add(id);
+    try {
+      const latest = this.store.get(id);
+      if (latest && augments) this.store.save({ ...latest, augments });
+    } finally { this.changed(); }
+    if (!reading.abort.signal.aborted) this.readPending();
   }
 
   /** Starts reading one recording by hand, linked or not, and again if it was read before. */
@@ -631,6 +663,8 @@ export class CaptureService extends EventEmitter {
       const latest = this.store.get(id);
       if (latest && result) this.store.save({ ...latest, read: result });
     } finally { this.changed(); }
+    const read = this.store.get(id);
+    if (read && !this.gameRunning && !this.reading && this.needsAugments(read)) await this.readAugments(id);
   }
 
   /** The last answer about units, so that their pictures need no new one. */

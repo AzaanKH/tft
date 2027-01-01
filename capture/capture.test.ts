@@ -511,6 +511,55 @@ describe('CaptureService', () => {
     expect(t.store.get(id)?.read).toEqual({ status: 'done', version: READER_VERSION });
   });
 
+  it('looks for the augments of games read before, once, and again when a newer patch may know them', async () => {
+    let art: string | undefined = '19.2';
+    let looks = 0;
+    const augments = { art: () => art, read: async () => { looks += 1; return { art: art!, seen: [{ round: '2-1', names: looks > 1 ? ['New one'] : [] }] }; } };
+    const t = setup({ augments }, { autoRecord: false });
+    const id = recordingId(0);
+    t.store.save({ id, startedAt: 0, endedAt: 9000, file: `${id}.mp4`, trigger: 'auto', encoder: 'libx264', monitor: 0, status: 'linked', match, read: { status: 'done', version: READER_VERSION } });
+    t.store.saveTimeline(id, timeline);
+    await t.service.init();
+    await t.service.link(id);
+    await settle(); await settle();
+    expect(t.store.get(id)?.augments).toEqual({ art: '19.2', seen: [{ round: '2-1', names: [] }] });
+    await t.service.link(id);
+    await settle();
+    expect(looks).toBe(1);
+    art = '19.3';
+    await t.service.link(id);
+    await settle(); await settle();
+    await t.service.link(id);
+    await settle();
+    expect(looks).toBe(2);
+    expect(t.store.get(id)?.augments?.seen[0].names).toEqual(['New one']);
+  });
+
+  it('stops looking for augments when a game starts, and goes on after it', async () => {
+    let looks = 0;
+    const augments = { art: () => '19.2', read: (_video: string, _timeline: Timeline, signal: AbortSignal) => {
+      looks += 1;
+      return looks > 1 ? Promise.resolve({ art: '19.2', seen: [] }) : new Promise<undefined>((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted'))));
+    } };
+    const t = setup({ augments });
+    await t.service.init();
+    await t.service.start();
+    await t.service.stop();
+    await settle(); await settle();
+    const [{ id }] = t.service.recordings();
+    expect(looks).toBe(1);
+    t.setGame(42);
+    await t.service.poll();
+    await settle();
+    expect(t.service.state().reading).toBeUndefined();
+    expect(t.store.get(id)?.augments).toBeUndefined();
+    t.setGame(undefined);
+    await t.service.poll();
+    await t.service.link(id);
+    await settle(); await settle();
+    expect(t.store.get(id)?.augments).toEqual({ art: '19.2', seen: [] });
+  });
+
   it('reads a game again after the reader has learned more, once', async () => {
     let reads = 0;
     const t = setup({ readTimeline: async () => { reads += 1; return timeline; } });

@@ -168,7 +168,7 @@ export function createGuided({ store, coach, start, gameRunning, reference }: Pi
       if (!guide) throw new Error('Start a new review first.');
       const server = await coach();
       guard();
-      return turns(id, path.resolve(store.dir), guide.app, server, start, signal, { facts: store.facts(id), corrections: store.corrections() })(...args);
+      return turns(id, path.resolve(store.dir), guide.app, server, start, signal, { facts: store.facts(id), corrections: store.corrections(), augments: store.get(id)?.augments })(...args);
     }) as ReturnType<typeof turns>;
     return { t, units, guard, ask, context: gameEvidence(store, id, t, units, reference?.()) };
   }

@@ -200,8 +200,9 @@ screen and reads Riot's public API after the game: it never reads game memory, i
 - **Why you lost these fights** in Match report shows the costliest fights with your gold, components and level going in. **Find out why** has your AI app look at five frames:
   who you faced, what decided it, and what you could have changed before it (1 request, up to 3 once you have corrected the coach)
 - **That's wrong** under anything the coach says takes it away and asks what is true instead, for any game or only this one. Every later question carries your corrections, and each
-  answer that judges you is checked against them by a second request and made again if the mistake is back. That makes a repeat unlikely, not impossible. **What the coach should know** takes
-  your augments and your plan, and lists your corrections to remove them.
+  answer that judges you is checked against them by a second request and made again if the mistake is back. That makes a repeat unlikely, not impossible. **What the coach should know** shows
+  the augments read from the video, takes your plan, and lists your corrections to remove them.
+- **Your augments** are read from the pictures above your board once a game is over, in games recorded before this too. Some share a picture, such as an augment and its +, so type the right one over it. Hexline never shows how well an augment does: Riot leaves augments out of match history.
 - Typed GEP payload normalization and round segmentation
 - Policy gates that discard live opponent data and all augment data
 - Deterministic heuristics for common review patterns such as greedy Stage 4 losses, unused completed items, expensive losses, and clean stabilization
@@ -301,7 +302,7 @@ Riot's TFT policy encourages tools that help players improve over time and calls
 Consequently, Hexline follows these rules (Riot's checked on 24 December 2026):
 
 - Capture/status only during play; coaching unlocks after `match_end`.
-- Never read, store or show augments from a live game. Practice pages may use Riot's public augment list. Overwolf's rule above would apply to those pages if Hexline were ever shipped as an Overwolf app.
+- Never read, store or show augments from a live game. Your own are read from the recording once the game is over, and never counted into results by augment. Practice pages may use Riot's public augment list. Overwolf's rule above would apply to those pages if Hexline were ever shipped as an Overwolf app.
 - Discard opponent board, opponent identity, all-player item bench, and all-player board snapshots while the match is live.
 - Never show "roll now," "buy this," positioning alerts, or opponent predictions in the overlay.
 - Close what could be given a live board while a game is played: Learn except the line guides, the team planner and Emblems, the AI chat, and every tool of the coach server. Explorer and Emblems stay open, as they only look up ranked games from before. The planner takes a comp and nothing else. The player picks what to look up in Emblems. Never fill it in from a live game, and never give either the shop, gold, components, health or augment offers of a live game.

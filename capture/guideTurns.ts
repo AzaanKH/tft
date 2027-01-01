@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { AUGMENT_ROUNDS, FIGHT_REASONS, type FightReview, type ChatAppId, type Correction, type GameFacts, type ReadUnits, type Timeline } from '../src/capture/api';
+import { augmentsOf, FIGHT_REASONS, type ReadAugments, type FightReview, type ChatAppId, type Correction, type GameFacts, type ReadUnits, type Timeline } from '../src/capture/api';
 import { callSchema, comparison, footage, fullOverview, itemVerdicts, response, type Guide, type ReplayEvidence, type Step } from '../src/film/guide';
 import { cutAt, decisionAt, decisionFrames } from '../src/film/hidden';
 import { destinations, openers } from '../src/learn/openings';
@@ -37,12 +37,12 @@ const rules = [
 ].join(' ');
 
 /** What the player has told, about this game and in general. */
-export interface Told { facts: GameFacts; corrections: Correction[] }
+export interface Told { facts: GameFacts; corrections: Correction[]; /** Read from the video. */ augments?: ReadAugments }
 
 /** What counts for a question. With a round, nothing that was only true or said about a later one. */
-export function toldFor({ facts, corrections }: Told, id: string, stage?: string) {
+export function toldFor({ facts, corrections, augments: read }: Told, id: string, stage?: string) {
   const sofar = (round?: string) => !stage || !round || round <= stage;
-  const augments = facts.augments?.flatMap((name, i) => (name && sofar(AUGMENT_ROUNDS[i]) ? [{ round: AUGMENT_ROUNDS[i], name }] : [])) ?? [];
+  const augments = augmentsOf(facts, read).filter(({ round }) => sofar(round));
   const counts = corrections.filter((c) => !c.pattern && (c.always || (c.recording === id && sofar(c.stage))));
   return {
     ...(augments.length ? { augments } : {}), ...(facts.plan ? { plan: facts.plan } : {}),

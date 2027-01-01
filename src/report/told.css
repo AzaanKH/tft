@@ -28,3 +28,5 @@
 .tell li { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; font-size: 15px; line-height: 1.45; }
 .tell li small { display: block; color: var(--muted); font-size: 14px; }
 @container (max-width: 760px) { .tell form { grid-template-columns: minmax(0, 1fr); } }
+.tell form input::placeholder { color: var(--ink); opacity: .85; }
+.tell .tell-more { grid-column: 1 / -1; margin: 0; color: var(--muted); }

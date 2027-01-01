@@ -226,6 +226,8 @@ export interface RecordingMeta {
   note?: string;
   /** Whether the video has been read into a timeline. Missing: not tried yet. */
   read?: { status: 'done'; version?: number; /** Why your units are missing although the rest was read. */ noUnits?: string } | { status: 'failed'; note: string };
+  /** Your augments. Missing until the video was looked at for them. */
+  augments?: ReadAugments;
   /** A problem with the recording itself, e.g. it stopped early. Kept after linking. */
   warning?: string;
   /** The patch it was played on, by when it started: Riot does not say. */
@@ -281,6 +283,32 @@ export interface GameFacts {
   plan?: string;
 }
 export const AUGMENT_ROUNDS = ['2-1', '3-2', '4-2'];
+
+/** An augment of yours, as its picture shows it. */
+export interface SeenAugment {
+  /** The choice it came from, or the round it was first seen in. */
+  round: string;
+  /** Several if they share a picture. None if the picture was covered or is not known. */
+  names: string[];
+}
+export interface ReadAugments { /** The patch whose pictures it was compared with. */ art: string; seen: SeenAugment[] }
+
+const START = /^(.*?)\+*$/;
+/** "Champ Delivery, + or ++" for three that share a picture. */
+export function augmentName(names: string[]): string {
+  const base = START.exec(names[0] ?? '')?.[1] ?? '';
+  const ends = names.slice(1).map((n) => (n.startsWith(base) ? n.slice(base.length).trim() : n));
+  return ends.length ? `${[names[0], ...ends.slice(0, -1)].join(', ')} or ${ends.at(-1)}` : names[0] ?? '';
+}
+
+/** Your augments with their rounds: what the player wrote goes before what was read. */
+export function augmentsOf(facts: GameFacts | undefined, read: ReadAugments | undefined): { round: string; name: string }[] {
+  const seen = read?.seen ?? [];
+  const chosen = AUGMENT_ROUNDS.map((round) => seen.find((s) => s.round === round));
+  const own = AUGMENT_ROUNDS.flatMap((round, i) => { const name = facts?.augments?.[i] || augmentName(chosen[i]?.names ?? []); return name ? [{ round, name }] : []; });
+  const more = seen.filter((s) => !chosen.includes(s) && s.names.length).map((s) => ({ round: s.round, name: augmentName(s.names) }));
+  return [...own, ...more].sort((a, b) => a.round.localeCompare(b.round));
+}
 
 /** The one thing to work on. */
 export interface Focus {

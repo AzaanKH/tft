@@ -76,6 +76,10 @@ it('tells the coach only what counts for the game and the round', () => {
   expect(toldFor(told, id).corrections).toHaveLength(3);
   expect(toldFor(told, id).augments).toHaveLength(2);
   expect(toldFor({ facts: {}, corrections: [] }, id)).toEqual({});
+  // What the player wrote goes before what was read, and nothing from a later round is given away.
+  const augments = { art: '19.2', seen: [{ round: '2-1', names: ['Read'] }, { round: '3-2', names: ['Two', 'Two+', 'Two++'] }, { round: '3-2', names: ['Gift'] }, { round: '4-2', names: [] }] };
+  expect(toldFor({ facts: { augments: ['First', '', ''] }, corrections: [], augments }, id).augments).toEqual([{ round: '2-1', name: 'First' }, { round: '3-2', name: 'Two, + or ++' }, { round: '3-2', name: 'Gift' }]);
+  expect(toldFor({ facts: {}, corrections: [], augments }, id, '2-5').augments).toEqual([{ round: '2-1', name: 'Read' }]);
 });
 
 it('keeps facts, the focus and corrections until they are taken back', async () => {

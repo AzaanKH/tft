@@ -99,3 +99,18 @@ it('shows a kept picture, and never one from after the moment', async () => {
   await later();
   expect(screen.getByText('No picture of this moment.')).toBeTruthy();
 });
+
+it('shows the augments read from the video, and lets the player write over one', async () => {
+  const { TellCoach } = await import('./TellCoach');
+  answers = { 'GET /api/recordings/a/facts': {}, 'GET /api/corrections': [], 'POST /api/recordings/a/facts': {} };
+  const read = { art: '19.2', seen: [{ round: '2-1', names: ['Cheat Code II'] }, { round: '3-2', names: ['Gold Destiny', 'Gold Destiny+'] }, { round: '3-2', names: ['Team Building'] }, { round: '4-2', names: [] }] };
+  render(<TellCoach recording="a" patch="19.2" read={read} />);
+  await settle();
+  const field = (round: string) => screen.getByLabelText(`Augment at ${round}`) as HTMLInputElement;
+  expect(['2-1', '3-2', '4-2'].map((r) => field(r).placeholder)).toEqual(['Cheat Code II', 'Gold Destiny or +', 'Could not be read']);
+  expect(screen.getByText('You also had Team Building (3-2).')).toBeTruthy();
+  fireEvent.change(field('3-2'), { target: { value: 'Gold Destiny+' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save for the coach' }));
+  await settle();
+  expect(sent('POST')[0].body).toEqual({ augments: ['', 'Gold Destiny+', ''] });
+});

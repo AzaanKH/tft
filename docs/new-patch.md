@@ -78,6 +78,7 @@ Only if the first game reads badly.
 - **Positions and digits:** `capture/reader/hud.ts` and `capture/reader/templates.ts`.
 - **Names:** `capture/reader/letters.ts`.
 - **Items:** nothing to edit. It compares against the pictures from `export`, so a new item is unknown until section 3 is done.
+- **Augments:** the same. Games with an unknown one are looked at again by themselves once Hexline is restarted after `export`. If none are found, the row above your board has moved: `ROW` in `capture/reader/augments.ts`.
 
 Try a change with `npm run read -- recordings/<time>.mp4`, which writes to `data/reads` and not to the recording.
 

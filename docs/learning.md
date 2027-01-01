@@ -320,7 +320,7 @@ The player's own account rules still apply. Anthropic requires an age of at leas
 2. Press **Connect an AI** in the header, connect the app you use, and start a new chat in it. For an app that is not listed, see below.
 3. Press **Copy request** in Film room at the round you want to talk about and paste it, or ask “Go through my latest recorded TFT game with me.” Clients that show MCP prompts also list `review_my_game`.
 
-`review_recording` gives the model gold, level and health by round, where your units stood with the names you gave them, the lobby around you, who you could fight each round, and moments worth a look: the largest health losses, stretches behind the lobby's middle level, rounds that cost health with 50 or more gold left, and the largest spends. These are facts, not verdicts. The model is told to look at the frames, ask what you were thinking, and say when it relies on its own TFT knowledge, which may be wrong for the patch. Correct it when it is.
+`review_recording` gives the model gold, level and health by round, your augments, where your units stood with the names you gave them, the lobby around you, who you could fight each round, and moments worth a look: the largest health losses, stretches behind the lobby's middle level, rounds that cost health with 50 or more gold left, and the largest spends. These are facts, not verdicts. The model is told to look at the frames, ask what you were thinking, and say when it relies on its own TFT knowledge, which may be wrong for the patch. Correct it when it is.
 
 ### What Connect an AI changes
 

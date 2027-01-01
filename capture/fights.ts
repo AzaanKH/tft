@@ -29,7 +29,7 @@ export function createFights({ store, coach, start, gameRunning, reference }: Pi
       abort.signal.throwIfAborted();
       const units = store.units(id);
       const names = reference?.();
-      const ask = turns(id, path.resolve(store.dir), app, server, start, abort.signal, { facts: store.facts(id), corrections: store.corrections() });
+      const ask = turns(id, path.resolve(store.dir), app, server, start, abort.signal, { facts: store.facts(id), corrections: store.corrections(), augments: store.get(id)?.augments });
       const review = await lookAtFight(ask, t, index, gameEvidence(store, id, t, units, names), units, names?.item ?? ((item) => item));
       abort.signal.throwIfAborted();
       if (store.has(id)) store.saveFight(id, stage, review);
