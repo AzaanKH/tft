@@ -10,7 +10,7 @@ import { levelOffer, playable } from '../src/film/trace';
 import { reason, type Server } from './apps';
 import type { Start } from './chat';
 import { CHAT_CLIS } from './chatApps';
-import type { ItemDecision, ItemLedger } from '../src/film/items';
+import type { ItemDecision, ItemLedger } from '../src/film/itemSchema';
 import type { Evidence } from './guideEvidence';
 import { fightSeconds, lostAt, lostFights } from '../src/report/fights';
 

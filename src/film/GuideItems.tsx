@@ -4,7 +4,7 @@ import { ItemIcon } from '../explorer/parts';
 import type { Guide, GuideState, ItemVerdict } from './guide';
 import { Claim } from '../report/told';
 import { Catalog } from './GuideVisuals';
-import type { ItemDecision, ItemLedger } from './items';
+import type { ItemDecision, ItemLedger } from './itemSchema';
 
 const WORDS: Record<ItemDecision['kind'], Record<ItemVerdict['verdict'], string>> = {
   slam: { good: 'Good slam', bad: 'Wrong slam', unclear: 'Close call' },

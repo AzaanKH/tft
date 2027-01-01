@@ -1,0 +1,33 @@
+// Every style sheet, in one order. They share one page, so a later sheet can win over an earlier one: loaded with its page,
+// each would land wherever that page happened to be opened. styles.css comes last, as the pages build on it winning.
+import './capture/capture.css';
+import './connect/connect.css';
+import './learn/rolling.css';
+import './film/landscape.css';
+import './learn/scouting.css';
+import './learn/decision.css';
+import './learn/guides.css';
+import './learn/positioning.css';
+import './learn/openers.css';
+import './learn/emblems.css';
+import './learn/planner.css';
+import './learn/whowins.css';
+import './learn/learn.css';
+import './learn/lessons.css';
+import './explorer/explorer.css';
+import './report/told.css';
+import './report/focus.css';
+import './film/guided.css';
+import './film/chat.css';
+import './film/seek.css';
+import './film/standings.css';
+import './film/next.css';
+import './film/board.css';
+import './film/film.css';
+import './report/habits.css';
+import './report/bycomp.css';
+import './report/trends.css';
+import './report/fights.css';
+import './report/quick.css';
+import './report/report.css';
+import './styles.css';

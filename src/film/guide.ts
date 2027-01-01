@@ -1,6 +1,6 @@
 import type { FoughtUnit } from '../capture/api';
 import { z } from 'zod';
-import { itemLedgerSchema, type ItemLedger } from './items';
+import { itemLedgerSchema, type ItemLedger } from './itemSchema';
 
 const line = z.string().trim().min(1).max(750);
 const field = z.string().trim().max(150).optional();
@@ -92,10 +92,6 @@ export const guideAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('discard') }),
 ]);
 export type Step = z.infer<typeof step>;
-/** Both halves of the coaching are there. */
-export const reviewed = (s: Step) => Boolean(s.lens && s.assessment);
-/** Its outcome may be shown: the player answered, or skipped the question. */
-export const opened = (s: Step) => Boolean(s.answer) || reviewed(s);
 export type Answer = z.infer<typeof answer>;
 export type Guide = z.infer<typeof savedGuide>;
 export type GuideAction = z.infer<typeof guideAction>;

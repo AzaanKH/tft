@@ -1,9 +1,7 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Legal } from '../Legal';
-import { LearnView } from '../learn/LearnView';
+import { ExplorerView, LearnView, RankLobby } from '../pages';
 import { boardsOf } from './engine';
-import { ExplorerView } from './ExplorerView';
-import { RankLobby } from './RankLobby';
 import { useExplorerData } from './useExplorerData';
 import './explorer.css';
 
@@ -13,7 +11,7 @@ export type LabSection = 'learn' | 'explorer' | 'lobby';
 function Page({ active, children }: { active: boolean; children: ReactNode }) {
   const [visited, setVisited] = useState(active);
   useEffect(() => { if (active) setVisited(true); }, [active]);
-  return active || visited ? <main hidden={!active} className="lab-scroll">{children}<Legal /></main> : null;
+  return active || visited ? <main hidden={!active} className="lab-scroll"><Suspense fallback={<p className="empty" role="status">Opening…</p>}>{children}</Suspense><Legal /></main> : null;
 }
 
 export function LabArea({ section, compare }: { section: LabSection | null; compare?: { recording: string } }) {

@@ -1,10 +1,9 @@
-import { useState } from 'react';
-import { CaptureView } from './capture/CaptureView';
+import { Suspense, useEffect, useState } from 'react';
 import { ConnectAi } from './connect/ConnectDialog';
 import { LabArea, type LabSection } from './explorer/LabArea';
-import { FilmRoom } from './film/FilmRoom';
+import { CaptureView, FilmRoom, loadPages, MatchReport } from './pages';
 import { usePlace, visit } from './place';
-import { MatchReport, type Across, type FilmStart } from './report/MatchReport';
+import type { Across, FilmStart } from './report/MatchReport';
 
 type Section = 'film' | 'report' | 'capture' | LabSection;
 
@@ -33,6 +32,7 @@ export function App() {
   const { section, recordingId, across = false, start } = page;
   /** The game that Match report asked Who wins? to open. */
   const [compare, setCompare] = useState<{ recording: string }>();
+  useEffect(loadPages, []);
   // Another page or game starts outside the guided review, unless it asks for it.
   const open = (changes: Partial<Page>) => visit({ page: { ...page, ...changes }, guided: undefined, step: undefined, quick: undefined });
   const go = (next: Section) => open({ section: next, start: undefined });
@@ -58,9 +58,11 @@ export function App() {
 
       <div className="app-page">
         <LabArea section={lab} compare={compare} />
+        <Suspense fallback={<p className="empty" role="status">Opening…</p>}>
         {section === 'capture' && <CaptureView onOpenFilm={(id) => openFilm({ recording: id })} onReview={review} />}
         {section === 'film' && <FilmRoom recordingId={recordingId} onSelect={select} start={start} onCapture={() => go('capture')} />}
         {section === 'report' && <MatchReport recordingId={recordingId} onSelect={select} across={across} onAcross={setAcross} onReview={review} onFilm={openFilm} onCompare={(recording) => { setCompare({ recording }); go('learn'); }} onCapture={() => go('capture')} />}
+        </Suspense>
       </div>
     </div>
   );

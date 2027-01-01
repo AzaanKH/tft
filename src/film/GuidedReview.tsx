@@ -1,7 +1,8 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, Expand, EyeOff, Pause, Play, RotateCcw } from 'lucide-react';
 import { CHAT_APP_NAME, READ_LATE, type ChatApp, type ChatAppId, type RoundReading, type Timeline } from '../capture/api';
-import { opened, reviewed, type Answer, type GuideAction, type GuideState, type ReplayEvidence, type Step } from './guide';
+import type { Answer, GuideAction, GuideState, ReplayEvidence, Step } from './guide';
+import { opened, reviewed } from './steps';
 import { Plays, Recorded } from './GuidePlays';
 import { GuideTrace } from './GuideTrace';
 import { usePlace, visit } from '../place';

@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { guideAction, opened, reviewed, savedGuide, type Guide, type GuideState, type Step } from '../src/film/guide';
+import { guideAction, savedGuide, type Guide, type GuideState, type Step } from '../src/film/guide';
 import { decisionAt, cutAt } from '../src/film/hidden';
 import { playable, rollState } from '../src/film/trace';
 import type { ChatOptions, Start } from './chat';
 import { compare, judgeItems, plan, prepare, replayEvidence, reveal, trace, turns } from './guideTurns';
 import { gameEvidence } from './guideEvidence';
 import { itemLedger } from '../src/film/items';
+import { opened, reviewed } from '../src/film/steps';
 
 type Kind = 'call' | 'compare' | 'footage';
 interface Session {
